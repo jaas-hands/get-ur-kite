@@ -3640,7 +3640,7 @@
   "contact_fourier": 8,
   "frame": "wrist"
  },
- "out_dir": "${GETKITE_RUNS}/cf3f_widestart_hf_s2",
+ "out_dir": "${GETKITE_RUNS}/cf3f_widestart_hf_s3",
  "start": "resample",
  "normal_noise_rad": 0.1,
  "train": [
@@ -11717,14 +11717,13 @@
  "log_every": 100,
  "ckpt_every": 1000,
  "weight_decay": 0.0001,
- "_note": "Wide-start arm (2026-11-28): frozen CF-3e (cf3e_long_hf_s2) + {'start_wide_mult': 3.0, 'start_wide_frac': 0.5, 'start_wide_teacher': 'label'}. docs/wide_start_proposal.md. Made by scripts/decoder/dlevels/make_cf3f_widestart.py.",
+ "_note": "Wide-start arm (2026-11-28), fresh seed 3: CF-3e (cf3e_long_hf, seed 3) + {'start_wide_mult': 3.0, 'start_wide_frac': 0.5, 'start_wide_teacher': 'label'}. docs/wide_start_proposal.md. Made by scripts/decoder/dlevels/make_cf3f_widestart.py.",
  "surface_sampling": "hand_frame",
  "set_config_from": "${GETKITE_RUNS}/set_bridge_zworld_c3_20k_b/best.pt",
  "contact_weight": 1.0,
  "contacts_lr": 0.001,
  "contacts_grad_clip": 1.0,
  "contacts_weight_decay": 0.0001,
- "seed": 2,
  "canonical_frame": true,
  "distill_teachers": [
   "${GETKITE_RUNS}/d1_bv_long_hf/best.pt",
@@ -11737,5 +11736,6 @@
  "distill_alpha": 0.5,
  "start_wide_mult": 3.0,
  "start_wide_frac": 0.5,
- "start_wide_teacher": "label"
+ "start_wide_teacher": "label",
+ "seed": 3
 }

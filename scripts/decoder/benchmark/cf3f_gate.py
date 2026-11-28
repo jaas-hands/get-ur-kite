@@ -46,11 +46,12 @@ def row(F, sysname, ref, m):
     return {"diff": [round(d, 4) for d, _ in r], "ci": [[round(x, 4) for x in c] for _, c in r], "verdict": [verdict(m, c) for _, c in r]}
 
 
-def prim_heldout(run):
-    """held-out generated-body contact error at the run's selected checkpoint (training-log eval)."""
+def prim_heldout(run, sfx=("", "_s1", "_s2")):
+    """held-out generated-body contact error at the run's selected checkpoint (training-log eval). sfx: run folder suffix per
+    gate seed slot (the wide-start arm runs fresh seeds 3-5, compared with CF-3e seeds 0-2)."""
     out = []
     for s in SEEDS:
-        d = f"{R}/{run}{'' if s == 0 else f'_s{s}'}"
+        d = f"{R}/{run}{sfx[s]}"
         step = json.load(open(f"{d}/DONE"))["best"]["step"]
         ev = {}
         for line in open(f"{d}/log.jsonl"):
@@ -131,7 +132,8 @@ def main():
     H = json.load(open(f"{R}/transfer_benchmark_v1_{sysname}_leapval105/metrics.json"))
     p360 = f"{R}/transfer_benchmark_v1_{sysname}_leap360/metrics.json"
     H2 = json.load(open(p360)) if os.path.exists(p360) else None
-    prim = (prim_heldout(f"cf3f_{arm}_hf"), prim_heldout("cf3e_long_hf"))
+    arm_sfx = ("_s3", "_s4", "_s5") if arm == "widestart" else ("", "_s1", "_s2")  # docs/wide_start_proposal.md: fresh seeds
+    prim = (prim_heldout(f"cf3f_{arm}_hf", arm_sfx), prim_heldout("cf3e_long_hf"))
     out, pools, refs = readout(M, H, H2, sysname, REF, prim)
     if arm == "widestart":  # W: the predeclared gain, on starts drawn at 3x KITE noise (same records, same scoring)
         Mw = json.load(open(f"{R}/transfer_benchmark_v1_{sysname}_wide3x/metrics.json"))

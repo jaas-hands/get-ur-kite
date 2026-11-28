@@ -18,10 +18,10 @@ decoder, not the contact stage, so a decoder-side change is the right place to a
 - On the wide examples the teacher term uses the ground-truth target (`start_wide_teacher: "label"`): the six teachers only
   trained on KITE-noise starts, so their targets from wide starts are out of distribution. KITE-noise examples keep CF-3e's
   six-teacher distillation unchanged.
-- Everything else as CF-3e: data, teachers, alpha 0.5, model, 100k steps, seeds 0-2, canonical frame. Validation and
+- Everything else as CF-3e: data, teachers, alpha 0.5, model, 100k steps, canonical frame. Validation and
   checkpoint selection use KITE's noise (unchanged `noise`), so selection is comparable with CF-3e.
-- Configs: `configs/decoder/scratch/cf3f_widestart_hf{,_s1,_s2}.json`; the generator asserts only the three `start_wide_*`
-  keys differ from CF-3e.
+- Seeds: fresh seeds 3, 4, 5. Configs: `configs/decoder/scratch/cf3f_widestart_hf_s{3,4,5}.json`; the generator asserts only
+  the three `start_wide_*` keys and the seed differ from CF-3e.
 
 ## Readout (one job: `scripts/decoder/benchmark/run_widestart_eval.sh`)
 
@@ -45,3 +45,12 @@ Paired bootstrap over records within seed; seeds never pooled.
 
 Reported, not gating: success, median and 90th percentile; wrist errors; the external hands; Janice's closed-loop episodes
 (Placing / Keyboard, same recorded intents for both decoders) once they run. Delivery stays CF-3e seed 0 unless the arm passes.
+
+## Amendment, 2026-11-28 ~20:15 UTC (before any result)
+
+Anushka's side launched the same arm (independent code, seeds 0-2, its own gate frozen before launch) two minutes before ours.
+To avoid duplicating it, our three seed-0-2 runs were stopped at ~1 % of training and replaced by fresh seeds 3, 4, 5: this run
+becomes the fresh-seed confirmation. CF-3e exists only for seeds 0-2, so the readout pairs arm seed 3 / 4 / 5 with CF-3e seed
+0 / 1 / 2 (benchmark system names `cf3fwidestart_s0..2` point at runs `cf3f_widestart_hf_s3..5`), paired over the same records;
+seed numbers carry no pairing between different recipes. The pass rule above is unchanged. Anushka's run is the primary
+decision under her gate; this run confirms or refutes it under the rule above.

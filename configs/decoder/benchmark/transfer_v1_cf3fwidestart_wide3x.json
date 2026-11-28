@@ -12,7 +12,7 @@
   },
   "cf3fwidestart_s0": {
    "kind": "j1",
-   "ckpt": "${GETKITE_RUNS}/cf3f_widestart_hf/best.pt"
+   "ckpt": "${GETKITE_RUNS}/cf3f_widestart_hf_s3/best.pt"
   },
   "cf3e_s1": {
    "kind": "j1",
@@ -20,7 +20,7 @@
   },
   "cf3fwidestart_s1": {
    "kind": "j1",
-   "ckpt": "${GETKITE_RUNS}/cf3f_widestart_hf_s1/best.pt"
+   "ckpt": "${GETKITE_RUNS}/cf3f_widestart_hf_s4/best.pt"
   },
   "cf3e_s2": {
    "kind": "j1",
@@ -28,7 +28,7 @@
   },
   "cf3fwidestart_s2": {
    "kind": "j1",
-   "ckpt": "${GETKITE_RUNS}/cf3f_widestart_hf_s2/best.pt"
+   "ckpt": "${GETKITE_RUNS}/cf3f_widestart_hf_s5/best.pt"
   }
  }
 }

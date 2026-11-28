@@ -40,8 +40,9 @@ RUNS = {"d1long": "d1_long_hf", "cf2": "cf2_long_hf", "d1bv": "d1_bv_long_hf", "
         **{f"cf3flong{k}k": f"cf3f_long_snap{k}k_hf" for k in (175, 225, 275)},
         "cf3fbigext": "cf3f_bigext_hf", "cf3fbigextlast": "cf3f_bigextlast_hf",
         "cf3fmatch": "cf3f_match_hf",  # CF-3f matched teachers  # big continued to 200k: selected / final (copy of last.pt)  # long-arm mid-training snapshots (copies of last.pt)
-        "cf3fbig300k": "cf3f_big300k_hf", "cf3fcontact": "cf3f_contact_hf",
-        "cf3fwidestart": "cf3f_widestart_hf"}  # wide-start arm (docs/wide_start_proposal.md)  # extra CF-3f arms run on Aryan's compute (docs/cf3f_extra_arms.md)
+        "cf3fbig300k": "cf3f_big300k_hf", "cf3fcontact": "cf3f_contact_hf",  # extra CF-3f arms run on Aryan's compute (docs/cf3f_extra_arms.md)
+        "cf3fwidestart": "cf3f_widestart_hf"}  # wide-start arm (docs/wide_start_proposal.md)
+SEED_SFX = {"cf3fwidestart": ("_s3", "_s4", "_s5")}  # fresh seeds; listed in the slot of CF-3e seed 0/1/2 they are compared with
 METRICS = ("corr_mm", "compat_success", "wrist_mm", "wrist_deg")
 
 
@@ -67,7 +68,8 @@ def main():
     # an arm name ending in "_true" (e.g. cf3e_true) = the true-contact bound of that arm (transfer_benchmark.TrueContactJ1)
     base = lambda arm: arm[:-5] if arm.endswith("_true") else arm  # noqa: E731
     sysm = {(arm, s): load_system(f"{arm}_s{s}", {"kind": "j1_true" if arm.endswith("_true") else "j1",
-                                                  "ckpt": paths.expand(f"${{GETKITE_RUNS}}/{RUNS[base(arm)]}{'' if s == 0 else f'_s{s}'}/best.pt")},
+                                                  "ckpt": paths.expand(f"${{GETKITE_RUNS}}/{RUNS[base(arm)]}"
+                                                                      f"{SEED_SFX.get(base(arm), ('', '_s1', '_s2'))[s]}/best.pt")},
                                   dev, B["surface_sampling"])[0] for arm in a.arms for s in range(3)}
     scfg = {"success_pos_mm": POS_MM, "success_normal_deg": ANG_DEG}
     pools = {h: [{"kind": "kite", "robot": f"{h}_right", "npz": str(EXT / f"{h}_adapter" / f"{h}_eval.npz")}] for h in hands}
