@@ -27,6 +27,24 @@ def main():
         (SC / f"cf3i_taillo_hf{sfx}.json").write_text(json.dumps(c, indent=1))
         print(f"cf3i_taillo_hf{sfx}: changed {sorted(diff)} vs cf3h_tail_hf{sfx}")
 
+    BE = REPO / "configs/decoder/benchmark"
+    for pool in ("", "_leapval105"):  # readout benchmarks: (A), CF-3e (reference) and the CF-3h tail / ctrl, in the same run
+        ref = json.loads((BE / f"transfer_v1_cf3e{pool}.json").read_text())
+        systems = {}
+        for s, sfx in enumerate(SFX):
+            systems[f"cf3e_s{s}"] = {"kind": "j1", "ckpt": f"${{GETKITE_RUNS}}/cf3e_long_hf{sfx}/best.pt"}
+            systems[f"cf3itaillo_s{s}"] = {"kind": "j1", "ckpt": f"${{GETKITE_RUNS}}/cf3i_taillo_hf{sfx}/best.pt"}
+            for arm in ("tail", "ctrl"):
+                systems[f"cf3h{arm}_s{s}"] = {"kind": "j1", "ckpt": f"${{GETKITE_RUNS}}/cf3h_{arm}_hf{sfx}/best.pt"}
+        for wide in ("", "_wide3x"):
+            b = {"_note": ("CF-3i (A) vs CF-3e (gate reference) with the CF-3h tail / ctrl, same run; docs/cf3i_proposal.md. "
+                           + ("Starts at 3x KITE noise: W. " if wide else "Near-goal starts: N2, T1. ") + "Made by make_cf3i.py."),
+                 "base_config": ref["base_config"], "surface_sampling": ref["surface_sampling"],
+                 "out_dir": f"${{GETKITE_RUNS}}/transfer_benchmark_v1_cf3i{pool}{wide}", "shadow_pool": ref["shadow_pool"],
+                 **({"start_noise_mult": 3.0} if wide else {}), "systems": systems}
+            (BE / f"transfer_v1_cf3i{pool}{wide}.json").write_text(json.dumps(b, indent=1))
+            print("benchmark", f"transfer_v1_cf3i{pool}{wide}")
+
 
 if __name__ == "__main__":
     main()

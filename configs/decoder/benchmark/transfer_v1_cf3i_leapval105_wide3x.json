@@ -1,0 +1,58 @@
+{
+ "_note": "CF-3i (A) vs CF-3e (gate reference) with the CF-3h tail / ctrl, same run; docs/cf3i_proposal.md. Starts at 3x KITE noise: W. Made by make_cf3i.py.",
+ "base_config": "configs/decoder/scratch/c3_psi50k_10x_wrist_leapval105.json",
+ "surface_sampling": "hand_frame",
+ "out_dir": "${GETKITE_RUNS}/transfer_benchmark_v1_cf3i_leapval105_wide3x",
+ "shadow_pool": false,
+ "start_noise_mult": 3.0,
+ "systems": {
+  "cf3e_s0": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/cf3e_long_hf/best.pt"
+  },
+  "cf3itaillo_s0": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/cf3i_taillo_hf/best.pt"
+  },
+  "cf3htail_s0": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/cf3h_tail_hf/best.pt"
+  },
+  "cf3hctrl_s0": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/cf3h_ctrl_hf/best.pt"
+  },
+  "cf3e_s1": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/cf3e_long_hf_s1/best.pt"
+  },
+  "cf3itaillo_s1": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/cf3i_taillo_hf_s1/best.pt"
+  },
+  "cf3htail_s1": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/cf3h_tail_hf_s1/best.pt"
+  },
+  "cf3hctrl_s1": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/cf3h_ctrl_hf_s1/best.pt"
+  },
+  "cf3e_s2": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/cf3e_long_hf_s2/best.pt"
+  },
+  "cf3itaillo_s2": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/cf3i_taillo_hf_s2/best.pt"
+  },
+  "cf3htail_s2": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/cf3h_tail_hf_s2/best.pt"
+  },
+  "cf3hctrl_s2": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/cf3h_ctrl_hf_s2/best.pt"
+  }
+ }
+}

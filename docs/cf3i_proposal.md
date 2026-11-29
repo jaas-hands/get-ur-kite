@@ -52,6 +52,10 @@ k = 1 and 3; external hands; every single-call row.
 Delivery stays CF-3e s0 unless (A) passes AND completes ep55 in a simulator run. The readout code (the 3-call N1 pass and
 `cf3i_gate.py`) is written and committed while (A) trains, before any result, and implements exactly the rules above.
 
+Readout code (committed 2026-11-29 while (A) trains, before any result): `scripts/decoder/benchmark/run_cf3i_eval.sh`,
+`nearcall_benchmark.py` (N1), `cf3i_gate.py`, and benchmark configs `transfer_v1_cf3i{,_leapval105}{,_wide3x}.json` (made by
+`make_cf3i.py`; (A), CF-3e and the CF-3h tail / ctrl scored in the same run).
+
 ## Arms (each one change, CF-3e seeds 0-2, each initialised from CF-3e of the same seed, as CF-3h)
 
 Shared: 20k steps, fresh AdamW, 500 warmup, cosine, decoder LR 3e-5 / contacts 1e-4, final checkpoint, everything else as
