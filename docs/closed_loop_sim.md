@@ -18,6 +18,8 @@ Env: `<ROOT>/env.sh` sets `KITE_ROOT`, `GETKITE_KITE_ROOT`, `PYTHONPATH=<ROOT>/g
 viewer); `run_episode.sh` records at 320x240 unless `--video` (960x640). Software EGL prints a harmless `EGLError` from
 `GLContext.__del__` at exit.
 
+Tested 2026-11-29 from a fresh directory (setup 4 min 17 s on 4 vCPU, mostly the pytorch3d build; verify 44 s): PASS.
+
 ## Expected verify output
 
 ```

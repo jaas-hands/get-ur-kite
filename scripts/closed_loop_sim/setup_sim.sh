@@ -52,7 +52,8 @@ python -c "import torch; from pytorch3d.ops import sample_farthest_points as f; 
 # assets: download_assets.py verifies every archive and file against asset_downloads.json's sha256
 (cd kite && python download_assets.py --only runtime examples)
 if [ -n "$DEC" ]; then
-  mkdir -p kite/checkpoints/decoder && cp -n "$DEC/release.pt" "$DEC/dataset_meta.pt" kite/checkpoints/decoder/
+  mkdir -p kite/checkpoints/decoder
+  for f in release.pt dataset_meta.pt; do [ -e "kite/checkpoints/decoder/$f" ] || cp "$DEC/$f" kite/checkpoints/decoder/; done
 else
   (cd kite && python download_assets.py --only decoder)
 fi
