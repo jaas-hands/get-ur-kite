@@ -56,6 +56,29 @@ Readout code (committed 2026-11-29 while (A) trains, before any result): `script
 `nearcall_benchmark.py` (N1), `cf3i_gate.py`, and benchmark configs `transfer_v1_cf3i{,_leapval105}{,_wide3x}.json` (made by
 `make_cf3i.py`; (A), CF-3e and the CF-3h tail / ctrl scored in the same run).
 
+## Arm (B) `cf3i_tailteach`: PREDECLARED 2026-11-29, before launch (replaces the earlier (B) draft below)
+
+The one change vs the CF-3h tail arm (`cf3h_tail_hf*`): tail starts with m < 2 keep the normal teacher term (CF-3e's six
+teachers, alpha 0.5); tail starts with m >= 2 keep the ground-truth target, as in CF-3h (`start_tail_teacher_below: 2.0`).
+Everything else is the CF-3h tail config byte for byte (`make_cf3i.py` asserts it): init from CF-3e of the same seed, 20k steps,
+LR 3e-5 / 1e-4, tail f 0.2 with m log-uniform [1, 8] and weight 1/m^2, final checkpoint. Configs:
+`configs/decoder/scratch/cf3i_tailteach_hf{,_s1,_s2}.json`. Readout: `scripts/decoder/benchmark/run_cf3ib_eval.sh` (benchmarks
+`transfer_v1_cf3ib*`, `cf3i_gate.py tailteach`).
+
+**Why:** (A) showed that a lower LR keeps the CF-3h tail's Wuji/Shadow near-goal cost and only weakens the far-start gain, so the
+cost most likely comes from tail examples dropping the teacher term, which carries CF-3e's new-family transfer. Meanwhile the
+CF-3h tail significantly beats CF-3e in the live Barrett sim (99 episodes: 8/11/23 vs 1/2/5, McNemar p < 0.05 in each seed).
+
+**Why m < 2:**
+- The teachers trained on KITE-noise starts, so starts up to about 2x that noise are within their training range.
+- Under log-uniform m in [1, 8], m < 2 covers a third of the tail (ln 2 / ln 8).
+- Beyond 2x, the teachers carry the same range cap as CF-3e (their step saturates; step-saturation distillation check, 5740a4c),
+  so ground truth stays there. This cut is a judgement, not tuned.
+
+**Pass (B)** = the same rules as (A): N1, N2, N3, W1/W2, S1/S2 and T1 (Wuji and Shadow single-call cost vs CF-3e lower than the
+CF-3h tail's in 3/3 seeds each). T1 is the key row. Reported, not gating: live sim on the 34 Barrett episodes (and Wuji/Allegro once
+available); hedging g / sz; multicall; the ep55 replay; external hands. Delivery is decided by the Tuesday delivery plan's rule.
+
 ## Arms (each one change, CF-3e seeds 0-2, each initialised from CF-3e of the same seed, as CF-3h)
 
 Shared: 20k steps, fresh AdamW, 500 warmup, cosine, decoder LR 3e-5 / contacts 1e-4, final checkpoint, everything else as

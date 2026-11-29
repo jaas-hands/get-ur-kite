@@ -80,3 +80,8 @@ def test_self_starts_mask_and_iterations():
     assert set(k.round().tolist()) == {1.0, 2.0} and 0.45 < float((k == 2).float().mean()) < 0.55
     assert torch.allclose(out.qc1[sel, 0], 0.1 * k)
     assert torch.equal(out.qcg[:, 2], out.qc1[:, 2]) and torch.all(out.qcg[:, 0] == 0)  # inactive follows, active = goal
+
+
+def test_tail_teacher_below_default_off():
+    from getkite.decoder.train_joint import J1_DEFAULTS
+    assert J1_DEFAULTS["start_tail_teacher_below"] is None  # CF-3i (B) option; every existing config keeps label-only tails

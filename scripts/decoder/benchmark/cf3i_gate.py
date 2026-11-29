@@ -26,7 +26,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cf3f_gate import R, REF, SEEDS, prim_heldout, readout  # noqa: E402
 from cf3h_gate import keepup_runaway, passes, step_rows  # noqa: E402
 
-ARM = "cf3itaillo"
+ARMS = {"taillo": ("cf3itaillo", "cf3i_taillo_hf", ""), "tailteach": ("cf3itailteach", "cf3i_tailteach_hf", "b")}
+ARM, RUN, TAG = ARMS[sys.argv[1] if len(sys.argv) > 1 else "taillo"]  # (B): python cf3i_gate.py tailteach
 GATE_POOLS = {"Allegro": "allegro", "Barrett": "barrett", "LEAP": "leap", "held-out LEAP (105)": "leap_heldout_105",
               "Wuji": "wuji", "Shadow": "shadow"}
 N1_MARGIN, N2_MARGIN, N3_MARGIN = 0.20, 0.50, 0.10
@@ -35,9 +36,9 @@ N1_MARGIN, N2_MARGIN, N3_MARGIN = 0.20, 0.50, 0.10
 def main():
     rng = np.random.default_rng(0)
     L = lambda n: json.load(open(f"{R}/transfer_benchmark_v1_{n}/metrics.json"))  # noqa: E731
-    M, H, Mw, Hw = L("cf3i"), L("cf3i_leapval105"), L("cf3i_wide3x"), L("cf3i_leapval105_wide3x")
-    NC = json.load(open(f"{R}/nearcall_cf3i/nearcall.json"))
-    PE = torch.load(f"{R}/step_saturation_cf3i/per_example.pt", weights_only=False)
+    M, H, Mw, Hw = L(f"cf3i{TAG}"), L(f"cf3i{TAG}_leapval105"), L(f"cf3i{TAG}_wide3x"), L(f"cf3i{TAG}_leapval105_wide3x")
+    NC = json.load(open(f"{R}/nearcall_cf3i{TAG}/nearcall.json"))
+    PE = torch.load(f"{R}/step_saturation_cf3i{TAG}/per_example.pt", weights_only=False)
     G = {}
     out, _, _ = readout(M, H, None, ARM, REF)
     C = out[f"vs_{REF}"]
@@ -53,7 +54,7 @@ def main():
     G["N2_single_call"] = n2
     G["N2"] = all(ci[1] <= N2_MARGIN for v in n2.values() for ci in v["ci"])
     # N3: held-out generated bodies, training log at the final step
-    a, b = prim_heldout("cf3i_taillo_hf"), prim_heldout("cf3e_long_hf")
+    a, b = prim_heldout(RUN), prim_heldout("cf3e_long_hf")
     G["N3_prim_heldout_mm"] = {"arm": [round(x, 3) for x in a], REF: [round(x, 3) for x in b], "diff": [round(x - y, 3) for x, y in zip(a, b)]}
     G["N3"] = all(x - y <= N3_MARGIN for x, y in zip(a, b))
     # W1 / W2: 3x starts
@@ -72,7 +73,7 @@ def main():
     # T1: new-family single-call cost below the CF-3h tail's, same run
     th, _, _ = readout(M, H, None, "cf3htail", REF)
     Ct = th[f"vs_{REF}"]
-    G["T1_rows"] = {p: {"cf3itaillo": C[p]["corr_mm"]["diff"], "cf3htail": Ct[p]["corr_mm"]["diff"]} for p in ("Wuji", "Shadow")}
+    G["T1_rows"] = {p: {ARM: C[p]["corr_mm"]["diff"], "cf3htail": Ct[p]["corr_mm"]["diff"]} for p in ("Wuji", "Shadow")}
     G["T1"] = all(a_ < b_ for p in ("Wuji", "Shadow") for a_, b_ in zip(C[p]["corr_mm"]["diff"], Ct[p]["corr_mm"]["diff"]))
     G["pass"] = all(G[k] for k in ("N1", "N2", "N3", "W1", "W2", "S1", "S2", "T1"))
     # reported
@@ -80,7 +81,7 @@ def main():
                      "keepup_runaway": {p: keepup_runaway(PE, p) for p in ("barrett_val", "leap_heldout_105", "wuji") if p in PE},
                      "N1_3call_cf3htail": {nm: [NC[key]["paired_vs_ref"].get(f"cf3htail_s{s}", [{}])[-1] for s in SEEDS]
                                             for nm, key in GATE_POOLS.items()}}
-    json.dump(G, open(f"{R}/cf3i_gate.json", "w"), indent=1)
+    json.dump(G, open(f"{R}/cf3i{TAG}_gate.json", "w"), indent=1)
     print(json.dumps({k: G[k] for k in ("N1", "N2", "N3", "W1", "W2", "S1", "S2", "T1", "pass")}))
     for nm in GATE_POOLS:
         print(f"  {nm:22s} 3-call {[r['diff'] for r in n1[nm]]} ci-up {[r['ci'][1] for r in n1[nm]]}   "

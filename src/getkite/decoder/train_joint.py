@@ -38,7 +38,7 @@ J1_DEFAULTS = dict(contact_weight=1.0, contacts_lr=1e-3, contacts_grad_clip=1.0,
                    start_wide_mult=None, start_wide_frac=0.5, start_wide_teacher="label",
                    init_ckpt=None, select_final=False,
                    start_tail_frac=None, start_tail_max_mult=8.0, start_tail_weight="inv_mult2",
-                   start_self_frac=None, start_self_max_iters=2)
+                   start_self_frac=None, start_self_max_iters=2, start_tail_teacher_below=None)
 
 
 @torch.no_grad()
@@ -505,7 +505,9 @@ def main():
         assert not wide_mult, "tail starts and the wide-start mix are alternatives"
         assert 0 <= tail_frac < 1 and float(cfg["start_tail_max_mult"]) > 1 and cfg["start_tail_weight"] in ("inv_mult2", "inv_mult", "none")
         print(f"tail starts: frac {tail_frac} at log-uniform [1, {cfg['start_tail_max_mult']}]x KITE noise {noise}; loss weight "
-              f"{cfg['start_tail_weight']}; teacher term on tail examples: label (training only; validation at KITE noise); "
+              f"{cfg['start_tail_weight']}; teacher term on tail examples: "
+              + (f"teacher for m < {cfg['start_tail_teacher_below']}, label for m >= it" if cfg.get("start_tail_teacher_below") else "label")
+              + " (training only; validation at KITE noise); "
               f"select_final {bool(cfg.get('select_final'))}", flush=True)
     self_frac = float(cfg.get("start_self_frac") or 0.0)  # DAgger-style self starts (docs/cf3i_proposal.md); 0 = off
     if self_frac:
@@ -648,6 +650,10 @@ def main():
         if teachers is not None:
             td_root, td_j = distill_targets(teachers, bank, bank_tr, rb.r, r_tr, sg_nat, sg, Qb if canon else None, z, mc, tmatch)
             label = wide if wide is not None and (tail_frac or cfg["start_wide_teacher"] == "label") else None
+            if label is not None and tail_frac and cfg.get("start_tail_teacher_below"):
+                # CF-3i (B) (docs/cf3i_proposal.md): mild tail starts (m < threshold) keep the normal teacher term; only m >= threshold
+                # use the ground-truth target (the teachers trained on KITE-noise starts are in range for mild offsets)
+                label = label & (mult >= float(cfg["start_tail_teacher_below"]))
             if self_mask is not None:  # self starts: ground truth in the teacher term too (teachers never saw such starts)
                 label = self_mask if label is None else (label | self_mask)
             if label is not None:
