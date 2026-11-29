@@ -85,3 +85,19 @@ one decoder call per control step, as KITE).
 Launch waits for the distillation follow-up of the step-saturation check (CF2, D1-bv, D1-long, CF-3d, CF-3e's teachers,
 big300k, and the paused wide-start checkpoints). If it shows that distillation causes the low gain, the teacher term is amended
 here before launch, with the amendment dated, and no run starts before that.
+
+## Launch condition outcome, 2026-11-29 ~17:10 UTC (before any CF-3h training)
+
+The distillation follow-up (5740a4c; `checks/step-saturation-distill/` in S3) found no difference between distilled and
+non-distilled models, in any seed:
+
+- **Non-distilled** (CF2, D1-bv, D1-long): along/d0 at 0-5 mm on Barrett is .56-.61, and the median step at d0 45-70 mm is
+  13.9-15.7 mm.
+- **Distilled** (CF-3d, CF-3e, big300k): .56-.65 and 14.0-15.9 mm.
+- **Wuji and LEAP 105:** the same pattern.
+- **KITE:** .77 and 18.7 mm on Barrett, above every model here.
+
+Distillation is not the cause, so the teacher term is unchanged. The partial wide-start checkpoints (~59k) raise the cap a lot
+(step at 45-70 mm about 30 mm; along/d0 at 20-30 mm .61) but lower the near-goal gain (along/d0 at 0-5 mm .32-.38). That is
+consistent with the far half of the batch dominating the squared loss, which the 1/m^2 weight and the 20 % tail here are meant
+to avoid. The design and gate above stand as committed in ba7bafe.
