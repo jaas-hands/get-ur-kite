@@ -1,0 +1,57 @@
+{
+ "_note": "Big-run Stage 2 (x3200): S-new / B-new vs CF-3e and big, re-scored in the same job; docs/bigdata_proposal.md.",
+ "base_config": "configs/decoder/scratch/c3_psi50k_10x_wrist_leap360.json",
+ "surface_sampling": "hand_frame",
+ "systems": {
+  "cf3e_s0": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/cf3e_long_hf/best.pt"
+  },
+  "cf3fbig_s0": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/cf3f_big_hf/best.pt"
+  },
+  "s2snewx3200_s0": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/s2_snew_x3200_hf/best.pt"
+  },
+  "s2bnewx3200_s0": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/s2_bnew_x3200_hf/best.pt"
+  },
+  "cf3e_s1": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/cf3e_long_hf_s1/best.pt"
+  },
+  "cf3fbig_s1": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/cf3f_big_hf_s1/best.pt"
+  },
+  "s2snewx3200_s1": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/s2_snew_x3200_hf_s1/best.pt"
+  },
+  "s2bnewx3200_s1": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/s2_bnew_x3200_hf_s1/best.pt"
+  },
+  "cf3e_s2": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/cf3e_long_hf_s2/best.pt"
+  },
+  "cf3fbig_s2": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/cf3f_big_hf_s2/best.pt"
+  },
+  "s2snewx3200_s2": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/s2_snew_x3200_hf_s2/best.pt"
+  },
+  "s2bnewx3200_s2": {
+   "kind": "j1",
+   "ckpt": "${GETKITE_RUNS}/s2_bnew_x3200_hf_s2/best.pt"
+  }
+ },
+ "out_dir": "${GETKITE_RUNS}/transfer_benchmark_v1_stage2_x3200_leap360",
+ "shadow_pool": false
+}
