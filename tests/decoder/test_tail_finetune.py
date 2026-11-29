@@ -51,3 +51,9 @@ def test_loss_weight():
     out2 = {"res_root": torch.full((B, 9), 4.0), "res_coord": torch.zeros(B, 4)}
     l2, _, _ = residual_loss(out2, tr_root, tr_j, cv, fam, 1, torch.full((B,), 1 / 16))
     assert torch.allclose(l0, l2)
+
+
+def test_inv_mult_option_accepted():
+    import inspect
+    from getkite.decoder import train_joint
+    assert '"inv_mult"' in inspect.getsource(train_joint.main)  # the CF-3h fallback arm's weight is a known option

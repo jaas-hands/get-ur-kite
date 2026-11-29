@@ -3,7 +3,9 @@ each initialised from CF-3e of the same seed (cf3e_long_hf{,_s1,_s2}/best.pt, st
 CF-3e's peak learning rates (fresh AdamW, 500 warmup, cosine), final checkpoint selected (predeclared):
   * cf3h_tail_hf*: 20 % of training starts drawn at KITE noise x m, m ~ log-uniform[1, 8], ground-truth target in the teacher
     term on those, per-example loss weight 1/m^2; the other 80 % exactly as CF-3e (KITE noise, six-teacher distillation);
-  * cf3h_ctrl_hf*: the control, the same fine-tune with no tail (separates the tail from the extra low-LR steps).
+  * cf3h_ctrl_hf*: the control, the same fine-tune with no tail (separates the tail from the extra low-LR steps);
+  * cf3h_tailm_hf*: the predeclared fallback (2026-11-29), the tail arm with loss weight 1/m instead of 1/m^2; run only if the
+    tail arm passes Q1 and Q2 but fails S1 or S2.
 Everything else as CF-3e. Validation at KITE noise (reported). Also writes the benchmark configs: near-goal (standard + 105)
 and wide3x (same records, starts at 3x KITE noise), CF-3e and both arms scored in the same run.
 
@@ -18,7 +20,9 @@ SC, BE = REPO / "configs/decoder/scratch", REPO / "configs/decoder/benchmark"
 SFX = ("", "_s1", "_s2")
 FT = {"lr": 3e-5, "contacts_lr": 1e-4, "warmup_steps": 500, "total_steps": 20000, "select_final": True,
       "start_tail_max_mult": 8.0, "start_tail_weight": "inv_mult2"}
-ARMS = {"tail": {"start_tail_frac": 0.2}, "ctrl": {"start_tail_frac": 0.0}}
+ARMS = {"tail": {"start_tail_frac": 0.2}, "ctrl": {"start_tail_frac": 0.0},
+        # fallback (predeclared 2026-11-29, before any CF-3h result): run only if the tail arm passes Q1 and Q2 but fails S1 or S2
+        "tailm": {"start_tail_frac": 0.2, "start_tail_weight": "inv_mult"}}
 
 
 def main():
@@ -43,7 +47,7 @@ def main():
         systems = {}
         for s, sfx in enumerate(SFX):
             systems[f"cf3e_s{s}"] = {"kind": "j1", "ckpt": f"${{GETKITE_RUNS}}/cf3e_long_hf{sfx}/best.pt"}
-            for arm in ARMS:
+            for arm in ("tail", "ctrl"):  # the fallback arm (tailm), if run, gets its own readout configs
                 systems[f"cf3h{arm}_s{s}"] = {"kind": "j1", "ckpt": f"${{GETKITE_RUNS}}/cf3h_{arm}_hf{sfx}/best.pt"}
         for wide in ("", "_wide3x"):
             b = {"_note": ("CF-3h tail fine-tune and its control vs CF-3e (gate reference, scored in this same run); "

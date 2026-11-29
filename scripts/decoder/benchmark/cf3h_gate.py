@@ -10,7 +10,8 @@ reported. Paired over the same records within seed; seeds never pooled. Pass = a
     CF-3e in 3/3 seeds (paired bootstrap CI above 0 in >= 2/3) AND higher than the control arm in 3/3 seeds;
   * S2 (cap): median wrist step over examples with d0 >= 45 mm higher than CF-3e in 3/3 seeds (CI above 0 in >= 2/3).
 Reported, not gating: the control arm on every row; near-goal along/d0 (d0 < 10 mm); Wuji / LEAP 105 step tables; external
-hands; the best-on-source-val step of each run (from log.jsonl; the final checkpoint is the one scored); the repeated-call
+hands; keep-up (along/d0 at 30-45 mm vs ~0.6) and no-runaway (wrist step not shrinking from the 30-45 to the
+100-150 mm bin) on every pool and system; the best-on-source-val step of each run (from log.jsonl; the final checkpoint is the one scored); the repeated-call
 check (multicall_check.py: 8 calls from 1x / 3x starts, overshoot and drift); Janice's episode 55 (delivery additionally needs
 the grasp to succeed there, judged separately).
 
@@ -68,6 +69,28 @@ def best_val_steps(run):
     return out
 
 
+RUNAWAY_BINS = [(30, 45), (45, 70), (70, 100), (100, 150)]
+RUNAWAY_TOL_MM = 0.5
+
+
+def keepup_runaway(PE, pool):
+    """Reported, not gating (added 2026-11-29 before any result, after Anushka's reading of Janice's ep55 traces).
+    keep-up: median along/d0 over 30 <= d0 < 45 mm, against ~0.6 needed to hold a steady lag at ~24 mm per step at a 40 mm lag.
+    no-runaway: median wrist step per d0 bin (30-45, 45-70, 70-100, 100-150 mm) never drops by more than RUNAWAY_TOL_MM from one
+    bin to the next. Every system in the step-saturation run (both arms, CF-3e, KITE where it has a head)."""
+    out = {}
+    for n, X in PE[pool].items():
+        d0 = X["d0_mm"].numpy()
+        sel = (d0 >= 30) & (d0 < 45)
+        keep = float(np.median(X["along_mm"].numpy()[sel] / d0[sel])) if sel.any() else None
+        steps = [float(np.median(X["step_mm"].numpy()[(d0 >= lo) & (d0 < hi)])) if ((d0 >= lo) & (d0 < hi)).any() else None
+                 for lo, hi in RUNAWAY_BINS]
+        ok = all(b >= a - RUNAWAY_TOL_MM for a, b in zip(steps, steps[1:]) if a is not None and b is not None)
+        out[n] = {"keepup_along_over_d0_30_45": None if keep is None else round(keep, 3), "keepup_ge_0.6": keep is not None and keep >= 0.6,
+                  "step_median_by_bin": [None if x is None else round(x, 2) for x in steps], "no_runaway": ok}
+    return out
+
+
 def passes(rows):  # 3/3 above 0, CI above 0 in >= 2/3
     return sum(d > 0 for d, _ in rows) == 3 and sum(ci[0] > 0 for _, ci in rows) >= 2
 
@@ -101,6 +124,7 @@ def main():
     G["tail"]["S1"] = G["tail"]["S1_vs_cf3e"] and sum(d > 0 for d, _ in ctl) == 3
     t = G["tail"]
     t["pass"] = all(t[k] for k in ("Q1", "Q2", "Q3", "Q4", "Q5", "W1", "W2", "S1", "S2"))
+    G["keepup_runaway"] = {p: keepup_runaway(PE, p) for p in ("barrett_val", "leap_heldout_105", "wuji") if p in PE}  # reported
     json.dump(G, open(f"{R}/cf3h_gate.json", "w"), indent=1)
     for arm in ("tail", "ctrl"):
         o = G[arm]
@@ -112,6 +136,10 @@ def main():
             print(f"  wide3x    {n:22s} corr {x['corr_mm']['diff']} {x['corr_mm']['verdict']}")
         print("  Barrett step vs CF-3e:", json.dumps(o["step_vs_cf3e"]))
     print("tail vs ctrl, gain 15-30:", ctl)
+    for p, rows in G["keepup_runaway"].items():  # reported, not gating
+        for n, r in rows.items():
+            print(f"  keep-up / no-runaway {p:16s} {n:14s} along/d0 30-45 {r['keepup_along_over_d0_30_45']} "
+                  f"(>=0.6: {r['keepup_ge_0.6']}); step by bin {r['step_median_by_bin']} no_runaway {r['no_runaway']}")
     print("PASS" if t["pass"] else "FAIL", "(tail arm; delivery also needs episode 55)")
 
 

@@ -477,7 +477,7 @@ def main():
     tail_frac = float(tail_frac) if tail_frac else 0.0
     if tail_frac or cfg.get("init_ckpt"):
         assert not wide_mult, "tail starts and the wide-start mix are alternatives"
-        assert 0 <= tail_frac < 1 and float(cfg["start_tail_max_mult"]) > 1 and cfg["start_tail_weight"] in ("inv_mult2", "none")
+        assert 0 <= tail_frac < 1 and float(cfg["start_tail_max_mult"]) > 1 and cfg["start_tail_weight"] in ("inv_mult2", "inv_mult", "none")
         print(f"tail starts: frac {tail_frac} at log-uniform [1, {cfg['start_tail_max_mult']}]x KITE noise {noise}; loss weight "
               f"{cfg['start_tail_weight']}; teacher term on tail examples: label (training only; validation at KITE noise); "
               f"select_final {bool(cfg.get('select_final'))}", flush=True)
@@ -607,6 +607,8 @@ def main():
             # residuals are in KITE units (5 mm / 5 deg / 5 %) and the loss is squared, so an m-times-wider start would weigh ~m^2
             # times more; 1/m^2 gives every example the same weight on its relative error (docs/cf3h_tail_finetune.md)
             w_ex = 1.0 / mult ** 2
+        elif tail_frac and cfg["start_tail_weight"] == "inv_mult":  # CF-3h fallback arm (predeclared 2026-11-29): 1/m
+            w_ex = 1.0 / mult
         lm, lr_, lj_ = residual_loss(out_m, tr_root, tr_j, bank_tr.coord_valid[r_tr], fam_tr[r_tr], len(families), w_ex)
         lm_gt = lm_t = None
         if teachers is not None:

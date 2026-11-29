@@ -116,3 +116,24 @@ No training change: the runs use ba7bafe's code and configs. Changes to the read
     from call 4 to call 8. A higher gain per call could overshoot or oscillate in closed loop.
   - the tail's share of the motion loss at initialisation, for 1/m^2 against the wide-start setting (estimated from CF-3e's
     own errors in the step-saturation per-example data).
+
+## Amendment 2, 2026-11-29 (before any CF-3h result; after Anushka's review of the tail share and of Janice's ep55 traces)
+
+**Fallback arm, predeclared.** `cf3h_tailm_hf{,_s1,_s2}` is the tail arm with loss weight 1/m instead of 1/m^2. Everything
+else is identical, including its init, steps, LR and frac 0.2. Code: `start_tail_weight: "inv_mult"`, default off; runs already
+launched are unaffected.
+
+- **When it runs:** only if the tail arm passes Q1 and Q2 (near-goal) but fails S1 or S2 (step size). It is scored with the same
+  readout and gate as the tail arm, against CF-3e and the existing control.
+- **Its tail share** of the wrist loss at init is about 0.61, against 0.28 for 1/m^2 and 0.94 for the wide-start arm
+  (CF-3e's own errors, Barrett val).
+- **Why it isn't run now:** it moves back toward the imbalance that hurt the wide-start arm near the goal, and running it in
+  parallel would compare two changes at once.
+
+**Reported, not gating,** on every pool and system of the step-saturation run (`cf3h_gate.keepup_runaway`):
+
+- **keep-up:** median along/d0 over 30 <= d0 < 45 mm, against about 0.6. Janice's ep55 needs about 24 mm per step during
+  pregrasp, which at a 40 mm lag means about 60 % per call.
+- **no-runaway:** the median wrist step per d0 bin (30-45, 45-70, 70-100, 100-150 mm) never drops by more than 0.5 mm from one
+  bin to the next. In ep55, CF-3e's requested step shrank from about 16 to 5 mm as its lag grew from 50 to 160 mm. Offline random
+  starts are milder than a real closed-loop lag, so this is weaker evidence than a replay.
