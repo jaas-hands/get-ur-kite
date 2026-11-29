@@ -34,7 +34,7 @@ from .train_scratch import (FrozenPsi, RawContacts, build_bank, evaluate, git_st
 J1_DEFAULTS = dict(contact_weight=1.0, contacts_lr=1e-3, contacts_grad_clip=1.0, contacts_weight_decay=1e-4,
                    base_frame_aug=None, canonical_frame=False, canonical_jitter=None, canonical_origin=False,
                    distill_teachers=None, distill_alpha=0.5, distill_matched=False, distill_groups=None, distill_default=None,
-                   distill_record_groups=None, start_wide_frac=0.0, start_wide_scale=1.0)
+                   distill_record_groups=None, start_wide_frac=0.0, start_wide_scale=1.0, ema_decay=None)
 
 
 def load_teacher(path, dev):
@@ -390,6 +390,17 @@ def main():
         model.load_state_dict(ck["model"]); opt.load_state_dict(ck["opt"]); sched.load_state_dict(ck["sched"])
         step, best = ck["step"], ck.get("best")
         print(f"resumed from step {step}")
+    # EMA tracking (docs/bigdata_proposal.md 0c): an exponential moving average of the weights, kept alongside training only.
+    # It never enters the forward pass, loss, optimiser or any RNG, so the raw trajectory is unchanged; gates / selection stay on
+    # the raw checkpoints, the EMA is evaluated and checkpointed separately (ema_best.pt, same selection rule).
+    ema, ema_best = None, None
+    if cfg["ema_decay"] is not None:
+        import copy
+        ema = copy.deepcopy(model).eval().requires_grad_(False)
+        if (out / "last.pt").exists():
+            assert "ema" in ck, "resuming an EMA run from a checkpoint without EMA state"
+            ema.load_state_dict(ck["ema"]); ema_best = ck.get("ema_best")
+        print(f"ema tracking: decay {cfg['ema_decay']}", flush=True)
     (out / "config.json").write_text(json.dumps(cfg, indent=1))
     data_files = sorted({s["npz"] for s in cfg["train"] + cfg.get("val", []) + sum(cfg.get("extra_eval", {}).values(), [])})
     prov = {"kind": "J1 joint contact->GET", "surface_sampling": bank.surface_sampling,
@@ -414,6 +425,7 @@ def main():
         bank_tr, fam_tr = bank, fam_index
     canon = bool(cfg.get("canonical_frame"))
     evm = model  # the model as evaluated / selected
+    evm_ema = ema
     if canon:  # CF: every robot in its canonical palm frame for training, evaluation and selection
         assert not aug, "canonical_frame and base_frame_aug are separate arms"
         from .canonical import CanonicalFrame
@@ -423,6 +435,9 @@ def main():
         Oc = torch.as_tensor([i["o"] for i in cinfo], dtype=Qc.dtype, device=Qc.device) if corig else None
         evm = CanonicalFrame(model, origin=corig)
         evm._cache[(id(bank), tuple(bank.names), str(bank.lower.device))] = (bank_tr, Qc, Oc)
+        if ema is not None:
+            evm_ema = CanonicalFrame(ema, origin=corig)
+            evm_ema._cache[(id(bank), tuple(bank.names), str(bank.lower.device))] = (bank_tr, Qc, Oc)
         (out / "canonical_frames.json").write_text(json.dumps({n: {"Q": q.tolist(), **i} for n, q, i in zip(bank.names, Qc.cpu().numpy(), cinfo)}, indent=1))
         print(f"canonical_frame: {len(bank.names)} robots", flush=True)
     jit = cfg.get("canonical_jitter")
@@ -468,7 +483,8 @@ def main():
     def save(path, extra_=None):
         tmp = Path(str(path) + ".tmp")
         torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(), "step": step, "best": best,
-                    "config": cfg, "model_config": mc.to_dict(), "set_config": scfg.to_dict(), "kind": "joint_contact_get"} | (extra_ or {}), tmp)
+                    "config": cfg, "model_config": mc.to_dict(), "set_config": scfg.to_dict(), "kind": "joint_contact_get"}
+                   | ({"ema": ema.state_dict(), "ema_best": ema_best} if ema is not None else {}) | (extra_ or {}), tmp)
         os.replace(tmp, path)
 
     t_last, n_last = time.time(), 0
@@ -528,6 +544,13 @@ def main():
         gn_d = torch.nn.utils.clip_grad_norm_(model.decoder.parameters(), cfg["grad_clip"])
         gn_c = torch.nn.utils.clip_grad_norm_(model.contacts.parameters(), cfg["contacts_grad_clip"])
         opt.step(); sched.step()
+        if ema is not None:  # tracking only: reads the raw weights after the step, writes only the EMA copy
+            with torch.no_grad():
+                d = float(cfg["ema_decay"])
+                for pe, p_ in zip(ema.parameters(), model.parameters()):
+                    pe.mul_(d).add_(p_.detach(), alpha=1.0 - d)
+                for be, b_ in zip(ema.buffers(), model.buffers()):
+                    be.copy_(b_)
         step += 1
         n_last += len(idx)
         if log_now:
@@ -559,6 +582,19 @@ def main():
             if best is None or key > tuple(best["key"]):
                 best = {"key": list(key), "step": step}
                 save(out / "best.pt", {"selected_on": "val macro success, then macro contact_mm"})
+            if ema is not None:  # EMA weights: same evaluation and selection rule, reported alongside (never gates)
+                res_e = evaluate(evm_ema, psi, bank, val, val_sg, cfg, families)
+                for k, v_ in extra.items():
+                    res_e |= {f"{k}:{m}": x for m, x in evaluate(evm_ema, psi, bank, v_, extra_sg[k], cfg, families).items()}
+                log.write(json.dumps({"step": step, "eval_ema": res_e}) + "\n"); log.flush()
+                key_e = (res_e["all/model/success"], -res_e["all/model/contact_mm"])
+                if ema_best is None or key_e > tuple(ema_best["key"]):
+                    ema_best = {"key": list(key_e), "step": step}
+                    tmp = out / "ema_best.pt.tmp"
+                    torch.save({"model": ema.state_dict(), "step": step, "best": ema_best, "config": cfg, "model_config": mc.to_dict(),
+                                "set_config": scfg.to_dict(), "kind": "joint_contact_get", "weights": "ema",
+                                "selected_on": "val macro success, then macro contact_mm (EMA weights)"}, tmp)
+                    os.replace(tmp, out / "ema_best.pt")
         if step % cfg["ckpt_every"] == 0:
             save(out / "last.pt")
     save(out / "last.pt")

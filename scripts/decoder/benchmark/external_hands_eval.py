@@ -40,7 +40,9 @@ RUNS = {"d1long": "d1_long_hf", "cf2": "cf2_long_hf", "d1bv": "d1_bv_long_hf", "
         **{f"cf3flong{k}k": f"cf3f_long_snap{k}k_hf" for k in (175, 225, 275)},
         "cf3fbigext": "cf3f_bigext_hf", "cf3fbigextlast": "cf3f_bigextlast_hf",
         "cf3fmatch": "cf3f_match_hf",
-        "cf3mleap": "cf3m_leap_hf", "cf3mbody": "cf3m_body_hf", "cf3swide": "cf3s_wide_hf"}  # CF-3f matched teachers  # big continued to 200k: selected / final (copy of last.pt)  # long-arm mid-training snapshots (copies of last.pt)
+        "cf3mleap": "cf3m_leap_hf", "cf3mbody": "cf3m_body_hf", "cf3swide": "cf3s_wide_hf",
+        **{f"s1{a_}": f"s1_{a_}_hf" for a_ in ("same1600", "x1600", "x3200")},
+        **{f"s2{a_}{p_}": f"s2_{a_}_{p_}_hf" for a_ in ("snew", "bnew") for p_ in ("x1600", "x3200")}}  # big-run Stage 1 teacher ladder  # CF-3f matched teachers  # big continued to 200k: selected / final (copy of last.pt)  # long-arm mid-training snapshots (copies of last.pt)
 METRICS = ("corr_mm", "compat_success", "wrist_mm", "wrist_deg")
 
 
@@ -99,6 +101,12 @@ def main():
                       "ens": {m: round(float(ens[arm][m].mean()), 4) for m in METRICS}}
             if arm != "cf2" and "cf2" in a.arms:
                 F[arm]["minus_cf2"] = {m: [paired_boot(per[(arm, s)][m], per[("cf2", s)][m]) for s in range(3)] for m in ("corr_mm", "wrist_mm")}
+            if arm.startswith("s2"):  # big-run Stage 2 gate: arm - CF-3e (and - big) per seed, paired (2026-11-29)
+                for ref in ("cf3e", "cf3fbig"):
+                    if ref in a.arms:
+                        F[arm][f"minus_{ref}"] = {m: [paired_boot(per[(arm, s)][m], per[(ref, s)][m]) for s in range(3)] for m in ("corr_mm", "wrist_mm")}
+            if arm.startswith("s1") and "d1bv" in a.arms:  # big-run Stage 1 readout: arm - T800 (D1-bv) per seed, paired (2026-11-29)
+                F[arm]["minus_d1bv"] = {m: [paired_boot(per[(arm, s)][m], per[("d1bv", s)][m]) for s in range(3)] for m in ("corr_mm", "wrist_mm")}
             if arm.startswith("cf3m") and "cf3e" in a.arms:  # CF-3m readout: arm - CF-3e per seed, paired (added 2026-11-28)
                 F[arm]["minus_cf3e"] = {m: [paired_boot(per[(arm, s)][m], per[("cf3e", s)][m]) for s in range(3)] for m in ("corr_mm", "wrist_mm")}
         for m_ in mixes:
