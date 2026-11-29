@@ -26,7 +26,7 @@ import torch
 
 from .get_scratch import ScratchConfig, target_residuals
 from .joint_contact_get import JointContactGET, pack_contacts
-from .multifamily import BalancedSampler, draw_start, fixed_start
+from .multifamily import BalancedSampler, StartGoal, draw_start, fixed_start
 from .spatial_bridge import SetBridgeConfig, contact_set_label
 from .train_scratch import (FrozenPsi, RawContacts, build_bank, evaluate, git_state, jitter_normals, load_config,
                             load_pool, residual_loss, sha16, start_noise)
@@ -37,7 +37,33 @@ J1_DEFAULTS = dict(contact_weight=1.0, contacts_lr=1e-3, contacts_grad_clip=1.0,
                    contact_fk_weight=0.0, contact_fk_unit_m=0.005,
                    start_wide_mult=None, start_wide_frac=0.5, start_wide_teacher="label",
                    init_ckpt=None, select_final=False,
-                   start_tail_frac=None, start_tail_max_mult=8.0, start_tail_weight="inv_mult2")
+                   start_tail_frac=None, start_tail_max_mult=8.0, start_tail_weight="inv_mult2",
+                   start_self_frac=None, start_self_max_iters=2)
+
+
+@torch.no_grad()
+def self_starts(model, bank_tr, r_tr, rb, sg, z, gen, frac, max_iters):
+    """CF-3i DAgger-style starts (docs/cf3i_proposal.md). Per TRAINING example with prob frac, the start is replaced by the
+    model's own stop-gradient prediction after n ~ U{1..max_iters} self-restarts from the drawn start, toward the same goal, in
+    the training frame (wrist and joints; inactive joints follow the start, as fixed_start). No backprop through the calls.
+    -> (mask (B,) bool, StartGoal)."""
+    B, dev = len(r_tr), r_tr.device
+    sel = (torch.rand(B, generator=gen) < frac).to(dev)
+    n_it = (torch.randint(1, max_iters + 1, (B,), generator=gen)).to(dev)
+    if not bool(sel.any()):
+        return sel, sg
+    cv = bank_tr.coord_valid[r_tr]
+    cur = sg
+    for it in range(max_iters):
+        take = sel & (n_it > it)
+        if not bool(take.any()):
+            break
+        o = model(bank_tr, r_tr, cur.qc1, cur.R1, cur.t1, z)
+        qc = torch.where(take[:, None], o["qc"].float(), cur.qc1)
+        R = torch.where(take[:, None, None], o["R"].float(), cur.R1)
+        t = torch.where(take[:, None], o["t"].float(), cur.t1)
+        cur = StartGoal(qc, t, R, torch.where(rb.active & cv, rb.qc2, qc), cur.tg, cur.Rg)
+    return sel, cur
 
 
 def draw_start_tail(bank, rb, gen, noise, frac, max_mult):
@@ -481,6 +507,11 @@ def main():
         print(f"tail starts: frac {tail_frac} at log-uniform [1, {cfg['start_tail_max_mult']}]x KITE noise {noise}; loss weight "
               f"{cfg['start_tail_weight']}; teacher term on tail examples: label (training only; validation at KITE noise); "
               f"select_final {bool(cfg.get('select_final'))}", flush=True)
+    self_frac = float(cfg.get("start_self_frac") or 0.0)  # DAgger-style self starts (docs/cf3i_proposal.md); 0 = off
+    if self_frac:
+        assert 0 < self_frac < 1 and int(cfg["start_self_max_iters"]) >= 1 and not wide_mult
+        print(f"self starts: frac {self_frac}, 1..{cfg['start_self_max_iters']} stop-gradient self-restarts from the drawn start "
+              "toward the same goal; teacher term on those examples: label", flush=True)
     fk_cfg = cfg.get("contact_fk_weight") or 0.0
     fk_w = None if fk_cfg == "auto" else float(fk_cfg)
     fk_info = {}
@@ -600,6 +631,9 @@ def main():
                 Ob = Oc[rb.r][..., None]
                 upd |= {"t1": sg.t1 + (sg.R1 @ Ob).squeeze(-1), "tg": sg.tg + (sg.Rg @ Ob).squeeze(-1)}
             sg = type(sg)(**{**{k: getattr(sg, k) for k in sg.__dataclass_fields__}, **upd})
+        self_mask = None
+        if self_frac:  # DAgger-style self starts (docs/cf3i_proposal.md): the model's own stop-gradient prediction as the start
+            self_mask, sg = self_starts(model, bank_tr, r_tr, rb, sg, z, sgen, self_frac, int(cfg["start_self_max_iters"]))
         out_m = model(bank_tr, r_tr, sg.qc1, sg.R1, sg.t1, z)
         tr_root, tr_j = target_residuals(bank_tr, r_tr, sg.qc1, sg.R1, sg.t1, sg.qcg, sg.Rg, sg.tg, mc)
         w_ex = None
@@ -613,11 +647,14 @@ def main():
         lm_gt = lm_t = None
         if teachers is not None:
             td_root, td_j = distill_targets(teachers, bank, bank_tr, rb.r, r_tr, sg_nat, sg, Qb if canon else None, z, mc, tmatch)
-            if wide is not None and (tail_frac or cfg["start_wide_teacher"] == "label"):
+            label = wide if wide is not None and (tail_frac or cfg["start_wide_teacher"] == "label") else None
+            if self_mask is not None:  # self starts: ground truth in the teacher term too (teachers never saw such starts)
+                label = self_mask if label is None else (label | self_mask)
+            if label is not None:
                 # the teachers only ever trained on KITE-noise starts, so on wide starts their targets are out of distribution:
                 # those examples use the ground-truth target in the teacher term too (label-only); KITE-noise examples unchanged
-                td_root = torch.where(wide.view(-1, *([1] * (td_root.dim() - 1))), tr_root, td_root)
-                td_j = torch.where(wide.view(-1, *([1] * (td_j.dim() - 1))), tr_j, td_j)
+                td_root = torch.where(label.view(-1, *([1] * (td_root.dim() - 1))), tr_root, td_root)
+                td_j = torch.where(label.view(-1, *([1] * (td_j.dim() - 1))), tr_j, td_j)
             lm_t, _, _ = residual_loss(out_m, td_root, td_j, bank_tr.coord_valid[r_tr], fam_tr[r_tr], len(families), w_ex)
             lm_gt = lm
             lm = (1 - alpha) * lm_gt + alpha * lm_t
@@ -646,6 +683,7 @@ def main():
             row = {"step": step, "lr": sched.get_last_lr()[0], "lr_contacts": sched.get_last_lr()[1], "train/loss": loss.item(),
                    **({"train/wide_frac": float(wide.float().mean())} if wide is not None else {}),
                    **({"train/tail_mult_mean": float(mult[mult > 1].mean())} if tail_frac and bool((mult > 1).any()) else {}),
+                   **({"train/self_frac": float(self_mask.float().mean())} if self_mask is not None else {}),
                    "train/motion": lm.item(), **({"train/motion_gt": lm_gt.item(), "train/motion_teacher": lm_t.item()} if lm_t is not None else {}), "train/root": lr_.mean().item(), "train/joint": lj_.mean().item(),
                    "train/contact": CL["total"].item(), "train/contact_pos": CL["pos"].item(), "train/contact_normal": CL["normal"].item(),
                    "train/contact_exist": CL["exist"].item(), "train/contact_weighted": cfg["contact_weight"] * CL["total"].item(),
