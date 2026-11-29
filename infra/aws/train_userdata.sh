@@ -56,17 +56,28 @@ aws s3 sync --quiet "$S3/data/dataset" "$GETKITE_DATASET" || fail "data/dataset"
 aws s3 sync --quiet "$S3/data/getkite_data" "$GETKITE_DATA" || fail "data/getkite_data"
 aws s3 sync --quiet "$S3/kite" "$KITE_ROOT" || fail "kite assets"
 [ -f "$KITE_ROOT/checkpoints/decoder/release.pt" ] || fail "release.pt missing"
-NEED=$(for r in $RUNS; do grep -o '\${GETKITE_RUNS}/[^/"]*' "gk/configs/decoder/scratch/$r.json"; done | sed 's#.*}/##' | sort -u)
+# A run is "<config>" (out_dir from the config) or "<out>:<config>:<total_steps>" (an extension: train <config> into run dir
+# <out>, e.g. a copy of a finished 100k run with DONE removed, with total_steps overridden; resumes from <out>/last.pt).
+out_of() { echo "${1%%:*}"; }
+cfg_of() { case "$1" in *:*) local x=${1#*:}; echo "${x%%:*}";; *) echo "$1";; esac; }
+NEED=$( (for r in $RUNS; do grep -o '\${GETKITE_RUNS}/[^/"]*' "gk/configs/decoder/scratch/$(cfg_of "$r").json"; done | sed 's#.*}/##'
+        for r in $RUNS; do out_of "$r"; done) | sort -u)
 for d in $NEED; do aws s3 sync --quiet "$S3/runs/$d" "$GETKITE_RUNS/$d"; done   # teachers + own dirs (resume)
+# Stage-2 prim_x data (dataset repo prim-x branch) is kept apart from data/dataset; only configs that use it pull it
+if grep -qs 'GETKITE_DATASET}/prim_x' $(for r in $RUNS; do echo "gk/configs/decoder/scratch/$(cfg_of "$r").json"; done); then
+  aws s3 sync --quiet "$S3/data/primx_stage2/prim_x" "$GETKITE_DATASET/prim_x" || fail "data/primx_stage2"
+fi
 status "data synced; run dirs: $(echo $NEED | tr '\n' ' ')"
 
 # --- train (side by side on one GPU), sync each run dir to S3 every 5 min ----------------------------------------------
 cd gk
 declare -A PID
-for r in $RUNS; do
+for spec in $RUNS; do
+  r=$(out_of "$spec"); c=$(cfg_of "$spec"); extra=()
+  case "$spec" in *:*) extra=(--set "total_steps=${spec##*:}" "out_dir=$GETKITE_RUNS/$r");; esac
   if aws s3 ls "$S3/runs/$r/DONE" >/dev/null 2>&1; then status "$r already DONE, skipped"; continue; fi
-  python -m getkite.decoder.train_joint --config "configs/decoder/scratch/$r.json" > "$W/$r.log" 2>&1 &
-  PID[$r]=$!; status "started $r (pid ${PID[$r]})"
+  python -m getkite.decoder.train_joint --config "configs/decoder/scratch/$c.json" "${extra[@]}" > "$W/$r.log" 2>&1 &
+  PID[$r]=$!; status "started $r (config $c ${extra[*]}; pid ${PID[$r]})"
 done
 sync_runs() { for r in "${!PID[@]}"; do aws s3 sync --quiet "$GETKITE_RUNS/$r" "$S3/runs/$r"; aws s3 cp --quiet "$W/$r.log" "$S3/jobs/$JOB/$r-$IID.log"; done; }
 stop_all() { status "stop requested ($1): SIGTERM to trainers"; for p in "${PID[@]}"; do kill -TERM "$p" 2>/dev/null; done

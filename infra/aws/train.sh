@@ -3,7 +3,8 @@
 # Usage:
 #   infra/aws/train.sh pack <repo_dir> <commit>            upload get-ur-kite at <commit> as code/<commit>.tar.gz
 #   infra/aws/train.sh launch <job> <commit> <max_hours> <run> [<run> ...]
-#                                                          one Spot machine running the given configs side by side
+#                                                          one Spot machine running the given configs side by side;
+#                                                          a run may be <out>:<config>:<total_steps> (extension into run dir <out>)
 #   infra/aws/train.sh status <job> [<run> ...]            job status file + each run's latest log line / DONE
 #   infra/aws/train.sh relaunch <job>                      same job again (after a Spot interruption); runs resume
 # Env: GETKITE_AWS_* keys as for aws.sh; GETKITE_TRAIN_TYPES = instance types tried in order (default below).
@@ -65,7 +66,7 @@ cmd_status() {
     --query 'Reservations[].Instances[].[InstanceId,InstanceType,State.Name,LaunchTime]' --output table
   aws s3 cp "s3://$B/jobs/$job/status.txt" - 2>/dev/null | tail -8 || echo "(no status yet)"
   local runs="$*"; [ -n "$runs" ] || runs=$(aws s3 cp "s3://$B/jobs/$job/spec.txt" - 2>/dev/null | sed -n 3p)
-  for r in $runs; do
+  for r in $runs; do r=${r%%:*}
     if aws s3 ls "s3://$B/runs/$r/DONE" >/dev/null 2>&1; then echo "$r: DONE"
     else echo "$r: $(aws s3 cp "s3://$B/runs/$r/log.jsonl" - 2>/dev/null | tail -1 | cut -c1-160)"; fi
   done
