@@ -12,6 +12,10 @@ rotation angle start->pred; along = (t_pred - t_start) . unit(t_goal - t_start);
 Mults pooled, binned by d0 (mm) and by the start->goal angle (deg). Writes summary.json, summary.md and per_example.pt.
 
     PYTHONPATH=src python scripts/decoder/benchmark/step_saturation.py --out '${GETKITE_RUNS}/step_saturation_cf3e'
+
+--systems name=ckpt ... replaces the CF-3e default (2026-11-29 distillation follow-up); a checkpoint that does not exist is
+skipped and listed under _meta.skipped. Per system, summary.json records from the checkpoint's own config: distillation
+teachers and alpha (or none), start noise, wide-start settings, step.
 """
 from __future__ import annotations
 
@@ -66,6 +70,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", required=True)
     ap.add_argument("--mults", type=float, nargs="+", default=list(MULTS))
+    ap.add_argument("--systems", nargs="+", default=None, help="name=checkpoint (default: CF-3e seeds 0-2)")
     a = ap.parse_args()
     out = Path(paths.expand(a.out)); out.mkdir(parents=True, exist_ok=True)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -73,8 +78,25 @@ def main():
     cfg["surface_sampling"] = "hand_frame"
     bank = build_bank({**cfg, "robots": cfg["robots"] + [WUJI]}, dev)
     psi = FrozenPsi(cfg["kite_ckpt"], cfg["kite_root"]).to(dev).eval()
-    systems = {f"cf3e_s{s}": load_system(f"cf3e_s{s}", {"kind": "j1", "ckpt": paths.expand(
-        f"${{GETKITE_RUNS}}/cf3e_long_hf{'' if s == 0 else f'_s{s}'}/best.pt")}, dev, "hand_frame")[0] for s in range(3)}
+    specs = a.systems or [f"cf3e_s{s}=${{GETKITE_RUNS}}/cf3e_long_hf{'' if s == 0 else f'_s{s}'}/best.pt" for s in range(3)]
+    systems, info, skipped = {}, {}, []
+    for sp in specs:
+        n, ck_path = sp.split("=", 1)
+        ck_path = paths.expand(ck_path)
+        if not Path(ck_path).exists():
+            skipped.append(f"{n}: {ck_path}"); print("skip (missing)", n, ck_path, flush=True); continue
+        ck = torch.load(ck_path, map_location="cpu", weights_only=False)
+        kind = {"joint_contact_get": "j1", "direct_worldaux_v1": "direct_worldaux", "direct_frozentrunk_d1": "direct_worldaux"}.get(ck.get("kind"))
+        if kind is None or ck.get("config", {}).get("surface_sampling") != "hand_frame":
+            skipped.append(f"{n}: kind {ck.get('kind')} / surface {ck.get('config', {}).get('surface_sampling')} not supported"); continue
+        c = ck["config"]
+        info[n] = {"ckpt": ck_path, "kind": ck["kind"], "step": ck.get("step"), "start": c.get("start"), "start_noise": start_noise(c),
+                   "distill_teachers": [Path(t).parent.name for t in c.get("distill_teachers") or []] or None,
+                   "distill_alpha": c.get("distill_alpha"), "canonical_frame": bool(c.get("canonical_frame")),
+                   **{k: c[k] for k in ("start_wide_mult", "start_wide_frac", "start_wide_teacher") if k in c}}
+        del ck
+        systems[n] = load_system(n, {"kind": kind, "ckpt": ck_path}, dev, "hand_frame")[0]
+        print("loaded", n, info[n], flush=True)
     kite, kmeta = build_kite_bank(cfg["kite_ckpt"], cfg["kite_root"], dev)
     scfg = {"success_pos_mm": POS_MM, "success_normal_deg": ANG_DEG}
     base_noise = start_noise(cfg)
@@ -84,7 +106,8 @@ def main():
     assert len(pools["barrett_val"]) == 1, pools["barrett_val"]
     PE, S = {}, {"_meta": {"mults": a.mults, "base_noise": base_noise, "val_start_seed": cfg["val_start_seed"],
                            "systems": list(systems) + ["kite_released"], "d_bins_mm": D_BINS[:-1], "a_bins_deg": A_BINS[:-1],
-                           "kite_heads": list(kmeta["manipulators"])}}
+                           "kite_heads": list(kmeta["manipulators"]),
+                           "skipped": skipped, "system_info": info}}
     for pn, spec in pools.items():
         rec = load_pool(spec, bank).to(dev)
         acc = {}
@@ -142,8 +165,26 @@ def main():
     (out / "summary.json").write_text(json.dumps(S, indent=1))
     lines = ["# Step saturation: CF-3e vs KITE's released decoder (evaluation only)", "",
              f"Starts: goal + KITE start noise x {a.mults}, same records and starts for every system; mults pooled.", ""]
+    if skipped:
+        lines += ["Skipped (checkpoint missing): " + "; ".join(skipped), ""]
+    lines += ["| system | step | distillation | start noise | wide start |", "|---|---|---|---|---|"]
+    for n, d in info.items():
+        dist = f"{len(d['distill_teachers'])} teachers ({', '.join(d['distill_teachers'])}), alpha {d['distill_alpha']}" \
+            if d["distill_teachers"] else "none"
+        wide = f"x{d['start_wide_mult']} on {d['start_wide_frac']} ({d['start_wide_teacher']})" if "start_wide_mult" in d else "-"
+        lines.append(f"| {n} | {d['step']} | {dist} | {d['start_noise']} | {wide} |")
+    lines.append("")
     for pn in pools:
-        lines.append(f"## {pn}")
+        lines += [f"## {pn}", "", "Compact: median along/d0 per d0 bin (mm); median step (mm) at 45-70 and >100; max step mm / deg", "",
+                  "| system | a/d0 0-5 | 5-10 | 15-20 | 20-30 | 45-70 | step 45-70 | step >100 | max step |", "|---|---|---|---|---|---|---|---|---|"]
+        for n, d in S[pn].items():
+            b = {r["bin"]: r for r in d["by_d0_mm"]}
+            g = lambda k, f: b[k][f] if k in b else "-"  # noqa: E731
+            lines.append(f"| {n} | " + " | ".join(str(g(k, "along_over_d0_median")) for k in ("0-5", "5-10", "15-20", "20-30", "45-70"))
+                         + f" | {g('45-70', 'step_median')} | {g('>100', 'step_median')} | {d['max_step_mm']} / {d['max_step_deg']} |")
+        lines.append("")
+    for pn in pools:
+        lines.append(f"## {pn} (full)")
         for n, d in S[pn].items():
             lines += ["", f"**{n}** (n={d['n']}, max step {d['max_step_mm']} mm / {d['max_step_deg']} deg)", "",
                       "| d0 bin (mm) | n | step median | step p90 | along/d0 median | remaining median (mm) | corr_mm median |",
