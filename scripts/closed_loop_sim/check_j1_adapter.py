@@ -1,0 +1,97 @@
+"""Check a J1 live-sim run (demo_task_j1.py --decoder j1) against our benchmark's own J1 inference path.
+
+    python scripts/closed_loop_sim/check_j1_adapter.py --run OUT
+
+The analogue of Janice's verify_cf3e_rollout.py J1 check, for any hand: the hand's bank is built exactly as our
+benchmark builds it (train_scratch.build_bank from the benchmark's robot spec: Allegro / Barrett from
+configs/decoder/scratch/c3_psi50k_10x_wrist.json, Wuji = crossbody_heldout_eval.WUJI, joint order from the exported
+records' coords), the checkpoint is loaded with transfer_benchmark.load_system, and its predictions on the run's
+recorded states and saved intents are compared with the adapter's (t, R, qc; tolerance 2e-5). Also checks that the
+saved intents equal KITE's oracle latents and that KITE's psi re-encodes them, and reports the adapter's check_fk.
+Needs GETKITE_DATA (the records' coords: multifamily_pilot/*_train.npz, multifamily_heldout/wujihand_right_bank.npz).
+Writes OUT/j1_check.json.
+"""
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import torch
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+for d in ("scripts/decoder/benchmark", "scripts/decoder/diagnostics"):
+    sys.path.insert(0, str(REPO / d))
+from getkite.closed_loop.j1_rollout_adapter import wrist_matrix  # noqa: E402
+from getkite.decoder import paths  # noqa: E402
+from getkite.decoder.train_scratch import FrozenPsi, build_bank  # noqa: E402
+
+
+def benchmark_spec(manip):
+    if manip == "wujihand_right":
+        from crossbody_heldout_eval import WUJI
+        return dict(WUJI)
+    base = json.loads((REPO / "configs/decoder/scratch/c3_psi50k_10x_wrist.json").read_text())
+    return paths.expand(next(r for r in base["robots"] if r.get("robot") == manip))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--run", type=Path, required=True)
+    a = ap.parse_args(); run = a.run.resolve()
+    from transfer_benchmark import load_system
+    meta = json.loads((run / "j1_adapter.json").read_text())
+    trace = np.load(run / "j1_actions.npz")
+    result = np.load(next(run.glob("kite_results_placing_*.npz")), allow_pickle=False)
+    assert str(result["action_decoder"]) == "j1" and len(result["source_indices"]) == 1
+    assert not any(str(e) for e in result["error_messages"])
+    assert len(trace["q_before"]) == int(result["completed_steps"].sum()) == meta["decoder_calls"]
+    root = Path(paths.get("KITE_ROOT"))
+    source = torch.load(str(result["contact_source_pt_path"]), map_location="cpu", weights_only=False)
+    ep = int(result["contact_episode_indices"][0]); ends = source["episode_ends"]
+    rows = slice(int(ends[ep - 1]) if ep else 0, int(ends[ep]))
+    data = source["data"]
+    saved = data["latent_action"][rows].numpy()
+    np.testing.assert_array_equal(saved, trace["intent"])
+    psi = FrozenPsi(str(root / "checkpoints/decoder/release.pt"), str(root))
+    cloud = data["contact_action"][rows]
+    z = psi(cloud[..., :3], cloud[..., 3:6], data["contact_action_valid_mask"][rows]).numpy()
+    np.testing.assert_allclose(z, saved, atol=1e-4, rtol=1e-4)
+
+    manip = meta["manipulator"]
+    spec = benchmark_spec(manip)
+    coords_bench = json.loads(str(np.load(spec["coords_npz"])["meta"]))["coords"] if spec.get("coords_npz") else spec["coords"]
+    order_ok = coords_bench == meta["joint_order"][6:]
+    if not order_ok:
+        raise SystemExit(f"benchmark joint order differs from KITE's action order: {coords_bench} vs {meta['joint_order'][6:]}")
+    if Path(spec["urdf"]).resolve() != Path(meta["urdf"]).resolve() or Path(spec["template"]).resolve() != Path(meta["surface_template"]).resolve():
+        raise SystemExit(f"benchmark hand files differ: {spec['urdf']} / {spec['template']} vs {meta['urdf']} / {meta['surface_template']}")
+    bank = build_bank({"surface_sampling": "hand_frame", "robots": [spec]}, torch.device("cpu"))
+    nj = len(coords_bench)
+    system, _ = load_system("j1", {"kind": "j1", "ckpt": meta["checkpoint"]}, torch.device("cpu"), "hand_frame")
+    q = trace["q_before"]
+    qc = torch.zeros(len(q), bank.coord_valid.shape[1]); qc[:, :nj] = torch.from_numpy(q[:, 6:])
+    g = SimpleNamespace(qc1=qc, R1=torch.from_numpy(wrist_matrix(q)).float(), t1=torch.from_numpy(q[:, :3]))
+    with torch.no_grad():
+        predicted = system.predict(bank, torch.zeros(len(q), dtype=torch.long), g, torch.from_numpy(saved))
+    errors = {}
+    for key, expected in (("t", trace["q_pred"][:, :3]), ("R", wrist_matrix(trace["q_pred"])), ("qc", trace["q_pred"][:, 6:])):
+        actual = predicted[key].numpy()
+        if key == "qc":
+            actual = actual[:, :nj]
+        errors[key] = float(np.abs(actual - expected).max())
+        np.testing.assert_allclose(actual, expected, atol=2e-5, rtol=2e-5)
+    report = {"passed": True, "manipulator": manip, "control_steps": len(q), "saved_intents_match_exactly": True,
+              "reencoded_latent_max_error": float(np.abs(z - saved).max()),
+              "benchmark_joint_order_equals_kite_action_order": order_ok,
+              "benchmark_J1_inference_max_errors": errors, "geometry": meta["fk_check"],
+              "success": bool(result["success"][0])}
+    (run / "j1_check.json").write_text(json.dumps(report, indent=2) + "\n")
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()
