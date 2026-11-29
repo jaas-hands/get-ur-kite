@@ -2,6 +2,8 @@
 
 The connection runs on the Mac. CF-3e made all 120 predictions in a Barrett mug-placement episode, but did not lift the mug. KITE succeeded on the same episode.
 
+Follow-up: [per-step comparison](EPISODE55_ANALYSIS.md) locates the gap in early pregrasp and checks simulator tracking, clipping and both decoders on identical recorded states.
+
 | Decoder | Episode | Completed steps | Task success | Staged score |
 | --- | --- | --- | --- | --- |
 | Released KITE | Barrett, mug, 55 | 120/120 | Yes | 100% |

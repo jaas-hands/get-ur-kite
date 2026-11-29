@@ -21,6 +21,8 @@ KITE's intent encoder and policy kept frozen.
 - **Oracle-Intent integration:** CF-3e now runs through the existing Barrett task demo.
   The first mug episode completed but missed the grasp; KITE succeeded on the same episode.
   [Run notes and next steps](docs/CF3E_ROLLOUT.md).
+  [Per-step analysis of episode 55](docs/EPISODE55_ANALYSIS.md) compares contact tracking,
+  simulator controls and both decoders on identical recorded states, with links to the traces and plots on Drive.
 
 - **Contact evaluation:** CF-3e predictions now load into the evaluator; the
   first check covers 32 records from one LEAP validation hand.

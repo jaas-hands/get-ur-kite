@@ -40,7 +40,8 @@ def main():
     def settings(folder):
         scores = json.loads((folder / "scores_placing_barrett.json").read_text())
         assert scores["exit_code"] == 0
-        return [x for x in scores["args"] if not x.startswith(("online_rollout.save_results_npz=", "hydra.run.dir="))]
+        return [x for x in scores["args"] if not x.lstrip("+").startswith(
+            ("online_rollout.save_results_npz=", "online_rollout.save_vis_trace_npz=", "hydra.run.dir="))]
     assert settings(cf) == settings(a.run / "kite"), "Rollout configuration overrides differ"
     for values in (result, baseline):
         assert not any(str(e) for e in values["error_messages"])

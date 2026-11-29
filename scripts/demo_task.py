@@ -88,6 +88,7 @@ def parse_args():
     p.add_argument("--speed", type=float, default=1.0, help="viewer playback speed, e.g. 0.25 for slow motion")
     p.add_argument("--panels", action="store_true", help="show MuJoCo's side panels from the start")
     p.add_argument("--record", action="store_true", help="write MP4s instead of opening the viewer")
+    p.add_argument("--trace", action="store_true", help="save per-step targets, actual states and controls (one Barrett placing episode)")
     p.add_argument("--out", type=Path, default=REPO_ROOT / "outputs" / "demos", help="folder for videos and run files")
     p.add_argument("--video-speed", type=float, default=1.0, help="playback speed of the videos, e.g. 0.5 for slow motion")
     p.add_argument("--video-fps", type=int, default=30)
@@ -192,10 +193,16 @@ def main() -> None:
     indices = episode_indices(args, config_name)
     if not indices:
         raise SystemExit("no episodes selected")
+    if args.trace and (args.hand != "barrett" or args.task != "placing" or len(indices) != 1):
+        raise SystemExit("--trace currently supports one Barrett placing episode")
+    if args.trace and any(x.lstrip("+").startswith("online_rollout.parallel.num_workers=")
+                          and x.rsplit("=", 1)[1] != "1" for x in extra):
+        raise SystemExit("--trace requires one worker so the state observer runs in this process")
     out = args.out.resolve()
     result_file = out / f"kite_results_{args.task}_{args.hand}.npz"
     # A failed rerun must not inherit a previous successful result file.
     result_file.unlink(missing_ok=True)
+    trace_args = [f"+online_rollout.save_vis_trace_npz={out / 'rollout_trace.npz'}"] if args.trace else []
     kite_args = [
         f"--config-name={config_name}",
         f"online_rollout.indices=[{','.join(map(str, indices))}]",
@@ -206,6 +213,7 @@ def main() -> None:
         f"online_rollout.save_results_npz={out / f'kite_results_{args.task}_{args.hand}.npz'}",
         f"hydra.run.dir={out / 'hydra'}",
         *task["overrides"](args.hand),
+        *trace_args,
         *extra,
     ]
     log = None if args.verbose else out / "kite_log.txt"
@@ -225,7 +233,12 @@ def main() -> None:
         else:
             display = ViewerDisplay(session, speed=args.speed, panels=args.panels, **common)
         try:
-            with session, substep_hook(display.on_substep):
+            if args.trace:
+                from getkite.rollout_trace import ExecutionTrace
+                capture = ExecutionTrace(out / "execution_trace.npz", args.decoder)
+            else:
+                capture = contextlib.nullcontext()
+            with session, capture, substep_hook(display.on_substep):
                 if args.decoder == "cf3e":
                     from getkite.cf3e_rollout import run_cf3e_rollout
                     code = run_cf3e_rollout(kite_args, args.decoder_checkpoint, out)
