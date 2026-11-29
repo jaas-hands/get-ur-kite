@@ -4,7 +4,7 @@
 # 1. transfer benchmark, both arms AND CF-3e in the same run: near-goal starts (standard pools + Shadow, 105 held-out LEAP),
 #    then the same records with starts at 3x KITE noise;
 # 2. step-saturation check (Barrett val, LEAP 105, Wuji; starts at 0.5-8x KITE noise), both arms, CF-3e and KITE's decoder;
-# 3. external hands (7), near-goal (reported);
+# 3. repeated calls toward a fixed goal (8 calls from 1x / 3x starts; reported) and external hands (7), near-goal (reported);
 # 4. the predeclared gate (cf3h_gate.py).
 # Needs under $GETKITE_RUNS: best.pt, log.jsonl and DONE of cf3h_{tail,ctrl}_hf{,_s1,_s2} and cf3e_long_hf{,_s1,_s2}.
 set -euo pipefail
@@ -24,6 +24,8 @@ for s in 0 1 2; do
         "cf3hctrl_s$s=\${GETKITE_RUNS}/cf3h_ctrl_hf$sfx/best.pt")
 done
 python -u scripts/decoder/benchmark/step_saturation.py --out "\${GETKITE_RUNS}/step_saturation_cf3h" --systems "${SYS[@]}"
+echo "== repeated calls (reported) $(date -u +%FT%TZ)"
+python -u scripts/decoder/benchmark/multicall_check.py --out "\${GETKITE_RUNS}/multicall_cf3h" --systems "${SYS[@]}"
 echo "== external hands $(date -u +%FT%TZ)"
 python -u scripts/decoder/benchmark/external_hands_eval.py --out "\${GETKITE_RUNS}/external_hands_cf3h" --arms cf3e cf3htail cf3hctrl
 echo "== gate $(date -u +%FT%TZ)"

@@ -101,3 +101,18 @@ Distillation is not the cause, so the teacher term is unchanged. The partial wid
 (step at 45-70 mm about 30 mm; along/d0 at 20-30 mm .61) but lower the near-goal gain (along/d0 at 0-5 mm .32-.38). That is
 consistent with the far half of the batch dominating the squared loss, which the 1/m^2 weight and the 20 % tail here are meant
 to avoid. The design and gate above stand as committed in ba7bafe.
+
+## Amendment, 2026-11-29 (evaluation only, before any CF-3h result; at Anushka's suggestion)
+
+No training change: the runs use ba7bafe's code and configs. Changes to the readout:
+
+- **Q2 margin as a number.** Q2 now also needs the arm minus CF-3e on the 105 pool at near-goal starts to be at most +0.20 mm
+  in every seed, as well as not significantly higher in any seed.
+- **Reported, not gating:**
+  - the best-on-source-validation step of each run (from log.jsonl; the final checkpoint stays the one scored);
+  - a repeated-call check (`scripts/decoder/benchmark/multicall_check.py`, run in `run_cf3h_eval.sh`): 8 calls from 1x and 3x
+    starts, each from the previous prediction toward a fixed goal, on Barrett val, LEAP 105 and Wuji, for both arms, CF-3e
+    and KITE. It reports corr_mm and wrist distance per call, the overshoot fraction (past the goal by > 2 mm) and the drift
+    from call 4 to call 8. A higher gain per call could overshoot or oscillate in closed loop.
+  - the tail's share of the motion loss at initialisation, for 1/m^2 against the wide-start setting (estimated from CF-3e's
+    own errors in the step-saturation per-example data).

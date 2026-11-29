@@ -2,14 +2,17 @@
 (cf3htail) vs frozen CF-3e of the same seed (it is initialised from it); the control arm (cf3hctrl) is scored the same way and
 reported. Paired over the same records within seed; seeds never pooled. Pass = all of:
   * Q1, Q3, Q4, Q5 as every CF-3f arm (cf3f_gate.readout); Q2 as non-inferiority (105 held-out LEAP, near-goal starts:
-    corr_mm not significantly higher than CF-3e in any seed);
+    corr_mm not significantly higher than CF-3e in any seed AND arm - CF-3e <= +0.20 mm in every seed; the numeric margin
+    added 2026-11-29 before any result, at Anushka's suggestion);
   * W1: starts at 3x KITE noise, 105 pool: corr_mm lower than CF-3e in 3/3 seeds, significantly lower in >= 2/3, higher in none;
   * W2: starts at 3x KITE noise: Wuji and Shadow corr_mm not significantly higher than CF-3e in any seed;
   * S1 (gain): step-saturation check on Barrett validation: median along/d0 over examples with 15 <= d0 < 30 mm higher than
     CF-3e in 3/3 seeds (paired bootstrap CI above 0 in >= 2/3) AND higher than the control arm in 3/3 seeds;
   * S2 (cap): median wrist step over examples with d0 >= 45 mm higher than CF-3e in 3/3 seeds (CI above 0 in >= 2/3).
 Reported, not gating: the control arm on every row; near-goal along/d0 (d0 < 10 mm); Wuji / LEAP 105 step tables; external
-hands; Janice's episode 55 (delivery additionally needs the grasp to succeed there, judged separately).
+hands; the best-on-source-val step of each run (from log.jsonl; the final checkpoint is the one scored); the repeated-call
+check (multicall_check.py: 8 calls from 1x / 3x starts, overshoot and drift); Janice's episode 55 (delivery additionally needs
+the grasp to succeed there, judged separately).
 
     PYTHONPATH=src python scripts/decoder/benchmark/cf3h_gate.py
 Needs transfer_benchmark_v1_cf3h{,_leapval105}{,_wide3x}/metrics.json and step_saturation_cf3h/per_example.pt under
@@ -50,6 +53,21 @@ def step_rows(PE, pool, arm, ref, rng):
     return out
 
 
+def best_val_steps(run):
+    """per seed: the step with the best source-validation key (success, then -contact_mm), from log.jsonl; reference only."""
+    out = []
+    for sfx in ("", "_s1", "_s2"):
+        best = None
+        for line in open(f"{R}/{run}{sfx}/log.jsonl"):
+            r = json.loads(line)
+            if "eval" in r:
+                k = (r["eval"]["all/model/success"], -r["eval"]["all/model/contact_mm"])
+                if best is None or k > best[0]:
+                    best = (k, r["step"])
+        out.append(best[1] if best else None)
+    return out
+
+
 def passes(rows):  # 3/3 above 0, CI above 0 in >= 2/3
     return sum(d > 0 for d, _ in rows) == 3 and sum(ci[0] > 0 for _, ci in rows) >= 2
 
@@ -65,7 +83,7 @@ def main():
         prim = (prim_heldout(f"cf3h_{arm}_hf"), prim_heldout("cf3e_long_hf"))
         o, _, _ = readout(M, H, None, sysname, REF, prim)
         h = o[f"vs_{REF}"]["held-out LEAP (105)"]["corr_mm"]
-        o["Q2"] = all(v >= 0 for v in h["verdict"])  # non-inferiority (predeclared)
+        o["Q2"] = all(v >= 0 for v in h["verdict"]) and all(d <= 0.20 for d in h["diff"])  # non-inferiority, margin +0.20 mm
         wo, _, _ = readout(Mw, Hw, None, sysname, REF)
         Cw = wo[f"vs_{REF}"]
         hw = Cw["held-out LEAP (105)"]["corr_mm"]
@@ -76,6 +94,7 @@ def main():
         o["step_vs_cf3e"] = st
         o["S1_vs_cf3e"], o["S2"] = passes(st["gain_15_30"]), passes(st["cap_45plus"])
         o["step_other_pools"] = {p: step_rows(PE, p, sysname, REF, rng) for p in ("leap_heldout_105", "wuji") if p in PE}
+        o["best_val_step"] = best_val_steps(f"cf3h_{arm}_hf")  # reference only (the final checkpoint is scored)
         G[arm] = o
     ctl = step_rows(PE, "barrett_val", "cf3htail", "cf3hctrl", rng)["gain_15_30"]
     G["tail"]["step_vs_ctrl_gain_15_30"] = ctl
@@ -86,7 +105,7 @@ def main():
     for arm in ("tail", "ctrl"):
         o = G[arm]
         print(arm, json.dumps({k: o.get(k) for k in ("Q1", "Q2", "Q3", "Q4", "Q5", "W1", "W2", "S1_vs_cf3e", "S1", "S2", "pass")}))
-        print("  prim_heldout", o.get("prim_heldout_mm"))
+        print("  prim_heldout", o.get("prim_heldout_mm"), "best-val step (reference):", o["best_val_step"])
         for n, x in o[f"vs_{REF}"].items():
             print(f"  near-goal {n:22s} corr {x['corr_mm']['diff']} {x['corr_mm']['verdict']}")
         for n, x in o["wide3x"].items():
