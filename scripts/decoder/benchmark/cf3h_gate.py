@@ -1,0 +1,100 @@
+"""CF-3h tail fine-tune readout (docs/cf3h_tail_finetune.md, predeclared 2026-11-29 before any training). The tail arm
+(cf3htail) vs frozen CF-3e of the same seed (it is initialised from it); the control arm (cf3hctrl) is scored the same way and
+reported. Paired over the same records within seed; seeds never pooled. Pass = all of:
+  * Q1, Q3, Q4, Q5 as every CF-3f arm (cf3f_gate.readout); Q2 as non-inferiority (105 held-out LEAP, near-goal starts:
+    corr_mm not significantly higher than CF-3e in any seed);
+  * W1: starts at 3x KITE noise, 105 pool: corr_mm lower than CF-3e in 3/3 seeds, significantly lower in >= 2/3, higher in none;
+  * W2: starts at 3x KITE noise: Wuji and Shadow corr_mm not significantly higher than CF-3e in any seed;
+  * S1 (gain): step-saturation check on Barrett validation: median along/d0 over examples with 15 <= d0 < 30 mm higher than
+    CF-3e in 3/3 seeds (paired bootstrap CI above 0 in >= 2/3) AND higher than the control arm in 3/3 seeds;
+  * S2 (cap): median wrist step over examples with d0 >= 45 mm higher than CF-3e in 3/3 seeds (CI above 0 in >= 2/3).
+Reported, not gating: the control arm on every row; near-goal along/d0 (d0 < 10 mm); Wuji / LEAP 105 step tables; external
+hands; Janice's episode 55 (delivery additionally needs the grasp to succeed there, judged separately).
+
+    PYTHONPATH=src python scripts/decoder/benchmark/cf3h_gate.py
+Needs transfer_benchmark_v1_cf3h{,_leapval105}{,_wide3x}/metrics.json and step_saturation_cf3h/per_example.pt under
+$GETKITE_RUNS. Writes ${GETKITE_RUNS}/cf3h_gate.json.
+"""
+import json
+import os
+import sys
+from pathlib import Path
+
+import numpy as np
+import torch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cf3f_gate import R, REF, SEEDS, prim_heldout, readout  # noqa: E402
+
+N_BOOT = 2000
+
+
+def boot_median_diff(a, b, rng):
+    """paired: median(a) - median(b) over the same examples, 95 % percentile CI."""
+    n = len(a)
+    d = float(np.median(a) - np.median(b))
+    reps = [np.median(a[i]) - np.median(b[i]) for i in (rng.integers(0, n, n) for _ in range(N_BOOT))]
+    return round(d, 4), [round(float(x), 4) for x in np.quantile(reps, [0.025, 0.975])]
+
+
+def step_rows(PE, pool, arm, ref, rng):
+    out = {"gain_15_30": [], "cap_45plus": [], "gain_0_10": []}
+    for s in SEEDS:
+        A, B = PE[pool][f"{arm}_s{s}"], PE[pool][f"{ref}_s{s}"]
+        d0 = B["d0_mm"].numpy()
+        assert np.allclose(d0, A["d0_mm"].numpy())  # same records and starts
+        ratio = lambda X: X["along_mm"].numpy() / np.maximum(d0, 1e-6)  # noqa: E731
+        for k, sel, f in (("gain_15_30", (d0 >= 15) & (d0 < 30), ratio), ("gain_0_10", d0 < 10, ratio),
+                          ("cap_45plus", d0 >= 45, lambda X: X["step_mm"].numpy())):
+            out[k].append(boot_median_diff(f(A)[sel], f(B)[sel], rng))
+    return out
+
+
+def passes(rows):  # 3/3 above 0, CI above 0 in >= 2/3
+    return sum(d > 0 for d, _ in rows) == 3 and sum(ci[0] > 0 for _, ci in rows) >= 2
+
+
+def main():
+    rng = np.random.default_rng(0)
+    L = lambda n: json.load(open(f"{R}/transfer_benchmark_v1_{n}/metrics.json"))  # noqa: E731
+    M, H, Mw, Hw = L("cf3h"), L("cf3h_leapval105"), L("cf3h_wide3x"), L("cf3h_leapval105_wide3x")
+    PE = torch.load(f"{R}/step_saturation_cf3h/per_example.pt", weights_only=False)
+    G = {}
+    for arm in ("tail", "ctrl"):
+        sysname = f"cf3h{arm}"
+        prim = (prim_heldout(f"cf3h_{arm}_hf"), prim_heldout("cf3e_long_hf"))
+        o, _, _ = readout(M, H, None, sysname, REF, prim)
+        h = o[f"vs_{REF}"]["held-out LEAP (105)"]["corr_mm"]
+        o["Q2"] = all(v >= 0 for v in h["verdict"])  # non-inferiority (predeclared)
+        wo, _, _ = readout(Mw, Hw, None, sysname, REF)
+        Cw = wo[f"vs_{REF}"]
+        hw = Cw["held-out LEAP (105)"]["corr_mm"]
+        o["W1"] = sum(d < 0 for d in hw["diff"]) == 3 and sum(v > 0 for v in hw["verdict"]) >= 2 and all(v >= 0 for v in hw["verdict"])
+        o["W2"] = all(v >= 0 for p in ("Wuji", "Shadow") for v in Cw[p]["corr_mm"]["verdict"])
+        o["wide3x"] = Cw
+        st = step_rows(PE, "barrett_val", sysname, REF, rng)
+        o["step_vs_cf3e"] = st
+        o["S1_vs_cf3e"], o["S2"] = passes(st["gain_15_30"]), passes(st["cap_45plus"])
+        o["step_other_pools"] = {p: step_rows(PE, p, sysname, REF, rng) for p in ("leap_heldout_105", "wuji") if p in PE}
+        G[arm] = o
+    ctl = step_rows(PE, "barrett_val", "cf3htail", "cf3hctrl", rng)["gain_15_30"]
+    G["tail"]["step_vs_ctrl_gain_15_30"] = ctl
+    G["tail"]["S1"] = G["tail"]["S1_vs_cf3e"] and sum(d > 0 for d, _ in ctl) == 3
+    t = G["tail"]
+    t["pass"] = all(t[k] for k in ("Q1", "Q2", "Q3", "Q4", "Q5", "W1", "W2", "S1", "S2"))
+    json.dump(G, open(f"{R}/cf3h_gate.json", "w"), indent=1)
+    for arm in ("tail", "ctrl"):
+        o = G[arm]
+        print(arm, json.dumps({k: o.get(k) for k in ("Q1", "Q2", "Q3", "Q4", "Q5", "W1", "W2", "S1_vs_cf3e", "S1", "S2", "pass")}))
+        print("  prim_heldout", o.get("prim_heldout_mm"))
+        for n, x in o[f"vs_{REF}"].items():
+            print(f"  near-goal {n:22s} corr {x['corr_mm']['diff']} {x['corr_mm']['verdict']}")
+        for n, x in o["wide3x"].items():
+            print(f"  wide3x    {n:22s} corr {x['corr_mm']['diff']} {x['corr_mm']['verdict']}")
+        print("  Barrett step vs CF-3e:", json.dumps(o["step_vs_cf3e"]))
+    print("tail vs ctrl, gain 15-30:", ctl)
+    print("PASS" if t["pass"] else "FAIL", "(tail arm; delivery also needs episode 55)")
+
+
+if __name__ == "__main__":
+    main()

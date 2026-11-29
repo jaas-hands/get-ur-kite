@@ -35,7 +35,34 @@ J1_DEFAULTS = dict(contact_weight=1.0, contacts_lr=1e-3, contacts_grad_clip=1.0,
                    base_frame_aug=None, canonical_frame=False, canonical_jitter=None, canonical_origin=False,
                    distill_teachers=None, distill_alpha=0.5, distill_matched=False,
                    contact_fk_weight=0.0, contact_fk_unit_m=0.005,
-                   start_wide_mult=None, start_wide_frac=0.5, start_wide_teacher="label")
+                   start_wide_mult=None, start_wide_frac=0.5, start_wide_teacher="label",
+                   init_ckpt=None, select_final=False,
+                   start_tail_frac=None, start_tail_max_mult=8.0, start_tail_weight="inv_mult2")
+
+
+def draw_start_tail(bank, rb, gen, noise, frac, max_mult):
+    """Tail-start fine-tune (docs/cf3h_tail_finetune.md): per TRAINING example the start is drawn with KITE's noise (prob
+    1 - frac) or with every noise scale multiplied by m ~ log-uniform[1, max_mult] (prob frac), one m per example. Same draw
+    order as multifamily.draw_start, so frac=0 reproduces draw_start exactly for the same generator; the tail mask and the
+    scales use further draws of the same generator. -> (StartGoal, per-example mult (B,), 1 = KITE noise)."""
+    from .multifamily import J_MAX, StartGoal, euler_xyz_to_matrix
+    rec = rb
+    dev, N = rec.t2.device, len(rec)
+    rnd = lambda *s: torch.randn(*s, generator=gen, device="cpu").to(dev)  # noqa: E731
+    n_t, n_e, n_q = rnd(N, 3), rnd(N, 3), rnd(N, J_MAX)
+    tail = torch.rand(N, generator=gen) < frac
+    m = torch.where(tail, torch.exp(torch.rand(N, generator=gen) * math.log(max_mult)), torch.ones(N)).to(dev)
+    t1 = rec.t2 + n_t * noise["xyz_std"] * m[:, None]
+    e = rec.e2 + n_e * math.radians(noise["rot_std_deg"]) * m[:, None]
+    e = torch.remainder(e + math.pi, 2 * math.pi) - math.pi
+    R1 = euler_xyz_to_matrix(e)
+    r = rec.r
+    cl, cu = bank.coords_of(r, bank.lower[r]), bank.coords_of(r, bank.upper[r])
+    cv = bank.coord_valid[r]
+    q1 = rec.qc2 + n_q * noise["joint_frac"] * (cu - cl) * m[:, None]
+    q1 = torch.where(cv, torch.minimum(torch.maximum(q1, cl), cu), 0.0)
+    qg = torch.where(rec.active & cv, rec.qc2, q1)
+    return StartGoal(q1, t1, R1, qg, rec.t2, rec.R2), m
 
 
 def draw_start_mix(bank, rb, gen, noise, mult, frac):
@@ -338,11 +365,23 @@ def main():
     scfg = SetBridgeConfig(**ref["config"])
     model = JointContactGET(mc, scfg).to(dev)
     psi = FrozenPsi(cfg["kite_ckpt"], cfg["kite_root"]).to(dev)
+    init_info = None
+    if cfg.get("init_ckpt"):  # fine-tune (docs/cf3h_tail_finetune.md): weights from a trained J1 run; fresh optimiser and schedule
+        ick = torch.load(cfg["init_ckpt"], map_location=dev, weights_only=False)
+        assert ick["kind"] == "joint_contact_get" and ick["model_config"] == mc.to_dict() and ick["set_config"] == scfg.to_dict(), \
+            "init_ckpt must have this run's model and set config"
+        for k in ("canonical_frame", "canonical_origin", "surface_sampling"):
+            assert ick["config"].get(k) == cfg.get(k), (k, ick["config"].get(k), cfg.get(k))
+        init_info = {"init_ckpt": cfg["init_ckpt"], "init_step": ick.get("step"),
+                     "init_sha16": hashlib.sha256(open(cfg["init_ckpt"], "rb").read()).hexdigest()[:16]}
+        print("fine-tune from", json.dumps(init_info), flush=True)
     noise = start_noise(cfg)
     # contact-predictor z standardisation from the training pool (clean normals, as the reference translator)
     with torch.no_grad():
         zs = torch.cat([psi(train.c_pos[s:s + 4096], train.c_normal[s:s + 4096], train.c_valid[s:s + 4096]) for s in range(0, len(train), 4096)])
         model.contacts.set_z_stats(zs)
+    if init_info is not None:  # after set_z_stats: the init run's own z statistics (same training pool) come with its weights
+        model.load_state_dict(ick["model"])
     n_params = {"contacts": sum(p.numel() for p in model.contacts.parameters()), "decoder": sum(p.numel() for p in model.decoder.parameters())}
     checks = run_checks(model, psi, bank, train, cfg, mc, noise, dev)
     (out / "checks.json").write_text(json.dumps(checks, indent=1))
@@ -374,7 +413,7 @@ def main():
             "n_params": n_params, "psi_ckpt_sha16": psi.ckpt_sha, "set_config_from": cfg["set_config_from"],
             "contact_weight": cfg["contact_weight"], "model_repo": git_state(Path(__file__).parents[3]),
             "data_sha16": {f: sha16(f) for f in data_files}, "n_train": len(train), "n_val": len(val),
-            "gpu": torch.cuda.get_device_name() if dev.type == "cuda" else None}
+            "gpu": torch.cuda.get_device_name() if dev.type == "cuda" else None, **({"fine_tune": init_info} if init_info else {})}
     (out / "provenance.json").write_text(json.dumps(prov, indent=1))
     print(f"params {n_params} on {dev}; train {len(train)} / val {len(val)}", flush=True)
 
@@ -434,6 +473,14 @@ def main():
         assert not aug and not cfg.get("canonical_jitter"), "the wide-start arm is one change vs CF-3e"
         print(f"wide starts: frac {cfg['start_wide_frac']} at {wide_mult}x KITE noise {noise} (training only; validation and "
               f"selection at KITE noise); teacher term on wide examples: {cfg['start_wide_teacher']}", flush=True)
+    tail_frac = cfg.get("start_tail_frac")  # tail-start fine-tune (docs/cf3h_tail_finetune.md); None/0 = KITE's noise only
+    tail_frac = float(tail_frac) if tail_frac else 0.0
+    if tail_frac or cfg.get("init_ckpt"):
+        assert not wide_mult, "tail starts and the wide-start mix are alternatives"
+        assert 0 <= tail_frac < 1 and float(cfg["start_tail_max_mult"]) > 1 and cfg["start_tail_weight"] in ("inv_mult2", "none")
+        print(f"tail starts: frac {tail_frac} at log-uniform [1, {cfg['start_tail_max_mult']}]x KITE noise {noise}; loss weight "
+              f"{cfg['start_tail_weight']}; teacher term on tail examples: label (training only; validation at KITE noise); "
+              f"select_final {bool(cfg.get('select_final'))}", flush=True)
     fk_cfg = cfg.get("contact_fk_weight") or 0.0
     fk_w = None if fk_cfg == "auto" else float(fk_cfg)
     fk_info = {}
@@ -526,6 +573,11 @@ def main():
         rb = train.index(idx)
         if wide_mult:  # wide-start arm: a mix of KITE-noise and wider starts (training batches only)
             sg, wide = draw_start_mix(bank, rb, sgen, noise, wide_mult, float(cfg["start_wide_frac"]))
+        elif tail_frac or cfg.get("init_ckpt"):  # tail-start fine-tune (tail_frac 0 = the control: KITE noise, same draw order)
+            sg, mult = draw_start_tail(bank, rb, sgen, noise, tail_frac, float(cfg["start_tail_max_mult"]))
+            wide = mult > 1
+            if not tail_frac:
+                wide = None
         else:
             sg, wide = draw_start(bank, rb, sgen, **noise), None
         z = psi(rb.c_pos, jitter_normals(rb.c_normal, cfg["normal_noise_rad"], sgen), rb.c_valid)
@@ -550,16 +602,21 @@ def main():
             sg = type(sg)(**{**{k: getattr(sg, k) for k in sg.__dataclass_fields__}, **upd})
         out_m = model(bank_tr, r_tr, sg.qc1, sg.R1, sg.t1, z)
         tr_root, tr_j = target_residuals(bank_tr, r_tr, sg.qc1, sg.R1, sg.t1, sg.qcg, sg.Rg, sg.tg, mc)
-        lm, lr_, lj_ = residual_loss(out_m, tr_root, tr_j, bank_tr.coord_valid[r_tr], fam_tr[r_tr], len(families))
+        w_ex = None
+        if tail_frac and cfg["start_tail_weight"] == "inv_mult2":
+            # residuals are in KITE units (5 mm / 5 deg / 5 %) and the loss is squared, so an m-times-wider start would weigh ~m^2
+            # times more; 1/m^2 gives every example the same weight on its relative error (docs/cf3h_tail_finetune.md)
+            w_ex = 1.0 / mult ** 2
+        lm, lr_, lj_ = residual_loss(out_m, tr_root, tr_j, bank_tr.coord_valid[r_tr], fam_tr[r_tr], len(families), w_ex)
         lm_gt = lm_t = None
         if teachers is not None:
             td_root, td_j = distill_targets(teachers, bank, bank_tr, rb.r, r_tr, sg_nat, sg, Qb if canon else None, z, mc, tmatch)
-            if wide is not None and cfg["start_wide_teacher"] == "label":
+            if wide is not None and (tail_frac or cfg["start_wide_teacher"] == "label"):
                 # the teachers only ever trained on KITE-noise starts, so on wide starts their targets are out of distribution:
                 # those examples use the ground-truth target in the teacher term too (label-only); KITE-noise examples unchanged
                 td_root = torch.where(wide.view(-1, *([1] * (td_root.dim() - 1))), tr_root, td_root)
                 td_j = torch.where(wide.view(-1, *([1] * (td_j.dim() - 1))), tr_j, td_j)
-            lm_t, _, _ = residual_loss(out_m, td_root, td_j, bank_tr.coord_valid[r_tr], fam_tr[r_tr], len(families))
+            lm_t, _, _ = residual_loss(out_m, td_root, td_j, bank_tr.coord_valid[r_tr], fam_tr[r_tr], len(families), w_ex)
             lm_gt = lm
             lm = (1 - alpha) * lm_gt + alpha * lm_t
         CL, _ = model.contacts.set_loss(*out_m["contact_set"], *world_labels(rb))
@@ -586,6 +643,7 @@ def main():
             v = out_m["contact_valid"]
             row = {"step": step, "lr": sched.get_last_lr()[0], "lr_contacts": sched.get_last_lr()[1], "train/loss": loss.item(),
                    **({"train/wide_frac": float(wide.float().mean())} if wide is not None else {}),
+                   **({"train/tail_mult_mean": float(mult[mult > 1].mean())} if tail_frac and bool((mult > 1).any()) else {}),
                    "train/motion": lm.item(), **({"train/motion_gt": lm_gt.item(), "train/motion_teacher": lm_t.item()} if lm_t is not None else {}), "train/root": lr_.mean().item(), "train/joint": lj_.mean().item(),
                    "train/contact": CL["total"].item(), "train/contact_pos": CL["pos"].item(), "train/contact_normal": CL["normal"].item(),
                    "train/contact_exist": CL["exist"].item(), "train/contact_weighted": cfg["contact_weight"] * CL["total"].item(),
@@ -611,7 +669,7 @@ def main():
             brief = {k: round(x, 3) for k, x in res.items() if isinstance(x, float) and k.split("/")[-1] in ("contact_mm", "success")
                      and "robot_macro" not in k and "/wrist_only/" not in k and "/noop/" not in k}
             print(json.dumps({"step": step, **brief, "contacts/val": res["contacts/val"]}), flush=True)
-            if best is None or key > tuple(best["key"]):
+            if (best is None or key > tuple(best["key"])) if not cfg.get("select_final") else step == Tt:  # select_final: the last step
                 best = {"key": list(key), "step": step}
                 save(out / "best.pt", {"selected_on": "val macro success, then macro contact_mm"})
         if fk_cfg == "auto" and step == 10000 and "ratio_10k" not in fk_info:  # diagnostic only; the weight stays fixed

@@ -1,0 +1,87 @@
+# CF-3h: tail-start fine-tune of CF-3e (predeclared 2026-11-29, before any training)
+
+Run on Aryan's compute, from branch `extender-getting-kite-universal`. Configs made by `scripts/decoder/dlevels/make_cf3h_tail.py`.
+
+## Why
+
+In Janice's closed-loop Oracle-Intent rollout (Barrett, episode 55; `cf3e-evaluation` 00341fe), CF-3e falls behind during the
+pre-grasp phase and misses the grasp that KITE's decoder makes. Its largest per-step wrist command is 16.1 mm against KITE's
+24.8 mm. The offline step-saturation check (`scripts/decoder/benchmark/step_saturation.py`, 67fd667, starts at 0.5-8x KITE noise)
+explains it:
+
+- **Low gain.** CF-3e covers about 60 % of the start-to-goal distance per call (median along/d0, Barrett, d0 < 10 mm); KITE
+  covers about 77 %.
+- **Early cap.** CF-3e's median step flattens at about 15-18 mm from d0 = 45 mm on, while KITE's keeps growing to about 24 mm.
+  CF-3e's largest step is 28-30 mm / 25-28 deg on every pool, against KITE's 66-74 mm / 41-44 deg.
+- All three seeds show the same pattern.
+
+The output has no clamp (`get_scratch.decode` is linear in the residual), so the cap is learned from the training starts, which
+never leave the goal's 5 mm / 5 deg / 5 % neighbourhood. In closed loop a lower gain means more lag each step, and the cap
+means the lag can't be recovered.
+
+**Why not the wide-start arm again.** That arm (`docs/wide_start_proposal.md`; Anushka's run, seeds 0-2) put half of each
+batch at 3x noise, trained from scratch, and failed: +1.8 mm near the goal and +3-4 mm on new families, for about 7 mm gained
+at 3x. Two causes are addressed here:
+
+1. **Loss imbalance.** The residuals are in KITE units and the loss is squared, so a start m times further away weighs about
+   m^2 times more. At 3x and 50 %, the wide half carried about 90 % of the gradient.
+2. **Lost teacher signal.** Half of the examples dropped the six-teacher term, which is what gives CF-3e its new-family
+   transfer, and the model was trained from scratch.
+
+## The change
+
+Two arms, each run on CF-3e seeds 0, 1, 2 and initialised from CF-3e of the same seed (`cf3e_long_hf{,_s1,_s2}/best.pt`,
+step 95k):
+
+| | tail arm (`cf3h_tail_hf*`) | control (`cf3h_ctrl_hf*`) |
+|---|---|---|
+| Init | CF-3e, same seed | CF-3e, same seed |
+| Steps | 20k, fresh AdamW, 500 warmup, cosine | same |
+| Learning rate | decoder 3e-5, contacts 1e-4 (1/10 of CF-3e's peak) | same |
+| Starts | 80 % KITE noise; 20 % at KITE noise x m, m ~ log-uniform[1, 8] per example | 100 % KITE noise |
+| Teacher term | KITE-noise examples: CF-3e's six teachers, alpha 0.5; tail examples: ground truth (the teachers never saw such starts) | CF-3e's six teachers on every example |
+| Loss weight | 1/m^2 per example (equal weight on relative error) | 1 |
+| Checkpoint | final (step 20k), predeclared | final (step 20k) |
+
+Everything else as CF-3e: data, teachers, model, canonical frame, batch, seeds. The control separates the tail from the extra
+low-learning-rate steps (big300k showed extra steps alone overfit). Validation stays at KITE noise and is reported. The final
+checkpoint is used because validation at KITE noise would favour checkpoints that have not yet moved.
+
+Code (`src/getkite/decoder/train_joint.py`): `init_ckpt` (weights only; the init's model, set config, frame and surface sampling
+are asserted equal), `select_final`, `start_tail_frac` / `start_tail_max_mult` / `start_tail_weight`, `draw_start_tail`
+(with frac 0 it reproduces `draw_start` exactly), and the optional per-example `weight` in `train_scratch.residual_loss`.
+All default off, so every existing config is unchanged. Tests: `tests/decoder/test_tail_finetune.py`.
+
+## Readout (one job: `scripts/decoder/benchmark/run_cf3h_eval.sh`)
+
+Both arms and frozen CF-3e of the same seed are scored in the same run, on the same records and starts:
+
+- near-goal starts (KITE noise): standard pools + Shadow, and the 105 held-out LEAP pool;
+- starts at 3x KITE noise: the same pools and records;
+- the step-saturation check: Barrett validation (primary), LEAP 105 and Wuji, starts at 0.5-8x, plus KITE's decoder;
+- the 7 external hands, near-goal (reported only).
+
+Paired over records within seed; seeds never pooled.
+
+**Pass (tail arm) = all of** (`cf3h_gate.py`):
+
+- Q1, Q3, Q4, Q5 as every CF-3f arm (no loss on source pools; Wuji not significantly worse; held-out generated bodies within
+  +0.10 mm; Shadow soft guard);
+- Q2 as non-inferiority: 105 held-out LEAP at near-goal starts, corr_mm not significantly higher than CF-3e in any seed;
+- W1: at 3x starts, 105 pool corr_mm lower than CF-3e in 3/3 seeds, significantly lower in >= 2/3, higher in none;
+- W2: at 3x starts, Wuji and Shadow corr_mm not significantly higher than CF-3e in any seed;
+- S1 (gain): Barrett validation, median along/d0 over 15 <= d0 < 30 mm higher than CF-3e in 3/3 seeds (paired bootstrap CI
+  above 0 in >= 2/3), and higher than the control in 3/3 seeds;
+- S2 (cap): Barrett validation, median wrist step over d0 >= 45 mm higher than CF-3e in 3/3 seeds (CI above 0 in >= 2/3).
+
+Reported, not gating: the control arm on every row; near-goal gain (d0 < 10 mm); LEAP 105 and Wuji step tables; success,
+median and 90th percentile; the external hands.
+
+**Delivery** stays CF-3e seed 0 unless the tail arm passes AND completes the grasp in Janice's episode 55 (same recorded intents,
+one decoder call per control step, as KITE).
+
+## Launch condition
+
+Launch waits for the distillation follow-up of the step-saturation check (CF2, D1-bv, D1-long, CF-3d, CF-3e's teachers,
+big300k, and the paused wide-start checkpoints). If it shows that distillation causes the low gain, the teacher term is amended
+here before launch, with the amendment dated, and no run starts before that.

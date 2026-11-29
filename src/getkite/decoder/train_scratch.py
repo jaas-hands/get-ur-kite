@@ -158,12 +158,13 @@ def aux_set_metrics(aux, rb, g):
             "aux_count_acc": ((al.sigmoid() > 0.5).sum(1) == rb.c_valid.sum(1)).float()}
 
 
-def residual_loss(out, tr_root, tr_j, coord_valid, family_idx, n_fam):
-    """Per example: mean_9(root^2) + mean_valid(joint^2); then mean per family, then mean over families."""
+def residual_loss(out, tr_root, tr_j, coord_valid, family_idx, n_fam, weight=None):
+    """Per example: mean_9(root^2) + mean_valid(joint^2); then mean per family, then mean over families.
+    weight: optional per-example factor on the loss (None = 1; the tail-start fine-tune, docs/cf3h_tail_finetune.md)."""
     lr = ((out["res_root"] - tr_root) ** 2).mean(-1)
     m = coord_valid.float()
     lj = (((out["res_coord"] - tr_j) ** 2) * m).sum(-1) / m.sum(-1).clamp_min(1)
-    per = lr + lj
+    per = lr + lj if weight is None else (lr + lj) * weight
     fams = [per[family_idx == f].mean() for f in range(n_fam) if (family_idx == f).any()]
     return torch.stack(fams).mean(), lr.detach(), lj.detach()
 

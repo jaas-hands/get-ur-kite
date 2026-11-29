@@ -41,7 +41,8 @@ RUNS = {"d1long": "d1_long_hf", "cf2": "cf2_long_hf", "d1bv": "d1_bv_long_hf", "
         "cf3fbigext": "cf3f_bigext_hf", "cf3fbigextlast": "cf3f_bigextlast_hf",
         "cf3fmatch": "cf3f_match_hf",  # CF-3f matched teachers  # big continued to 200k: selected / final (copy of last.pt)  # long-arm mid-training snapshots (copies of last.pt)
         "cf3fbig300k": "cf3f_big300k_hf", "cf3fcontact": "cf3f_contact_hf",  # extra CF-3f arms run on Aryan's compute (docs/cf3f_extra_arms.md)
-        "cf3fwidestart": "cf3f_widestart_hf"}  # wide-start arm (docs/wide_start_proposal.md)
+        "cf3fwidestart": "cf3f_widestart_hf",  # wide-start arm (docs/wide_start_proposal.md)
+        "cf3htail": "cf3h_tail_hf", "cf3hctrl": "cf3h_ctrl_hf"}  # tail-start fine-tune and its control (docs/cf3h_tail_finetune.md)
 SEED_SFX = {"cf3fwidestart": ("_s3", "_s4", "_s5")}  # fresh seeds; listed in the slot of CF-3e seed 0/1/2 they are compared with
 METRICS = ("corr_mm", "compat_success", "wrist_mm", "wrist_deg")
 
