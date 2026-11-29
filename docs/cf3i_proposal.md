@@ -45,7 +45,7 @@ more of CF-3e's transfer.
 - **T1:** single-call near-goal corr_mm cost vs CF-3e on Wuji and on Shadow lower than the CF-3h tail arm's in 3/3 seeds,
   for each pool.
 
-**Reported, not gating:** the CF-3h tail and ctrl arms re-scored in the same run; the ep55 replay (fitted and perfect
+**Reported, not gating:** hedging gain g and contacts-only accuracy sz at k = 1 and 3 (`hedging_gain.py`, added 2026-11-29 before any result at Anushka's request: does the tail change contact reading or only the gain?); the CF-3h tail and ctrl arms re-scored in the same run; the ep55 replay (fitted and perfect
 tracking); keep-up (along/d0 at 30-45 mm vs KITE's own value); no-runaway; multicall (8 calls); Anushka's hedging gain at
 k = 1 and 3; external hands; every single-call row.
 
