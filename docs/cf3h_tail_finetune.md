@@ -155,3 +155,7 @@ launched are unaffected.
   - V3: the replayed KITE and CF-3e s0 follow their logged lag.
 
   The replay is trusted only if these hold. Janice's simulator run remains the final closed-loop check.
+
+Amendment 3a, 2026-11-29, before any CF-3h result: the replay also runs with perfect tracking (alpha = 1) as a sensitivity
+row. Fitted tracking stays the primary number. In validation, CF-3e s2 holds under perfect tracking (max 25.9 mm) but runs
+away under fitted tracking, so a borderline model's result depends on the tracking model.
