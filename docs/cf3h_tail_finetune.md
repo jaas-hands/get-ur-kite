@@ -137,3 +137,21 @@ launched are unaffected.
 - **no-runaway:** the median wrist step per d0 bin (30-45, 45-70, 70-100, 100-150 mm) never drops by more than 0.5 mm from one
   bin to the next. In ep55, CF-3e's requested step shrank from about 16 to 5 mm as its lag grew from 50 to 160 mm. Offline random
   starts are milder than a real closed-loop lag, so this is weaker evidence than a replay.
+
+## Amendment 3, 2026-11-29 (evaluation only, before any CF-3h result)
+
+**Reported, not gating:** an offline closed-loop replay of Janice's episode 55
+(`scripts/decoder/closed_loop/replay_ep55.py`, run in `run_cf3h_eval.sh`; her traces are in `data/janice_ep55/`).
+
+- **What it does:** each decoder is called once per step on the recorded intents, from KITE's logged first state. A
+  first-order tracking model moves the hand toward each target. Its gains are fitted on both logged runs' pre-contact steps:
+  wrist position 0.63, rotation 0.19, joints 0.30 per step. Fed the logged targets, it reproduces the logged states within
+  about 1-2 mm over steps 0-35.
+- **What it reports:** the lag, i.e. the mean distance from the requested contacts to the hand surface, over steps 5-35,
+  against a 40 mm line.
+- **Built-in checks:**
+  - V1: each logged decoder reproduces its logged targets from the logged states;
+  - V2: the lag metric matches her `per_step.csv`;
+  - V3: the replayed KITE and CF-3e s0 follow their logged lag.
+
+  The replay is trusted only if these hold. Janice's simulator run remains the final closed-loop check.

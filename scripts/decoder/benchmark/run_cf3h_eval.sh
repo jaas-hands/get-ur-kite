@@ -26,6 +26,8 @@ done
 python -u scripts/decoder/benchmark/step_saturation.py --out "\${GETKITE_RUNS}/step_saturation_cf3h" --systems "${SYS[@]}"
 echo "== repeated calls (reported) $(date -u +%FT%TZ)"
 python -u scripts/decoder/benchmark/multicall_check.py --out "\${GETKITE_RUNS}/multicall_cf3h" --systems "${SYS[@]}"
+echo "== episode-55 offline replay (reported) $(date -u +%FT%TZ)"
+python -u scripts/decoder/closed_loop/replay_ep55.py --out "\${GETKITE_RUNS}/replay_ep55_cf3h" --systems "${SYS[@]}"
 echo "== external hands $(date -u +%FT%TZ)"
 python -u scripts/decoder/benchmark/external_hands_eval.py --out "\${GETKITE_RUNS}/external_hands_cf3h" --arms cf3e cf3htail cf3hctrl
 echo "== gate $(date -u +%FT%TZ)"
