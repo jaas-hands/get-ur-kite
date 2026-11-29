@@ -202,6 +202,12 @@ Allegro fallback skips gates G1–G4 and starts at the baselines.
     6.56 / 65.5 %, geometry I0-M2-R0-T2_g7 6.44 / 66.4 %, combined I0-M0-R2-T2_g1 6.73 / 64.0 %. With
     200k examples of its own hand, KITE's head matches or beats GET's zero-shot result.
   - Still open: score the GET decoder with `scripts/eval_kite_baselines.py`'s metrics on the same examples.
+  - **Superseded (Nov 29): rerun on `kite_code`.** These numbers use the dataset at `83d9516` (old `splits.json`,
+    8 validation topologies) and the `kite` regime. The team's decoder (CF-3e) is trained and scored on the
+    `kite_code` regime (KITE's released joint sampler, no repeated contact points) with the current splits (15
+    validation topologies, Nov 18). Only 4 of the 40 `test_geometry` hands above are in the current split
+    (as are B3's `I0-M2-R0-T2_g7`, `I2-M4-R3-T2_g7`, `I4-M4-R0-T2_g10` and B4's `I0-M2-R0-T2_g7`); the other
+    three test splits have the same hands, but other records. The chain below reruns everything on `kite_code`.
 - **Scale:** KITE's budget is 1M examples per hand; its buffer is ~18 GB in RAM (369 MB per 20k), so the
   full run is a cluster job. Generation runs at ~380 examples/s (1M ≈ 45 min).
 
@@ -270,6 +276,23 @@ Allegro fallback skips gates G1–G4 and starts at the baselines.
   validation examples, scored on the hand's official test examples; lr 1e-5, up to 40 min.
 - `b4`: B0-ds's B1 head retrained on 200k examples of the hand (trunk too, 20 epochs), the upper bound.
 - optional `--with-kite-1m`: b0-trunk on KITE's own data at KITE's 1M budget (G3 at full scale).
+
+**Rerun on `kite_code` (Nov 29).** The data regime is now `GETKITE_LEAP_REGIME` (default `kite_code`, also the
+default of `getkite.leap`; `kite` gives the old behaviour). Non-`kite` runs use their own folders,
+`$GETKITE_DATA/leap_head_kite_code/` and `$GETKITE_RUNS/leap_head/cluster_kite_code/`, so the Nov 26 results stay.
+Two new stages run first:
+- `check` (`scripts/check_leap_data.py`): `splits.json` must equal what the dataset code gives now, and every test hand
+  must have its hand folder and one `examples/kite_code/<split>/<hand>.npz` with 2,000 records (36 / 378 / 40 / 216
+  hands). It writes `leap_data_manifest.json` (SHA256 per test file) to the run folder, to compare with the copy CF-3e
+  was scored on. Any failure stops the chain.
+- `testdata` (only with `--gen-testdata`): generates the `kite_code` test examples with the dataset's own command
+  (`kite_data.generate --regime kite_code`, as its `scripts/slurm/gen_kite_code.sbatch`), after rewriting
+  `splits.json` from the current split code. Prefer the team's files (set `GETKITE_LEAP_DATA` to a `data/` folder with
+  `hands/`, `splits.json` and `examples/kite_code/`): generation can differ between machines, as KITE's template did.
+
+The dataset submodule is at `6c6fc1b` (team `main`), which has the `kite_code` regime. On the cluster:
+`git pull && git submodule update`, then `bash slurm/submit_kite_baselines.sh --check-only`; when `check` passes,
+`bash slurm/submit_kite_baselines.sh` (or with `--gen-testdata` instead of copying the team's test files).
 
 ### Cluster request
 

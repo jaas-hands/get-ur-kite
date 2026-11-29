@@ -8,33 +8,53 @@
 #SBATCH -o slurm/logs/%x-%A_%a.out
 # The KITE-head baselines on the team dataset (docs/training_plan.md, section 1), one stage per job.
 # Submit all of them with slurm/submit_kite_baselines.sh, which sets resources and dependencies per stage.
+# Data regime: $GETKITE_LEAP_REGIME (default kite_code, the records the team's decoder is scored on); it is used for the
+# official test examples and for the examples generated here. Non-kite regimes get their own folders (suffix _<regime>).
+#   check   the data is current (splits.json = the dataset code's splits; every test hand has 2,000 records) + a SHA256
+#           manifest of the test files, to compare with the copy CF-3e was scored on (CPU only)
+#   testdata  only if the team's kite_code test files cannot be copied: generate them with the dataset's own command
+#           (kite_data.generate --regime kite_code, as its scripts/slurm/gen_kite_code.sbatch; CPU only)
 #   gen     examples with the dataset's code: 1M nominal (B0-ds), 16k per B3 hand, 200k per B4 hand (CPU only)
 #   b0ds    B0-ds at scale: the LEAP head from the laptop's b0-trunk, 1M dataset examples, trunk trained
 #   matrix  B0-ds, clamped, B1, B2 on all hands of the four test splits, all 2,000 examples per hand; G4
 #   b3      array task i: B3 on line i of b3_hands.txt, 1k / 4k / 16k examples, val-selected, official test
 #   b4      array task i: B4 on line i of b4_hands.txt (B1 head of B0-ds retrained on 200k examples, trunk too)
 # Inputs:  $GETKITE_RUNS/leap_head/init/b0-trunk/{last.pt,dataset_meta.pt}  (copied from the laptop)
-# Outputs: data in $GETKITE_DATA/leap_head/, runs in $GETKITE_RUNS/leap_head/cluster/
+# Outputs: data in $GETKITE_DATA/leap_head<sfx>/, runs in $GETKITE_RUNS/leap_head/cluster<sfx>/ (sfx = _kite_code)
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-.}"; source slurm/env.sh
 STAGE=$1; shift
-DATA=$GETKITE_DATA/leap_head
-OUT=$GETKITE_RUNS/leap_head/cluster
+export GETKITE_LEAP_REGIME=${GETKITE_LEAP_REGIME:-kite_code}
+SFX=$([ "$GETKITE_LEAP_REGIME" = kite ] || echo "_$GETKITE_LEAP_REGIME")
+DATA=$GETKITE_DATA/leap_head$SFX
+OUT=$GETKITE_RUNS/leap_head/cluster$SFX
 INIT=${GETKITE_B0DS_INIT:-$GETKITE_RUNS/leap_head/init/b0-trunk/last.pt}
 B0DS=$OUT/b0-ds/best.pt
 # the dataset's hands and test examples (LeapSplit reads GETKITE_LEAP_DATA, default: the submodule's data/)
 [ -z "${GETKITE_LEAP_DATA:-}" ] && [ -d "$GETKITE_DATASET/hands" ] && export GETKITE_LEAP_DATA=$GETKITE_DATASET
 mkdir -p "$DATA" "$OUT"
 TASK=${SLURM_ARRAY_TASK_ID:-0}
-echo "host=$(hostname -s) start=$(date -Is) stage=$STAGE task=$TASK data=${GETKITE_LEAP_DATA:-submodule} extra=$*"
+echo "host=$(hostname -s) start=$(date -Is) stage=$STAGE task=$TASK data=${GETKITE_LEAP_DATA:-submodule} regime=$GETKITE_LEAP_REGIME extra=$*"
 export OMP_NUM_THREADS=${SLURM_CPUS_PER_TASK:-8}
-[ "$STAGE" = gen ] || getkite_require_cuda slurm/kite_baselines.sbatch "$STAGE" "$@"
+case $STAGE in check|testdata|gen) ;; *) getkite_require_cuda slurm/kite_baselines.sbatch "$STAGE" "$@" ;; esac
 
 line() { sed -n "$((TASK + 1))p" "$1"; }   # "split hand" of this array task
 
 case $STAGE in
+check)
+  "$GETKITE_PY" -u scripts/check_leap_data.py --manifest "$OUT/leap_data_manifest.json" "$@"
+  ;;
+testdata)
+  LD=${GETKITE_LEAP_DATA:-$GETKITE_REPO/third_party/get-ur-kite-dataset/data}
+  # kite_data.generate reads the dataset checkout's own data/splits.json: rewrite it from the current split code first
+  (cd "$GETKITE_REPO/third_party/get-ur-kite-dataset" && "$GETKITE_PY" -m kite_data.splits)
+  cmp -s "$GETKITE_REPO/third_party/get-ur-kite-dataset/data/splits.json" "$LD/splits.json" \
+    || cp -v "$GETKITE_REPO/third_party/get-ur-kite-dataset/data/splits.json" "$LD/splits.json"
+  "$GETKITE_PY" -u -m kite_data.generate --regime "$GETKITE_LEAP_REGIME" --hands "$LD/hands" --out "$LD/examples/$GETKITE_LEAP_REGIME" \
+    --workers "${SLURM_CPUS_PER_TASK:-8}" --splits test_finger_subset test_combined test_joint_count test_geometry "$@"
+  ;;
 gen)
-  "$GETKITE_PY" -u scripts/gen_kite_head_data.py --out "$DATA" --workers "${SLURM_CPUS_PER_TASK:-8}" "$@"
+  "$GETKITE_PY" -u scripts/gen_kite_head_data.py --out "$DATA" --regime "$GETKITE_LEAP_REGIME" --workers "${SLURM_CPUS_PER_TASK:-8}" "$@"
   ;;
 b0ds)
   [ -f "$INIT" ] || { echo "missing $INIT (copy the laptop's b0-trunk checkpoint, see submit_kite_baselines.sh)"; exit 1; }

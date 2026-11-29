@@ -28,6 +28,7 @@ import torch
 from getkite.kite_baselines import VariantRunner, kite_template, tokens_world
 from getkite.kite_head import N_WRIST, KiteHead, to_kite_q
 from getkite.leap.data import LeapSplit
+from getkite.leap.paths import data_dir, default_regime
 
 import importlib.util
 
@@ -169,7 +170,7 @@ def main() -> None:
             next_ck += 1
     out = {"checkpoint": str(args.checkpoint), "hand": args.hand, "split": args.split, "mode": args.mode,
            "train_examples": args.train, "eval_examples": args.eval,
-           "lr": args.lr, "data": str(args.data) if args.data else None,
+           "lr": args.lr, "data": str(args.data) if args.data else None, "regime": default_regime(),
            "no_movement": {k: float(v.mean()) for k, v in floor.items()}, "curve": curve}
     if val_batch is not None:  # the test result at the checkpoint with the best validation error
         out["val_examples"] = args.val

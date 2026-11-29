@@ -21,6 +21,7 @@ import torch
 from getkite.kite_baselines import VariantRunner, kite_template
 from getkite.kite_head import KiteHead
 from getkite.leap.data import LeapSplit, split_hand_ids
+from getkite.leap.paths import data_dir, default_regime
 
 import importlib.util
 
@@ -82,7 +83,8 @@ def main() -> None:
         line = "  ".join(f"{who}: {m['contact_mm']:.2f} mm {100 * m['success']:.1f}%"
                          for who, m in res.items() if isinstance(m, dict) and "contact_mm" in m)
         print(f"{split_name} ({len(hands)} hands, {res['seconds']} s): {line}", flush=True)
-    out = {"checkpoint": str(args.checkpoint), "per_hand": args.per_hand, "results": results}
+    out = {"checkpoint": str(args.checkpoint), "per_hand": args.per_hand, "regime": default_regime(), "data": str(data_dir()),
+           "results": results}
     print(json.dumps(out, indent=1))
     if args.out:
         p = Path(args.out)

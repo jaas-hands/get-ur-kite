@@ -23,6 +23,7 @@ import torch
 
 from getkite.kite_head import KiteHead, N_WRIST, to_kite_q
 from getkite.leap.data import LeapSplit
+from getkite.leap.paths import data_dir, default_regime
 
 NOMINAL = "I4-M4-R4-T4_g0"
 
@@ -90,7 +91,7 @@ def main() -> None:
             for k, v in metrics.items():
                 sums[(who, k)] = sums.get((who, k), 0.0) + float(v.sum())
         n += batch["hand"].shape[0]
-    res = {"checkpoint": str(args.checkpoint), "split": args.split, "hands": args.hands, "examples": n,
+    res = {"checkpoint": str(args.checkpoint), "split": args.split, "regime": default_regime(), "hands": args.hands, "examples": n,
            "hand_tokens": "dataset" if args.dataset_tokens else "kite_template"}
     for (who, k), v in sums.items():
         res.setdefault(who, {})[k] = v / n

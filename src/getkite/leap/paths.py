@@ -3,6 +3,9 @@
 The dataset is the ``third_party/get-ur-kite-dataset`` submodule; its generated files are in its
 ``data/`` folder (``python -m kite_data.build_hands`` etc., or ``scripts/setup_env.sh --data``).
 Set ``GETKITE_LEAP_DATA`` to use a ``data/`` folder elsewhere.
+
+Examples come from ``data/examples/<regime>/``. The default regime is ``kite_code`` (KITE's released sampler; the
+records the team's decoder trains and is evaluated on); ``GETKITE_LEAP_REGIME`` selects another one (e.g. the older ``kite``).
 """
 
 from __future__ import annotations
@@ -23,8 +26,12 @@ def hands_dir() -> Path:
     return data_dir() / "hands"
 
 
-def examples_dir(regime: str = "kite") -> Path:
-    return data_dir() / "examples" / regime
+def default_regime() -> str:
+    return os.environ.get("GETKITE_LEAP_REGIME", "kite_code")
+
+
+def examples_dir(regime: str | None = None) -> Path:
+    return data_dir() / "examples" / (regime or default_regime())
 
 
 def splits_file() -> Path:

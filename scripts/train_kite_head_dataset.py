@@ -34,6 +34,7 @@ from getkite.kite_baselines import VariantRunner, kite_template
 from getkite.kite_head import KiteHead
 from getkite.leap.data import LeapSplit
 from getkite.leap.intent import rotate_normals
+from getkite.leap.paths import data_dir, default_regime
 
 import importlib.util
 
@@ -166,7 +167,7 @@ def main() -> None:
         nm = {k: float(v.mean()) for k, v in _ekh.contact_metrics(
             test, tbatch, tbatch["wrist_init"].double(), tbatch["joints_init"].double()).items()}
         best_epoch = min(hist, key=lambda h: h["contact_mm"])["epoch"]
-        out = {"hand": args.hand, "split": args.test_split, "examples": len(test), "best_epoch": best_epoch,
+        out = {"hand": args.hand, "split": args.test_split, "regime": default_regime(), "examples": len(test), "best_epoch": best_epoch,
                "test": res, "no_movement": nm}
         (args.out / "test.json").write_text(json.dumps(out, indent=1))
         print(f"[B0-ds] test {args.test_split} {args.hand} (epoch {best_epoch}): {res['contact_mm']:.2f} mm "

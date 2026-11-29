@@ -59,7 +59,7 @@ def split_hand_ids(split: str) -> list[str]:
     return list(hands[split])
 
 
-def load_examples(split: str, regime: str = "kite", root: Path | None = None, hands: list[str] | None = None):
+def load_examples(split: str, regime: str | None = None, root: Path | None = None, hands: list[str] | None = None):
     """All examples of a split as numpy arrays (joint arrays padded to MAX_DOF), plus hand ids.
 
     The same layout as ``kite_data.dataset.load_split``, restricted to the training arrays and
@@ -96,7 +96,7 @@ class LeapSplit:
     examples: dict[str, torch.Tensor]  # EXAMPLE_KEYS + "hand", on ``device``
 
     @classmethod
-    def load(cls, split: str, device="cpu", regime: str = "kite", hands: list[str] | None = None,
+    def load(cls, split: str, device="cpu", regime: str | None = None, hands: list[str] | None = None,
              full_template: bool = False, max_examples: int | None = None, seed: int = 0,
              root: Path | None = None) -> "LeapSplit":
         """``root``: a folder of ``<hand_id>.npz`` files to read instead of the dataset's split folder."""

@@ -16,7 +16,9 @@ from getkite.leap import paths  # noqa: E402
 
 NOMINAL = "I4-M4-R4-T4_g0"
 LESIONED = "I3-M0-R2-T4_g2"  # 3-joint index, no middle, 2-joint ring, random geometry
-needs_data = pytest.mark.skipif(not (paths.hands_dir() / NOMINAL / "hand.json").exists(), reason="dataset not generated")
+needs_data = pytest.mark.skipif(
+    not (paths.hands_dir() / NOMINAL / "hand.json").exists() or not any((paths.examples_dir() / "val").glob("*.npz")),
+    reason=f"dataset or its {paths.default_regime()} val examples not generated (GETKITE_LEAP_REGIME selects the regime)")
 needs_kite = pytest.mark.skipif(not paths.kite_checkpoint().exists(), reason="KITE assets not downloaded")
 
 
