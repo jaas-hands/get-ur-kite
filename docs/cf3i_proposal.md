@@ -1,4 +1,4 @@
-# CF-3i: next fine-tune round (DRAFT, 2026-11-29; not predeclared, nothing launched)
+# CF-3i: next fine-tune round (2026-11-29; arm (A) predeclared below; arm (B) still DRAFT)
 
 Status: draft for Aryan and Anushka. The design is finalised and dated as predeclared only after the self-restart drift
 diagnostic (`scripts/decoder/benchmark/drift_diagnostic.py`, 739b4c8) has reported. That result decides whether the
@@ -18,6 +18,39 @@ self-start arm below is the right fix.
   Under perfect tracking (start = previous target), the tail runs away in 3/3 seeds. Hedging doesn't predict this, since
   iterated shrinkage converges. The likely cause is a train/test mismatch: training starts are goal + isotropic noise, while the
   model's own predictions carry structured errors it never trained on (Anushka's reading).
+
+## Arm (A) `cf3i_taillo`: PREDECLARED 2026-11-29, before launch (Aryan approved; Anushka's side sees this doc first)
+
+The one change vs the CF-3h tail arm (`cf3h_tail_hf*`) is a third of its learning rates: decoder 3e-5 -> 1e-5, contacts
+1e-4 -> 3e-5. Everything else is the CF-3h tail config byte for byte (`scripts/decoder/dlevels/make_cf3i.py` asserts this):
+init from CF-3e of the same seed, 20k steps, 500 warmup, cosine, tail f 0.2 with m log-uniform [1, 8] and weight 1/m^2,
+ground truth on tail examples, final checkpoint. Configs: `configs/decoder/scratch/cf3i_taillo_hf{,_s1,_s2}.json`.
+Training code: `train_joint.py` as in this commit. Self starts stay off; the tail and fine-tune paths are unchanged since
+ba7bafe.
+
+**Why:** the CF-3h tail fixed gain, cap and keep-up but cost near-goal accuracy on new families (Wuji +.17-.24, Shadow
++.15-.29 mm single-call). The ctrl arm alone also lost a little there (+.02-.05), so a smaller step size from CF-3e may keep
+more of CF-3e's transfer.
+
+**Pass (A) = all of,** vs frozen CF-3e of the same seed, paired over the same records, seeds never pooled:
+- **N1:** near-goal corr_mm after 3 calls (KITE-noise first start at val_start_seed; each prediction fed back as the next start;
+  fixed goal; both systems get 3 calls) on Allegro / Barrett / LEAP val, 105 held-out LEAP, Wuji and Shadow. Arm minus CF-3e,
+  paired-bootstrap 95 % CI upper bound <= +0.20 mm, in every pool and seed.
+- **N2:** single-call near-goal corr_mm on the same pools, CI upper bound <= +0.50 mm, every pool and seed.
+- **N3:** held-out generated bodies (training log at the final step), arm minus CF-3e <= +0.10 mm in every seed.
+- **W1 / W2** as CF-3h: at 3x starts, 105 corr_mm lower in 3/3 (significant in >= 2/3, higher in none); Wuji and Shadow
+  not significantly higher in any seed.
+- **S1 / S2** as CF-3h, on Barrett val: gain at 15-30 mm above CF-3e in 3/3 seeds (CI above 0 in >= 2/3) and above the CF-3h
+  ctrl arm in 3/3; cap (median step at d0 >= 45 mm) above CF-3e in 3/3 (CI above 0 in >= 2/3).
+- **T1:** single-call near-goal corr_mm cost vs CF-3e on Wuji and on Shadow lower than the CF-3h tail arm's in 3/3 seeds,
+  for each pool.
+
+**Reported, not gating:** the CF-3h tail and ctrl arms re-scored in the same run; the ep55 replay (fitted and perfect
+tracking); keep-up (along/d0 at 30-45 mm vs KITE's own value); no-runaway; multicall (8 calls); Anushka's hedging gain at
+k = 1 and 3; external hands; every single-call row.
+
+Delivery stays CF-3e s0 unless (A) passes AND completes ep55 in a simulator run. The readout code (the 3-call N1 pass and
+`cf3i_gate.py`) is written and committed while (A) trains, before any result, and implements exactly the rules above.
 
 ## Arms (each one change, CF-3e seeds 0-2, each initialised from CF-3e of the same seed, as CF-3h)
 
