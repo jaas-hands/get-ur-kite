@@ -48,7 +48,10 @@ def main():
     result = np.load(next(run.glob("kite_results_placing_*.npz")), allow_pickle=False)
     assert str(result["action_decoder"]) == "j1" and len(result["source_indices"]) == 1
     assert not any(str(e) for e in result["error_messages"])
-    assert len(trace["q_before"]) == int(result["completed_steps"].sum()) == meta["decoder_calls"]
+    calls = int(meta.get("calls_per_control_step", 1))
+    assert len(trace["q_before"]) == int(result["completed_steps"].sum()) == meta["decoder_calls"] // calls
+    if calls != 1:  # the benchmark check below replays single calls; refinement chains are not re-checked here
+        raise SystemExit(f"check_j1_adapter checks 1-call runs; this run used {calls} calls per step")
     root = Path(paths.get("KITE_ROOT"))
     source = torch.load(str(result["contact_source_pt_path"]), map_location="cpu", weights_only=False)
     ep = int(result["contact_episode_indices"][0]); ends = source["episode_ends"]

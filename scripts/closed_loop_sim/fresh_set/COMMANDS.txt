@@ -1,0 +1,24 @@
+# Fresh Objects-Placing set s2000000: exact commands (2026-11-30)
+# KITE 136159544aea68f5e8b6cc64f17d221e825e3eee (1361595), assets as downloaded; python 3.10, torch 2.9.1+cpu,
+# mujoco 3.8.0, CPU, OMP_NUM_THREADS=1, MUJOCO_GL=egl. Run from the KITE root. <M> = fresh_set/ycb_object_suite_test_order.json
+# (KITE's assets/ycb_object_suite.json with "objects" reordered to the test set's collection order), <O> = output dir.
+
+# 1. Trajectories, one process per object (collect_object_suite.py builds a fresh environment per object and seeds every
+#    attempt as dataset.seed + object_index*100000 + attempt; the gate used the same per-object mechanism)
+for oc in "008_pudding_box 17" "024_bowl 17" "010_potted_meat_can 17" "025_mug 17" "004_sugar_box 16" "006_mustard_bottle 16"; do
+  set -- $oc
+  python experiment/collect_object_suite.py objects.manifest=<M> dataset.seed=2000000 dataset.num_trajectories_total=null \
+    dataset.num_trajectories_per_object=$2 objects.collection_ids=[$1] dataset.save_training_pt=<O>/collect_$1.pt \
+    hydra.run.dir=<O>/hydra_$1 &
+done; wait
+
+# 2. Merge in the test set's object order (fresh_set/merge_collect.py)
+python -I fresh_set/merge_collect.py experiment/data/high_level_policy/100_franka_robotiq_object_suite_pick_place_high_level_fresh_s2000000.pt \
+  <O>/collect_008_pudding_box.pt <O>/collect_024_bowl.pt <O>/collect_010_potted_meat_can.pt <O>/collect_025_mug.pt \
+  <O>/collect_004_sugar_box.pt <O>/collect_006_mustard_bottle.pt
+
+# 3. Contacts and oracle latents: stock encoder, train_policy/object_suite preprocess (v5, checkpoints/decoder/release.pt, cpu)
+python experiment/encode_contacts.py \
+  preprocess.source_pt=<KITE>/experiment/data/high_level_policy/100_franka_robotiq_object_suite_pick_place_high_level_fresh_s2000000.pt \
+  preprocess.output_path=<KITE>/experiment/data/high_level_policy/object_suite_main_paper_contacts_v1_fresh_s2000000.pt \
+  hydra.run.dir=<O>/hydra_encode

@@ -6,7 +6,9 @@
 Her demo_task.py is imported (read-only) from $CLOSED_LOOP_SIM_ROOT/gk/scripts (setup_sim.sh) for its argument
 parser, episode selection, log redirection and task table; only main() is restated here, with two changes:
   --decoder j1 (any hand) loads getkite.closed_loop.j1_rollout_adapter instead of her Barrett-only "cf3e" adapter,
-  --trace works for any floating hand (getkite.closed_loop.execution_trace).
+  --trace works for any floating hand (getkite.closed_loop.execution_trace),
+  --calls 1|2|3 (J1 only, default 1): decoder calls per control step, Janice's refinement semantics (cf3e-evaluation
+  1baedf7): same intent, each inner call starts from the previous prediction, only the last goes to the simulator.
 Everything else (KITE's Hydra args, scoring session, video display, result checks, score file) is hers verbatim.
 Outputs: kite_results_placing_<hand>.npz, scores_placing_<hand>.json, rollout_trace.npz / execution_trace.npz
 (--trace), j1_actions.npz + j1_adapter.json (--decoder j1). Needs our repo's src (not hers) first on PYTHONPATH.
@@ -36,6 +38,11 @@ def her_demo():
 def main() -> None:
     D = her_demo()
     argv = sys.argv[1:]
+    calls = 1
+    if "--calls" in argv:  # ours, not in her parser: take it out before she parses
+        i = argv.index("--calls"); calls = int(argv[i + 1]); del argv[i:i + 2]
+        if calls not in (1, 2, 3):
+            raise SystemExit("--calls must be 1, 2 or 3")
     j1 = "--decoder" in argv and argv[argv.index("--decoder") + 1] == "j1"
     if j1:  # her parser knows kite|cf3e; parse as cf3e, run as j1
         argv[argv.index("--decoder") + 1] = "cf3e"
@@ -48,6 +55,8 @@ def main() -> None:
         if args.decoder_checkpoint is None:
             raise SystemExit("--decoder j1 needs --decoder-checkpoint PATH")
         args.decoder_checkpoint = args.decoder_checkpoint.expanduser().resolve(strict=True)
+    elif calls != 1:
+        raise SystemExit("--calls only applies to --decoder j1")
     if any(x.lstrip("+").startswith("online_rollout.parallel.num_workers=") and x.rsplit("=", 1)[1] != "1" for x in extra):
         raise SystemExit("J1 / --trace require one rollout worker (the adapter and the observer run in this process)")
     os.environ["MUJOCO_GL"] = "glfw" if sys.platform == "darwin" or not args.record else "egl"
@@ -104,7 +113,7 @@ def main() -> None:
             with session, capture, substep_hook(display.on_substep):
                 if decoder == "j1":
                     from getkite.closed_loop.j1_rollout_adapter import run_j1_rollout
-                    code = run_j1_rollout(kite_args, args.decoder_checkpoint, out)
+                    code = run_j1_rollout(kite_args, args.decoder_checkpoint, out, calls)
                 else:
                     code = run_kite_script("experiment/rollout_gt_contacts.py", kite_args)
         except Exception as exc:
@@ -129,6 +138,7 @@ def main() -> None:
             if decoder == "j1":
                 metadata = json.loads((out / "j1_adapter.json").read_text())
                 payload.update(action_decoder=np.asarray("j1"),
+                               decoder_calls_per_control_step=np.asarray(calls),
                                action_decoder_checkpoint=np.asarray(str(args.decoder_checkpoint)),
                                action_decoder_sha256=np.asarray(metadata["checkpoint_sha256"]),
                                low_level_checkpoint_role=np.asarray("KITE runtime bootstrap; actions come from action_decoder"))
@@ -137,6 +147,7 @@ def main() -> None:
     scores_path.write_text(json.dumps({
         "script": "experiment/rollout_gt_contacts.py", "args": kite_args, "decoder": decoder, "exit_code": code,
         "decoder_checkpoint": str(args.decoder_checkpoint) if decoder == "j1" else None,
+        "decoder_calls_per_control_step": calls,
         "requested_indices": indices, "episodes": results,
     }, indent=2) + "\n")
     n = len(results)

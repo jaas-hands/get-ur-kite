@@ -175,21 +175,65 @@ class J1RolloutAdapter:
         self.rows.append((q.copy(), result.copy(), z.copy(), err))
         return result
 
-    def save(self, out):
+    def save(self, out, calls_per_step=1, step_ms=()):
+        """One row per completed control prediction in j1_actions.npz (q_before = the measured state given to the
+        first inner call, q_pred = the last inner call's prediction, which is what the simulator received); with
+        calls_per_step > 1 every inner call is also in j1_refinement.npz (as Janice's cf3e_refinement.npz)."""
         out = Path(out)
         out.mkdir(parents=True, exist_ok=True)
         self.meta["decoder_calls"] = len(self.rows)
+        self.meta["calls_per_control_step"] = int(calls_per_step)
+        self.meta["completed_control_predictions"] = len(self.rows) // calls_per_step
+        if calls_per_step > 1:
+            self.meta["refinement"] = ("same intent; each inner call starts from previous prediction; "
+                                       "physics advances only after final call (cf3e-evaluation 1baedf7 semantics)")
+        ms = np.asarray(step_ms, dtype=np.float64)
+        if len(ms):
+            self.meta["decoder_ms_per_control_step"] = {"n": int(len(ms)), "mean": float(ms.mean()),
+                                                        "median": float(np.median(ms)), "max": float(ms.max())}
+            np.save(out / "j1_step_ms.npy", ms)
         if self.rows:
+            n = len(self.rows) // calls_per_step * calls_per_step
+            complete = self.rows[:n]
+            if not complete:
+                raise ValueError("No complete control prediction to save")
+            first, last = complete[::calls_per_step], complete[calls_per_step - 1::calls_per_step]
             np.savez_compressed(out / "j1_actions.npz",
-                                q_before=np.concatenate([x[0] for x in self.rows]),
-                                q_pred=np.concatenate([x[1] for x in self.rows]),
-                                intent=np.concatenate([x[2] for x in self.rows]),
-                                rotation_error=np.array([x[3] for x in self.rows]))
+                                q_before=np.concatenate([x[0] for x in first]),
+                                q_pred=np.concatenate([x[1] for x in last]),
+                                intent=np.concatenate([x[2] for x in first]),
+                                rotation_error=np.array([x[3] for x in complete]).reshape(-1, calls_per_step).max(1))
+            if calls_per_step > 1:
+                np.savez_compressed(out / "j1_refinement.npz",
+                                    control_step=np.arange(len(self.rows)) // calls_per_step,
+                                    call_in_step=np.arange(len(self.rows)) % calls_per_step,
+                                    q_before=np.concatenate([x[0] for x in self.rows]),
+                                    q_pred=np.concatenate([x[1] for x in self.rows]),
+                                    intent=np.concatenate([x[2] for x in self.rows]))
         (out / "j1_adapter.json").write_text(json.dumps(self.meta, indent=2) + "\n")
 
 
-def run_j1_rollout(args, checkpoint, out):
-    """Janice's run_cf3e_rollout with J1RolloutAdapter: KITE's Hydra entry point with a scoped prediction swap."""
+def refine_prediction(adapter, calls_per_step, **kwargs):
+    """Janice's refine_prediction (cf3e-evaluation 1baedf7, src/getkite/cf3e_rollout.py), restated: the same intent
+    for every inner call, each inner call starts from the previous prediction, only the last prediction is returned
+    (to the simulator); there is no physics between inner calls."""
+    if calls_per_step not in (1, 2, 3):
+        raise ValueError("Supported diagnostic call counts are 1, 2 and 3")
+    current = dict(kwargs)
+    for _ in range(calls_per_step):
+        result = adapter.predict(**current)
+        current["q_prev_shifted"] = result
+    return result
+
+
+def run_j1_rollout(args, checkpoint, out, calls_per_step=1):
+    """Janice's run_cf3e_rollout with J1RolloutAdapter: KITE's Hydra entry point with a scoped prediction swap.
+    calls_per_step (1, default / 2 / 3): refine_prediction above; the wall time of each control step's decoder calls
+    is saved (j1_step_ms.npy, j1_adapter.json)."""
+    if calls_per_step not in (1, 2, 3):
+        raise ValueError("Supported diagnostic call counts are 1, 2 and 3")
+    import time
+    step_ms = []
     from getkite.kite_bridge import add_kite_to_path
     root = add_kite_to_path()
     from experiment import rollout_gt_contacts as rollout
@@ -208,7 +252,10 @@ def run_j1_rollout(args, checkpoint, out):
     def predict(**kwargs):
         if adapter is None:
             raise RuntimeError("J1 adapter was not initialized")
-        return adapter.predict(**kwargs)
+        t0 = time.perf_counter()
+        result = refine_prediction(adapter, calls_per_step, **kwargs)
+        step_ms.append((time.perf_counter() - t0) * 1000.0)
+        return result
 
     def unsupported_cloud(**kwargs):
         raise ValueError("Use online_rollout.contact_input=latent for this J1 adapter")
@@ -236,4 +283,4 @@ def run_j1_rollout(args, checkpoint, out):
         rollout._predict_low_level_q_from_saved_latent = original_predict
         rollout._predict_low_level_q_batch = original_cloud
         if adapter is not None:
-            adapter.save(out)
+            adapter.save(out, calls_per_step, step_ms)
