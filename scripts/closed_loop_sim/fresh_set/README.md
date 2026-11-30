@@ -9,6 +9,16 @@ and encoder at KITE 1361595. They are for confirmations that must not reuse the 
 | `100_franka_robotiq_object_suite_pick_place_high_level_fresh_s2000000.pt` | trajectories / object resets (the shipped `..._test_v2.pt` counterpart) |
 | `object_suite_main_paper_contacts_v1_fresh_s2000000.pt` | contacts and oracle latents (the shipped `object_suite_main_paper_contacts_v1_test.pt` counterpart) |
 
+SHA256:
+
+    c61190c9ccf09c3fb6ea6ec1cae82d03044758646f1425d33f3429f4279a8356  100_franka_robotiq_object_suite_pick_place_high_level_fresh_s2000000.pt
+    cb922f365f820a821708c5f75e10d349fc39d0fe156a3d5a2fdeda6830eb1de0  object_suite_main_paper_contacts_v1_fresh_s2000000.pt
+
+`validate_contacts.py` checks the contacts file against the shipped one (same keys, shapes and dtypes; 100
+episodes; episode_ends equal to the reset file's; all finite). The contacts file's `meta.source_pt_path` holds the
+absolute path it was encoded from on the generating machine; rollouts do not use it (pass both files explicitly as
+below).
+
 S3: `s3://getkite-943436166711-us-east-1/data/getkite_data/kite_fresh_s2000000/` (the two files, `SHA256SUMS`,
 `COMMANDS.txt`, the logs, and `gate/` with the reproduction gate). Put both files in KITE's
 `experiment/data/high_level_policy/` next to the shipped test files; nothing shipped is replaced.
