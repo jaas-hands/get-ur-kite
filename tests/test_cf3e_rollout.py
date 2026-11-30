@@ -5,6 +5,42 @@ import torch
 from scipy.spatial.transform import Rotation
 
 from getkite.cf3e_rollout import CF3eAdapter, nearby_euler, wrist_matrix
+from getkite.cf3e_rollout import refine_prediction
+
+
+@pytest.mark.parametrize("calls", [1, 2, 3])
+def test_refinement_chains_predictions_and_resets_at_next_step(calls):
+    class Predictor:
+        def __init__(self):
+            self.inputs = []
+
+        def predict(self, **kw):
+            self.inputs.append(kw)
+            return kw["q_prev_shifted"] + 1
+
+    predictor = Predictor()
+    intent = np.ones(256)
+    for measured in (np.zeros((1, 14)), np.full((1, 14), 10.)):
+        result = refine_prediction(predictor, calls, runtime=None,
+                                   latent_action=intent, q_prev_shifted=measured, seed=7)
+        np.testing.assert_array_equal(result, measured + calls)
+        for i, kw in enumerate(predictor.inputs[-calls:]):
+            np.testing.assert_array_equal(kw["q_prev_shifted"], measured + i)
+            assert kw["latent_action"] is intent and kw["seed"] == 7
+
+
+def test_refinement_trace_preserves_control_step_rows(tmp_path):
+    adapter = CF3eAdapter.__new__(CF3eAdapter)
+    adapter.meta = {}
+    adapter.rows = [(np.full((1, 14), i), np.full((1, 14), i + 1),
+                     np.full((1, 256), i // 3), i * 1e-8) for i in range(6)]
+    adapter.save(tmp_path, 3)
+    with np.load(tmp_path / "cf3e_actions.npz") as z:
+        np.testing.assert_array_equal(z["q_before"][:, 0], [0, 3])
+        np.testing.assert_array_equal(z["q_pred"][:, 0], [3, 6])
+    with np.load(tmp_path / "cf3e_refinement.npz") as z:
+        np.testing.assert_array_equal(z["control_step"], [0, 0, 0, 1, 1, 1])
+        np.testing.assert_array_equal(z["call_in_step"], [0, 1, 2, 0, 1, 2])
 
 
 def test_serial_urdf_rotation_order():

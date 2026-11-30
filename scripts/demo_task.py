@@ -81,6 +81,8 @@ def parse_args():
     p.add_argument("--hand", choices=sorted(HANDS), default="barrett")
     p.add_argument("--decoder", choices=("kite", "cf3e"), default="kite")
     p.add_argument("--decoder-checkpoint", type=Path, help="CF-3e best.pt (required for --decoder cf3e)")
+    p.add_argument("--cf3e-calls", type=int, choices=(1, 2, 3), default=1,
+                   help="diagnostic CF-3e calls per control step; reuse intent and refine from each prediction")
     p.add_argument("--object", default=None, help=f"placing only: episodes with this object (a part of its name is enough): {', '.join(OBJECTS)}")
     p.add_argument("--episodes", type=int, default=1, help="how many episodes to show (default 1)")
     p.add_argument("--start", type=int, default=0, help="skip this many of the matching episodes")
@@ -172,6 +174,8 @@ def episode_indices(args, config_name: str) -> list[int]:
 
 def main() -> None:
     args, extra = parse_args()
+    if args.decoder != "cf3e" and args.cf3e_calls != 1:
+        raise SystemExit("--cf3e-calls only applies to --decoder cf3e")
     if args.decoder == "cf3e":
         if args.hand != "barrett" or args.decoder_checkpoint is None:
             raise SystemExit("CF-3e currently needs --hand barrett and --decoder-checkpoint PATH")
@@ -226,7 +230,8 @@ def main() -> None:
     session = ScoringSession()
     code = 0
     with output_to(log) as say:
-        common = dict(title=f"{args.decoder.upper()} - {task['title']}", labels=[str(k) for k in indices], hand=HANDS[args.hand], say=say)
+        label = f"CF3E ({args.cf3e_calls} calls)" if args.decoder == "cf3e" and args.cf3e_calls > 1 else args.decoder.upper()
+        common = dict(title=f"{label} - {task['title']}", labels=[str(k) for k in indices], hand=HANDS[args.hand], say=say)
         if args.record:
             w, h = (int(x) for x in args.video_size.lower().split("x"))
             display = VideoDisplay(session, out_dir=out, size=(w, h), fps=args.video_fps, speed=args.video_speed, prefix=f"{args.task}_{args.hand}_", **common)
@@ -241,7 +246,7 @@ def main() -> None:
             with session, capture, substep_hook(display.on_substep):
                 if args.decoder == "cf3e":
                     from getkite.cf3e_rollout import run_cf3e_rollout
-                    code = run_cf3e_rollout(kite_args, args.decoder_checkpoint, out)
+                    code = run_cf3e_rollout(kite_args, args.decoder_checkpoint, out, args.cf3e_calls)
                 else:
                     code = run_kite_script("experiment/rollout_gt_contacts.py", kite_args)
         except Exception as exc:  # report briefly; the details are in the log
@@ -268,6 +273,7 @@ def main() -> None:
                     payload = {k: saved[k] for k in saved.files}
                 metadata = json.loads((out / "cf3e_adapter.json").read_text())
                 payload.update(action_decoder=np.asarray("cf3e"),
+                               decoder_calls_per_control_step=np.asarray(args.cf3e_calls),
                                action_decoder_checkpoint=np.asarray(str(args.decoder_checkpoint)),
                                action_decoder_sha256=np.asarray(metadata["checkpoint_sha256"]),
                                low_level_checkpoint_role=np.asarray("KITE runtime bootstrap; actions come from action_decoder"))
@@ -276,6 +282,7 @@ def main() -> None:
     scores_path.write_text(json.dumps({
         "script": "experiment/rollout_gt_contacts.py", "args": kite_args,
         "decoder": args.decoder, "exit_code": code,
+        "decoder_calls_per_control_step": args.cf3e_calls,
         "decoder_checkpoint": str(args.decoder_checkpoint) if args.decoder == "cf3e" else None,
         "requested_indices": indices, "episodes": results,
     }, indent=2) + "\n")

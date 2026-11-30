@@ -136,20 +136,46 @@ class CF3eAdapter:
         self.rows.append((q.copy(), result.copy(), z.copy(), err))
         return result
 
-    def save(self, out):
+    def save(self, out, calls_per_step=1):
         out = Path(out)
         out.mkdir(parents=True, exist_ok=True)
         self.meta["decoder_calls"] = len(self.rows)
+        self.meta["calls_per_control_step"] = calls_per_step
+        self.meta["completed_control_predictions"] = len(self.rows) // calls_per_step
+        self.meta["refinement"] = "same intent; each inner call starts from previous prediction; physics advances only after final call"
         if self.rows:
+            # Keep the public action trace at one row per complete control prediction.
+            n = len(self.rows) // calls_per_step * calls_per_step
+            complete = self.rows[:n]
+            first, last = complete[::calls_per_step], complete[calls_per_step-1::calls_per_step]
+            if not complete:
+                raise ValueError("No complete control prediction to save")
             np.savez_compressed(out / "cf3e_actions.npz",
+                                q_before=np.concatenate([x[0] for x in first]),
+                                q_pred=np.concatenate([x[1] for x in last]),
+                                intent=np.concatenate([x[2] for x in first]),
+                                rotation_error=np.array([x[3] for x in complete]).reshape(-1, calls_per_step).max(1))
+            np.savez_compressed(out / "cf3e_refinement.npz",
+                                control_step=np.arange(len(self.rows)) // calls_per_step,
+                                call_in_step=np.arange(len(self.rows)) % calls_per_step,
                                 q_before=np.concatenate([x[0] for x in self.rows]),
                                 q_pred=np.concatenate([x[1] for x in self.rows]),
-                                intent=np.concatenate([x[2] for x in self.rows]),
-                                rotation_error=np.array([x[3] for x in self.rows]))
+                                intent=np.concatenate([x[2] for x in self.rows]))
         (out / "cf3e_adapter.json").write_text(json.dumps(self.meta, indent=2) + "\n")
 
 
-def run_cf3e_rollout(args, checkpoint, out):
+def refine_prediction(adapter, calls_per_step, **kwargs):
+    """Refine a target without advancing physics or changing the intent."""
+    if calls_per_step not in (1, 2, 3):
+        raise ValueError("Supported diagnostic call counts are 1, 2 and 3")
+    current = dict(kwargs)
+    for _ in range(calls_per_step):
+        result = adapter.predict(**current)
+        current["q_prev_shifted"] = result
+    return result
+
+
+def run_cf3e_rollout(args, checkpoint, out, calls_per_step=1):
     """Run the original Hydra entry point with a scoped prediction replacement."""
     from getkite.kite_bridge import add_kite_to_path
     root = add_kite_to_path()
@@ -169,7 +195,7 @@ def run_cf3e_rollout(args, checkpoint, out):
     def predict(**kwargs):
         if adapter is None:
             raise RuntimeError("CF-3e adapter was not initialized")
-        return adapter.predict(**kwargs)
+        return refine_prediction(adapter, calls_per_step, **kwargs)
 
     def unsupported_cloud(**kwargs):
         raise ValueError("Use online_rollout.contact_input=latent for this CF-3e adapter")
@@ -197,4 +223,4 @@ def run_cf3e_rollout(args, checkpoint, out):
         rollout._predict_low_level_q_from_saved_latent = original_predict
         rollout._predict_low_level_q_batch = original_cloud
         if adapter is not None:
-            adapter.save(out)
+            adapter.save(out, calls_per_step)

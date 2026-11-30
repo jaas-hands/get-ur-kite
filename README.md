@@ -23,6 +23,8 @@ KITE's intent encoder and policy kept frozen.
   [Run notes and next steps](docs/CF3E_ROLLOUT.md).
   [Per-step analysis of episode 55](docs/EPISODE55_ANALYSIS.md) compares contact tracking,
   simulator controls and both decoders on identical recorded states, with links to the traces and plots on Drive.
+  [Extra-call diagnostic](docs/CF3E_REFINEMENT.md): two CF-3e calls per step still failed episode 55;
+  three succeeded. This stays separate from the one-call baseline comparison.
 
 - **Contact evaluation:** CF-3e predictions now load into the evaluator; the
   first check covers 32 records from one LEAP validation hand.
