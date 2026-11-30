@@ -213,6 +213,70 @@ class J1RolloutAdapter:
         (out / "j1_adapter.json").write_text(json.dumps(self.meta, indent=2) + "\n")
 
 
+class StepGain:
+    """Step-gain wrapper (probe A; evaluation only), applied to the command the simulator receives.
+
+    Translation and finger joints: q_out = q_in + alpha * (q_pred - q_in); wrist rotation:
+    R_out = R_in exp(alpha_wrist log(R_in^T R_pred)), written back as XYZ Euler angles nearest q_pred's (nearby_euler).
+    alpha_wrist applies to translation + rotation, alpha_fingers to the finger joints. q_in = the measured state given to
+    the decoder (KITE's dataset-shifted frame, as q_pred; a difference, so the frame shift cancels).
+    Clamping: a gained finger joint is clamped to KITE's joint limits widened to include the decoder's own command
+    (lo' = min(lo, q_pred), hi' = max(hi, q_pred)), so the gain never pushes a joint past its limit further than the
+    unwrapped decoder did, and alpha = 1 is the identity. Every clamped coordinate is counted.
+    A group with alpha == 1 is copied from q_pred unchanged (bit-for-bit; checked by check_step_gain_identity.py).
+    """
+
+    def __init__(self, alpha_wrist=1.0, alpha_fingers=1.0, lo=None, hi=None):
+        self.aw, self.af = float(alpha_wrist), float(alpha_fingers)
+        if not (self.aw > 0 and self.af > 0):
+            raise ValueError("alphas must be positive")
+        self.lo, self.hi = (None if lo is None else np.asarray(lo, np.float64)), (None if hi is None else np.asarray(hi, np.float64))
+        self.rows = []  # (q_in, q_pred, q_cmd, n_clamped, n_pred_outside_limits)
+
+    @property
+    def identity(self):
+        return self.aw == 1.0 and self.af == 1.0
+
+    def __call__(self, q_in, q_pred):
+        q_in, q_pred = np.asarray(q_in, np.float32), np.asarray(q_pred, np.float32)
+        out = q_pred.copy()
+        n_clamp = n_out = 0
+        if self.aw != 1.0:
+            a, b = q_in.astype(np.float64), q_pred.astype(np.float64)
+            out[:, :3] = a[:, :3] + self.aw * (b[:, :3] - a[:, :3])
+            Ri, Rp = wrist_matrix(a), wrist_matrix(b)
+            rv = Rotation.from_matrix(np.einsum("bji,bjk->bik", Ri, Rp)).as_rotvec()
+            Ro = np.einsum("bij,bjk->bik", Ri, Rotation.from_rotvec(self.aw * rv).as_matrix())
+            out[:, 3:6] = nearby_euler(Ro, b[:, 3:6])
+        if self.lo is not None:
+            n_out = int(((q_pred[:, 6:] < self.lo) | (q_pred[:, 6:] > self.hi)).sum())
+        if self.af != 1.0:
+            a, b = q_in[:, 6:].astype(np.float64), q_pred[:, 6:].astype(np.float64)
+            f = a + self.af * (b - a)
+            if self.lo is not None:
+                lo, hi = np.minimum(self.lo, b), np.maximum(self.hi, b)
+                n_clamp = int(((f < lo) | (f > hi)).sum())
+                f = np.clip(f, lo, hi)
+            out[:, 6:] = f
+        if not np.isfinite(out).all():
+            raise ValueError("step gain produced a non-finite command")
+        self.rows.append((q_in.copy(), q_pred.copy(), out.copy(), n_clamp, n_out))
+        return out
+
+    def save(self, out, n_finger):
+        out = Path(out)
+        if not self.rows:
+            return {"alpha_wrist": self.aw, "alpha_fingers": self.af, "steps": 0}
+        np.savez_compressed(out / "j1_gain.npz", q_in=np.concatenate([r[0] for r in self.rows]),
+                            q_pred=np.concatenate([r[1] for r in self.rows]), q_cmd=np.concatenate([r[2] for r in self.rows]),
+                            n_clamped=np.array([r[3] for r in self.rows]), n_pred_outside_limits=np.array([r[4] for r in self.rows]))
+        n = len(self.rows); c = sum(r[3] for r in self.rows)
+        return {"alpha_wrist": self.aw, "alpha_fingers": self.af, "steps": n, "clamped_coords": int(c),
+                "clamp_rate_per_finger_coord": c / (n * n_finger), "steps_with_clamp": int(sum(r[3] > 0 for r in self.rows)),
+                "pred_outside_limits_coords": int(sum(r[4] for r in self.rows)),
+                "limits": "KITE robot_model.pk_chain joint limits, widened to include q_pred (see StepGain)"}
+
+
 def refine_prediction(adapter, calls_per_step, **kwargs):
     """Janice's refine_prediction (cf3e-evaluation 1baedf7, src/getkite/cf3e_rollout.py), restated: the same intent
     for every inner call, each inner call starts from the previous prediction, only the last prediction is returned
@@ -226,10 +290,11 @@ def refine_prediction(adapter, calls_per_step, **kwargs):
     return result
 
 
-def run_j1_rollout(args, checkpoint, out, calls_per_step=1):
+def run_j1_rollout(args, checkpoint, out, calls_per_step=1, alpha_wrist=1.0, alpha_fingers=1.0):
     """Janice's run_cf3e_rollout with J1RolloutAdapter: KITE's Hydra entry point with a scoped prediction swap.
     calls_per_step (1, default / 2 / 3): refine_prediction above; the wall time of each control step's decoder calls
-    is saved (j1_step_ms.npy, j1_adapter.json)."""
+    is saved (j1_step_ms.npy, j1_adapter.json). alpha_wrist / alpha_fingers: StepGain on the command sent to the
+    simulator (default 1 = off; j1_gain.npz and meta["step_gain"] whenever a wrapper is requested)."""
     if calls_per_step not in (1, 2, 3):
         raise ValueError("Supported diagnostic call counts are 1, 2 and 3")
     import time
@@ -242,11 +307,17 @@ def run_j1_rollout(args, checkpoint, out, calls_per_step=1):
     original_predict = rollout._predict_low_level_q_from_saved_latent
     original_cloud = rollout._predict_low_level_q_batch
     adapter = None
+    gain = None
+    # J1_STEP_GAIN_FORCE=1 routes alpha = 1 through the wrapper too (check_step_gain_identity.py)
+    use_gain = os.environ.get("J1_STEP_GAIN_FORCE") == "1" or alpha_wrist != 1.0 or alpha_fingers != 1.0
 
     def load(**kwargs):
-        nonlocal adapter
+        nonlocal adapter, gain
         runtime = original_load(**kwargs)
         adapter = J1RolloutAdapter(runtime, checkpoint, root)
+        if use_gain:
+            lo, hi = map(np.asarray, runtime.robot_model.pk_chain.get_joint_limits())
+            gain = StepGain(alpha_wrist, alpha_fingers, lo[6:], hi[6:])
         return runtime
 
     def predict(**kwargs):
@@ -254,6 +325,8 @@ def run_j1_rollout(args, checkpoint, out, calls_per_step=1):
             raise RuntimeError("J1 adapter was not initialized")
         t0 = time.perf_counter()
         result = refine_prediction(adapter, calls_per_step, **kwargs)
+        if gain is not None:
+            result = gain(kwargs["q_prev_shifted"], result)
         step_ms.append((time.perf_counter() - t0) * 1000.0)
         return result
 
@@ -283,4 +356,6 @@ def run_j1_rollout(args, checkpoint, out, calls_per_step=1):
         rollout._predict_low_level_q_from_saved_latent = original_predict
         rollout._predict_low_level_q_batch = original_cloud
         if adapter is not None:
+            if gain is not None:
+                adapter.meta["step_gain"] = gain.save(out, adapter.nj)
             adapter.save(out, calls_per_step, step_ms)

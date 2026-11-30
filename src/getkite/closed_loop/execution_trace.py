@@ -1,7 +1,10 @@
 """Observe actual hand states, controls and object contacts per control step, alongside KITE's built-in trace.
 
 A copy of Janice Shen's ExecutionTrace (get-ur-kite cf3e-evaluation @ 00341fe, src/getkite/rollout_trace.py) with the
-Barrett-only check relaxed to any floating hand (6-DoF virtual arm + hand joints); the recorded fields are identical.
+Barrett-only check relaxed to any floating hand (6-DoF virtual arm + hand joints); her recorded fields are identical.
+Added (read-only, step end): hand_object_min_dist_at_step_end = min MuJoCo contact.dist over hand-object contacts
+(m; negative = penetration; +inf when there is no hand-object contact) and hand_object_contacts_any_dist (count incl.
+dist > 0 within the margin). Used for probe A's penetration flag.
 """
 from pathlib import Path
 
@@ -44,17 +47,21 @@ class ExecutionTrace:
             time_before = float(env.data.time)
             requested = np.concatenate((action["right"]["arm_q"], action["right"]["hand_q"])).copy()
             result = capture.original(env, action, *args, **kwargs)
-            contacts = 0
+            contacts = 0; min_dist = np.inf; any_dist = 0
             for c in env.data.contact:
                 roots = env.model.body_rootid[env.model.geom_bodyid[[c.geom1, c.geom2]]]
-                if c.dist <= 0 and ((roots[0] in capture.robot_roots and roots[1] == capture.object_root)
-                                   or (roots[1] in capture.robot_roots and roots[0] == capture.object_root)):
+                pair = ((roots[0] in capture.robot_roots and roots[1] == capture.object_root)
+                        or (roots[1] in capture.robot_roots and roots[0] == capture.object_root))
+                if pair:
+                    any_dist += 1; min_dist = min(min_dist, float(c.dist))
+                if c.dist <= 0 and pair:
                     contacts += 1
             capture.rows.append(dict(
                 time_before=time_before, time_after=float(env.data.time),
                 q_before_world=before, q_after_world=_current_robot_model_q_from_env(env).copy(),
                 requested_native=requested, executed_ctrl_native=env.data.ctrl[aids].copy(),
                 object_contacts_at_step_end=contacts,
+                hand_object_min_dist_at_step_end=min_dist, hand_object_contacts_any_dist=any_dist,
             ))
             return result
 
