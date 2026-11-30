@@ -12,7 +12,7 @@
 # official test examples and for the examples generated here. Non-kite regimes get their own folders (suffix _<regime>).
 #   check   the data is current (splits.json = the dataset code's splits; every test hand has 2,000 records) + a SHA256
 #           manifest of the test files, to compare with the copy CF-3e was scored on (CPU only)
-#   testdata  only if the team's kite_code test files cannot be copied: generate them with the dataset's own command
+#   testdata  only if the team's kite_code files cannot be copied: generate test + train (G4 uses the nominal hand's) with the dataset's own command
 #           (kite_data.generate --regime kite_code, as its scripts/slurm/gen_kite_code.sbatch; CPU only)
 #   gen     examples with the dataset's code: 1M nominal (B0-ds), 16k per B3 hand, 200k per B4 hand (CPU only)
 #   b0ds    B0-ds at scale: the LEAP head from the laptop's b0-trunk, 1M dataset examples, trunk trained
@@ -20,14 +20,15 @@
 #   b3      array task i: B3 on line i of b3_hands.txt, 1k / 4k / 16k examples, val-selected, official test
 #   b4      array task i: B4 on line i of b4_hands.txt (B1 head of B0-ds retrained on 200k examples, trunk too)
 # Inputs:  $GETKITE_RUNS/leap_head/init/b0-trunk/{last.pt,dataset_meta.pt}  (copied from the laptop)
-# Outputs: data in $GETKITE_DATA/leap_head<sfx>/, runs in $GETKITE_RUNS/leap_head/cluster<sfx>/ (sfx = _kite_code)
+# Outputs: data in $GETKITE_DATA/leap_head<sfx>/, runs in $GETKITE_RUNS/leap_head/cluster<sfx>/ (sfx = _kite_code;
+#          $GETKITE_BASELINES_OUT overrides it). Rerunning a stage resumes: b0ds/b4 from resume.pt, b3 skips finished runs.
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-.}"; source slurm/env.sh
 STAGE=$1; shift
 export GETKITE_LEAP_REGIME=${GETKITE_LEAP_REGIME:-kite_code}
 SFX=$([ "$GETKITE_LEAP_REGIME" = kite ] || echo "_$GETKITE_LEAP_REGIME")
 DATA=$GETKITE_DATA/leap_head$SFX
-OUT=$GETKITE_RUNS/leap_head/cluster$SFX
+OUT=${GETKITE_BASELINES_OUT:-$GETKITE_RUNS/leap_head/cluster$SFX}  # the laptop runner sets another
 INIT=${GETKITE_B0DS_INIT:-$GETKITE_RUNS/leap_head/init/b0-trunk/last.pt}
 B0DS=$OUT/b0-ds/best.pt
 # the dataset's hands and test examples (LeapSplit reads GETKITE_LEAP_DATA, default: the submodule's data/)
@@ -51,7 +52,7 @@ testdata)
   cmp -s "$GETKITE_REPO/third_party/get-ur-kite-dataset/data/splits.json" "$LD/splits.json" \
     || cp -v "$GETKITE_REPO/third_party/get-ur-kite-dataset/data/splits.json" "$LD/splits.json"
   "$GETKITE_PY" -u -m kite_data.generate --regime "$GETKITE_LEAP_REGIME" --hands "$LD/hands" --out "$LD/examples/$GETKITE_LEAP_REGIME" \
-    --workers "${SLURM_CPUS_PER_TASK:-8}" --splits test_finger_subset test_combined test_joint_count test_geometry "$@"
+    --workers "${SLURM_CPUS_PER_TASK:-8}" --splits test_finger_subset test_combined test_joint_count test_geometry train "$@"
   ;;
 gen)
   "$GETKITE_PY" -u scripts/gen_kite_head_data.py --out "$DATA" --regime "$GETKITE_LEAP_REGIME" --workers "${SLURM_CPUS_PER_TASK:-8}" "$@"
@@ -59,8 +60,10 @@ gen)
 b0ds)
   [ -f "$INIT" ] || { echo "missing $INIT (copy the laptop's b0-trunk checkpoint, see submit_kite_baselines.sh)"; exit 1; }
   "$GETKITE_PY" -u scripts/train_kite_head_dataset.py "$INIT" --data "$DATA/nominal" --out "$OUT/b0-ds" \
-    --epochs 20 --trunk "$@"
-  "$GETKITE_PY" -u scripts/eval_kite_head.py "$B0DS" --max-examples 2000 --out "$OUT/b0-ds.g4.json" | tail -20
+    --epochs 20 --trunk --resume "$@"
+  # G4 side check on the nominal hand's official train examples; its failure must not cancel the stages after b0ds
+  "$GETKITE_PY" -u scripts/eval_kite_head.py "$B0DS" --max-examples 2000 --out "$OUT/b0-ds.g4.json" 2>&1 | tail -20 \
+    || echo "G4 eval failed (needs examples/$GETKITE_LEAP_REGIME/train of the nominal hand); B0-ds itself is fine"
   ;;
 matrix)
   "$GETKITE_PY" -u scripts/eval_kite_baselines.py "$B0DS" --per-hand 2000 --modes b1 b2 clamped \
@@ -69,6 +72,7 @@ matrix)
 b3)
   read -r SPLIT HAND <<< "$(line "$DATA/b3_hands.txt")"
   for N in 1000 4000 16000; do
+    [ -f "$OUT/b3/${HAND}_${N}.json" ] && { echo "== B3 $HAND train=$N done, skipped"; continue; }
     echo "== B3 $HAND ($SPLIT) train=$N $(date +%T)"
     "$GETKITE_PY" -u scripts/finetune_kite_head.py "$B0DS" "$HAND" --split "$SPLIT" --data "$DATA/b3" \
       --train $N --val 500 --eval 2000 --minutes 40 --lr 1e-5 --out "$OUT/b3/${HAND}_${N}.json" "$@"
@@ -77,7 +81,7 @@ b3)
 b4)
   read -r SPLIT HAND <<< "$(line "$DATA/b4_hands.txt")"
   "$GETKITE_PY" -u scripts/train_kite_head_dataset.py "$B0DS" --hand "$HAND" --mode b1 --trunk \
-    --data "$DATA/b4" --test-split "$SPLIT" --epochs 20 --out "$OUT/b4/$HAND" "$@"
+    --data "$DATA/b4" --test-split "$SPLIT" --epochs 20 --out "$OUT/b4/$HAND" --resume "$@"
   ;;
 *) echo "unknown stage $STAGE"; exit 2 ;;
 esac

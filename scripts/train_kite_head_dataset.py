@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import shutil
 import time
 from pathlib import Path
@@ -51,6 +52,16 @@ _ekh = _load("eval_kite_head")
 HAND = "I4-M4-R4-T4_g0"
 
 
+def finished_before_resume(args) -> bool:
+    """`args.out` holds a finished run without resume.pt: history.json reaches args.epochs and the best checkpoint exists."""
+    hj = args.out / "history.json"
+    best = args.out / ("best.pt" if args.mode == "b0" else "best_head.pt")
+    if not (hj.is_file() and best.is_file()):
+        return False
+    hist = json.loads(hj.read_text())["history"]
+    return bool(hist) and hist[-1]["epoch"] == args.epochs
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("checkpoint", help="KITE checkpoint to start from (its dataset_meta.pt must sit next to it)")
@@ -68,6 +79,8 @@ def main() -> None:
     ap.add_argument("--mode", default="b0", choices=["b0", "b1", "b2"], help="head to start from (b1/b2 for a variant)")
     ap.add_argument("--test-split", default=None, help="score the best epoch on this split's examples of the hand")
     ap.add_argument("--device", default="cuda")
+    ap.add_argument("--resume", action="store_true",
+                    help="continue from <out>/resume.pt (written after every epoch) if it exists")
     args = ap.parse_args()
 
     dev = torch.device(args.device)
@@ -101,31 +114,61 @@ def main() -> None:
         return {k: float(v.mean()) for k, v in m.items()}
 
     args.out.mkdir(parents=True, exist_ok=True)
-    floor = _ekh.contact_metrics(val, vbatch, vbatch["wrist_init"].double(), vbatch["joints_init"].double())
-    floor = {k: float(v.mean()) for k, v in floor.items()}
-    hist = [{"epoch": 0, **evaluate()}]
-    print(f"[B0-ds] no movement {floor['contact_mm']:.2f} mm {100 * floor['success']:.1f}% | "
-          f"epoch 0: {hist[0]['contact_mm']:.2f} mm {100 * hist[0]['success']:.1f}%", flush=True)
-    best = hist[0]["contact_mm"]
     ckpt = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
     shutil.copy2(Path(args.checkpoint).with_name("dataset_meta.pt"), args.out / "dataset_meta.pt")
 
+    def atomic_save(obj, path):  # a run killed while saving keeps the previous file
+        tmp = path.with_name(path.name + ".tmp")
+        torch.save(obj, tmp)
+        os.replace(tmp, path)
+
     def save(path):
         if args.mode != "b0":  # a variant head: its own shapes, no KITE bank to put it in
-            torch.save({"head": {k: v.detach().cpu() for k, v in head.state_dict().items()}, "hand": args.hand,
-                        "mode": args.mode, "rows": runner.rows, "history": hist}, path.with_name(f"{path.stem}_head.pt"))
+            atomic_save({"head": {k: v.detach().cpu() for k, v in head.state_dict().items()}, "hand": args.hand,
+                         "mode": args.mode, "rows": runner.rows, "history": hist}, path.with_name(f"{path.stem}_head.pt"))
             return
         state = {k: v.detach().cpu() for k, v in b0.bank.state_dict().items()}
         out = dict(ckpt)
         out.update(model=state, ema_model=state, b0_ds={"data": str(args.data), "history": hist, "trunk": args.trunk})
         for k in ("optimizer", "lr_scheduler", "ema_state"):
             out.pop(k, None)
-        torch.save(out, path)
+        atomic_save(out, path)
 
-    save(args.out / "best.pt")  # epoch 0, in case no epoch improves on it
+    # resume: the trained module, optimizer, schedule and RNG states after the last finished epoch
+    rpath = args.out / "resume.pt"
+    same = {k: str(getattr(args, k)) for k in ("checkpoint", "data", "hand", "mode", "epochs", "batch_size", "lr", "trunk")}
+    start = 1
+    if args.resume and rpath.is_file():
+        r = torch.load(rpath, map_location="cpu", weights_only=False)
+        if r["args"] != same:
+            raise SystemExit(f"{rpath} was written with other arguments: {r['args']} (now {same}); use another --out")
+        head.load_state_dict(r["head"])
+        opt.load_state_dict(r["opt"])
+        sched.load_state_dict(r["sched"])
+        g.set_state(r["gen"])
+        torch.set_rng_state(r["rng"])
+        if dev.type == "cuda" and r.get("cuda_rng") is not None:
+            torch.cuda.set_rng_state(r["cuda_rng"], dev)
+        hist, floor, best, start = r["hist"], r["floor"], r["best"], r["epoch"] + 1
+        print(f"[B0-ds] resumed from {rpath} after epoch {r['epoch']} (best val {best:.2f} mm)", flush=True)
+    elif args.resume and finished_before_resume(args):
+        # a run from before resume.pt existed that trained every epoch (e.g. only its evaluation afterwards failed)
+        h = json.loads((args.out / "history.json").read_text())
+        hist, floor = h["history"], h["no_movement"]
+        best, start = min(x["contact_mm"] for x in hist), args.epochs + 1
+        print(f"[B0-ds] {args.out} already trained {args.epochs} epochs (history.json, best val {best:.2f} mm); "
+              "not retrained", flush=True)
+    else:
+        floor = _ekh.contact_metrics(val, vbatch, vbatch["wrist_init"].double(), vbatch["joints_init"].double())
+        floor = {k: float(v.mean()) for k, v in floor.items()}
+        hist = [{"epoch": 0, **evaluate()}]
+        print(f"[B0-ds] no movement {floor['contact_mm']:.2f} mm {100 * floor['success']:.1f}% | "
+              f"epoch 0: {hist[0]['contact_mm']:.2f} mm {100 * hist[0]['success']:.1f}%", flush=True)
+        best = hist[0]["contact_mm"]
+        save(args.out / "best.pt")  # epoch 0, in case no epoch improves on it
     head.train()
-    t0 = time.time()
-    for epoch in range(1, args.epochs + 1):
+    t0 = time.time() - 60 * (hist[-1].get("minutes", 0.0) if start > 1 else 0.0)
+    for epoch in range(start, args.epochs + 1):
         perm = torch.randperm(n, generator=g)
         run_loss = 0.0
         for s in range(steps_per_epoch):
@@ -152,6 +195,10 @@ def main() -> None:
             best = m["contact_mm"]
             save(args.out / "best.pt")
         (args.out / "history.json").write_text(json.dumps({"no_movement": floor, "history": hist}, indent=1))
+        atomic_save({"epoch": epoch, "args": same, "head": head.state_dict(), "opt": opt.state_dict(),
+                     "sched": sched.state_dict(), "gen": g.get_state(), "rng": torch.get_rng_state(),
+                     "cuda_rng": torch.cuda.get_rng_state(dev) if dev.type == "cuda" else None,
+                     "hist": hist, "floor": floor, "best": best}, rpath)
 
     if args.test_split:  # the best epoch on the hand's official test examples
         if args.mode == "b0":
