@@ -56,6 +56,35 @@ Readout code (committed 2026-11-29 while (A) trains, before any result): `script
 `nearcall_benchmark.py` (N1), `cf3i_gate.py`, and benchmark configs `transfer_v1_cf3i{,_leapval105}{,_wide3x}.json` (made by
 `make_cf3i.py`; (A), CF-3e and the CF-3h tail / ctrl scored in the same run).
 
+## Arm (D) `cf3i_combo`: PREDECLARED 2026-11-30, before launch (Aryan approved)
+
+**Recipe:** (B)'s recipe (CF-3h tail; teacher term on tail starts with m < 2) plus (C)'s extra source-hand training records (the
+50 src10x train entries: Allegro/Barrett +180k each at seed 404 from the s303-reproducing env, and 48 LEAP hands +3750 each at
+kite_code seed 2). Everything else as (B)/CF-3h: init from CF-3e of the same seed, 20k steps, LR 3e-5 / 1e-4, final checkpoint.
+Configs: `cf3i_combo_hf{,_s1,_s2}.json` (`make_cf3i.py` asserts only `start_tail_teacher_below` and `train` differ from
+`cf3h_tail_hf*`, with train = the tail config's entries + the 50 src10x entries). Readout: `run_cf3ic_eval.sh` (benchmarks
+`transfer_v1_cf3ic*`, `cf3i_gate.py combo`).
+
+**Why:**
+- The tail is the only lever that moves live success where lag dominates: Barrett 99 episodes, 8/11/23 vs CF-3e 1/2/5 (McNemar
+  p < 0.05 in each seed); Allegro pooled 12/3, p 0.035. It doesn't help on Wuji, where every decoder keeps up but fails on the grasp.
+- (C)'s data improves near-goal accuracy on every pool (17/18 pool-seeds significant, Wuji and Shadow included) but leaves live
+  Barrett unchanged.
+- (D) combines the two, so it is the fine-tune version of the delivery plan's full-run recipe.
+- It is launched before (B)'s readout to fit the Tuesday timeline; (B) tracks the CF-3h tail within 0.015 mm at 10k.
+
+**Verdict:** the agreed delivery plan v2 gate, per seed vs CF-3e of the same seed, decides (D) as a delivery candidate:
+- **primary:** Barrett live on the 99 non-ep55 episodes, significant paired improvement (exact McNemar p < 0.05) in >= 2/3 seeds;
+- **guards:**
+  - Wuji and Allegro live (34 episodes each) not significantly below CF-3e in any seed;
+  - 3-call near-goal CI upper <= +0.20 mm on source val, LEAP 105, Wuji and Shadow, or, for Wuji/Shadow, Wuji live not
+    significantly below CF-3e (Anushka's decision);
+  - single-call CI upper <= +0.50 mm;
+  - held-out bodies <= +0.10 mm.
+
+**Reported:** the `cf3i_gate.py combo` rows (N1-N3, W, S, T1 vs the CF-3h tail), hedging g / sz, multicall, the ep55 replay,
+external hands, and KITE's live rows. ep55 is never used.
+
 ## Arm (B) `cf3i_tailteach`: PREDECLARED 2026-11-29, before launch (replaces the earlier (B) draft below)
 
 The one change vs the CF-3h tail arm (`cf3h_tail_hf*`): tail starts with m < 2 keep the normal teacher term (CF-3e's six

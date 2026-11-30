@@ -26,7 +26,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cf3f_gate import R, REF, SEEDS, prim_heldout, readout  # noqa: E402
 from cf3h_gate import keepup_runaway, passes, step_rows  # noqa: E402
 
-ARMS = {"taillo": ("cf3itaillo", "cf3i_taillo_hf", ""), "tailteach": ("cf3itailteach", "cf3i_tailteach_hf", "b")}
+ARMS = {"taillo": ("cf3itaillo", "cf3i_taillo_hf", ""), "tailteach": ("cf3itailteach", "cf3i_tailteach_hf", "b"),
+        "combo": ("cf3icombo", "cf3i_combo_hf", "c")}
 ARM, RUN, TAG = ARMS[sys.argv[1] if len(sys.argv) > 1 else "taillo"]  # (B): python cf3i_gate.py tailteach
 GATE_POOLS = {"Allegro": "allegro", "Barrett": "barrett", "LEAP": "leap", "held-out LEAP (105)": "leap_heldout_105",
               "Wuji": "wuji", "Shadow": "shadow"}

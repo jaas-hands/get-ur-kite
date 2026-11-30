@@ -35,6 +35,21 @@ def main():
         assert diffb == set(TAILTEACH), diffb
         (SC / f"cf3i_tailteach_hf{sfx}.json").write_text(json.dumps(cb, indent=1))
         print(f"cf3i_tailteach_hf{sfx}: changed {sorted(diffb)} vs cf3h_tail_hf{sfx}")
+        # arm (D) combo (predeclared 2026-11-30): (B)'s recipe + (C)'s extra source-hand records (cf3i_src10x_hf minus cf3h_ctrl_hf)
+        ctrl = json.loads((SC / f"cf3h_ctrl_hf{sfx}.json").read_text())
+        s10 = json.loads((SC / f"cf3i_src10x_hf{sfx}.json").read_text())
+        assert s10["train"][:len(ctrl["train"])] == ctrl["train"] and ctrl["train"] == src["train"]
+        extra = s10["train"][len(ctrl["train"]):]
+        assert len(extra) == 50, len(extra)
+        cd = copy.deepcopy(cb)
+        cd["train"] = cb["train"] + extra
+        cd["out_dir"] = f"${{GETKITE_RUNS}}/cf3i_combo_hf{sfx}"
+        cd["_note"] = (f"CF-3i (D) combo (2026-11-30): cf3i_tailteach_hf{sfx} + the 50 src10x extra train entries of cf3i_src10x_hf{sfx}. "
+                       "docs/cf3i_proposal.md. Made by scripts/decoder/dlevels/make_cf3i.py.")
+        diffd = {k for k in set(src) | set(cd) if src.get(k) != cd.get(k)} - {"_note", "out_dir"}
+        assert diffd == set(TAILTEACH) | {"train"}, diffd
+        (SC / f"cf3i_combo_hf{sfx}.json").write_text(json.dumps(cd, indent=1))
+        print(f"cf3i_combo_hf{sfx}: changed {sorted(diffd)} vs cf3h_tail_hf{sfx} (train +{len(extra)} entries)")
 
     BE = REPO / "configs/decoder/benchmark"
     for pool in ("", "_leapval105"):  # readout benchmarks: (A), CF-3e (reference) and the CF-3h tail / ctrl, in the same run
@@ -59,6 +74,12 @@ def main():
                       "_note": b["_note"].replace("CF-3i (A)", "CF-3i (B) tailteach")}
             (BE / f"transfer_v1_cf3ib{pool}{wide}.json").write_text(json.dumps(bb, indent=1))
             print("benchmark", f"transfer_v1_cf3ib{pool}{wide}")
+            sd = {k.replace("cf3itaillo", "cf3icombo"): ({**v, "ckpt": v["ckpt"].replace("cf3i_taillo_hf", "cf3i_combo_hf")}
+                                                         if k.startswith("cf3itaillo") else v) for k, v in systems.items()}
+            bd = b | {"systems": sd, "out_dir": f"${{GETKITE_RUNS}}/transfer_benchmark_v1_cf3ic{pool}{wide}",
+                      "_note": b["_note"].replace("CF-3i (A)", "CF-3i (D) combo")}
+            (BE / f"transfer_v1_cf3ic{pool}{wide}.json").write_text(json.dumps(bd, indent=1))
+            print("benchmark", f"transfer_v1_cf3ic{pool}{wide}")
 
 
 if __name__ == "__main__":
