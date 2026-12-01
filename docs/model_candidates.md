@@ -8,6 +8,24 @@ This page is the starting point for evaluating our current decoders in KITE's li
 - **How to run the live sim:** [closed_loop_sim.md](closed_loop_sim.md).
 - **Model architecture:** [HANDOVER_decoder_project.md](HANDOVER_decoder_project.md) §4.
 
+## Models to evaluate
+
+| Model | Drive file (`get-kite-model-pts`) | `run_dir` (manifest) | Run-time setting |
+|---|---|---|---|
+| CF-3e s0 (delivered) | already on Drive (manifest row `cf3e_long_hf`) | `cf3e_long_hf` | none |
+| B-new + tail s0 | `bnew_tail_s0.pt` | `eval/bnew_tail_s0` | none |
+| B-new + tail s0, wrist 1.5x | `bnew_tail_s0.pt` (same file) | `eval/bnew_tail_s0` | `--alpha-wrist 1.5` |
+| B-new + tail s1, s2 (seed spread, with and without wrist 1.5x) | `bnew_tail_s1.pt`, `bnew_tail_s2.pt` | `eval/bnew_tail_s1`, `eval/bnew_tail_s2` | none / `--alpha-wrist 1.5` |
+| BW-1 s0-s3 | `bw1_s0.pt`, `bw1_s1.pt`, `bw1_s2.pt`, `bw1_s3.pt` | `eval/bw1_s0` ... `eval/bw1_s3` | none |
+| KITE (reference) | KITE's release, nothing to download | - | `run_episode.sh ... kite` |
+
+The main comparison is **CF-3e s0, B-new + tail s0, B-new + tail s0 with wrist 1.5x, and BW-1** (all seeds, reported
+separately), with KITE as reference. The other B-new + tail seeds show how much of a difference is seed noise.
+
+The new files are weights-only copies: model tensors identical to the training checkpoints, optimizer state removed.
+`bash scripts/fetch_checkpoints.sh 'eval/*'` downloads them by Drive id into `${GETKITE_RUNS}/<run_dir>/best.pt` and checks
+each SHA256 (the Drive file name doesn't matter to the script).
+
 ## The four candidates
 
 All four are the same architecture, the J1 joint model (`getkite.decoder.joint_contact_get.JointContactGET`):

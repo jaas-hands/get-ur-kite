@@ -23,10 +23,10 @@ set_bridge_zworld_c3_20k_b	1e-2j_f7lsjApFbp3NFBZrWf3kTZQHGov	84da8ec6e1db9e48c66
 # Live-sim evaluation candidates (eval/live-candidates, 2026-12-01): weights-only copies (optimizer / EMA state removed; model
 # tensors identical to the training checkpoint named in each file's "slimmed_from"); evaluation only. Run dirs under eval/ so they
 # never overwrite a training run of the same name. Drive ids are filled in once the files are uploaded.
-eval/bnew_tail_s0	REPLACE_bnew_tail_s0	cf363c695908e5a0fee343791b9ff8489af1b4e1309cdd314c97f58a7c895bf9	B-new + tail seed 0 (slim; from bnew_tail_hf/best.pt 9f548ec4f4cef03b)
-eval/bnew_tail_s1	REPLACE_bnew_tail_s1	033b1eca24bd55bc802be4ae5899571cf55c33a18c9535885bcfaf2420c79457	B-new + tail seed 1 (slim; from bnew_tail_hf_s1/best.pt 688927c1e9a4e6e1)
-eval/bnew_tail_s2	REPLACE_bnew_tail_s2	156451f47d5a6d008fba82f0d2e15dcc74a95cab382ba4e723ce35cda2d2c50a	B-new + tail seed 2 (slim; from bnew_tail_hf_s2/best.pt 204db750ca647047)
-eval/bw1_s0	REPLACE_bw1_s0	4052eb330b63e10b4026792c1393f427c2cdd29268276588ecb161db13460db7	BW-1 seed 0, 100k raw (trained by Aryan's side; converted to the J1 format)
-eval/bw1_s1	REPLACE_bw1_s1	d047cf0d7e7e8bccb3c432f98b69d0b62657a6b83bc87dcc0be1e27c3377cf19	BW-1 seed 1, 100k raw (trained by Aryan's side; converted to the J1 format)
-eval/bw1_s2	REPLACE_bw1_s2	026c571c2986b4253cec48d3ed92f0fdfb4c8b6c20dc9b575453f274dca51747	BW-1 seed 2, 100k raw (trained by Aryan's side; converted to the J1 format)
-eval/bw1_s3	REPLACE_bw1_s3	be29e3dfa55f84aa786b11d793124a55f25eb5b1790007e4db23f90a078165d8	BW-1 seed 3, 100k raw (trained by Aryan's side; converted to the J1 format)
+eval/bnew_tail_s0	REPLACE_bnew_tail_s0	cf363c695908e5a0fee343791b9ff8489af1b4e1309cdd314c97f58a7c895bf9	Drive file bnew_tail_s0.pt; B-new + tail seed 0 (slim; from bnew_tail_hf/best.pt 9f548ec4f4cef03b)
+eval/bnew_tail_s1	REPLACE_bnew_tail_s1	033b1eca24bd55bc802be4ae5899571cf55c33a18c9535885bcfaf2420c79457	Drive file bnew_tail_s1.pt; B-new + tail seed 1 (slim; from bnew_tail_hf_s1/best.pt 688927c1e9a4e6e1)
+eval/bnew_tail_s2	REPLACE_bnew_tail_s2	156451f47d5a6d008fba82f0d2e15dcc74a95cab382ba4e723ce35cda2d2c50a	Drive file bnew_tail_s2.pt; B-new + tail seed 2 (slim; from bnew_tail_hf_s2/best.pt 204db750ca647047)
+eval/bw1_s0	REPLACE_bw1_s0	4052eb330b63e10b4026792c1393f427c2cdd29268276588ecb161db13460db7	Drive file bw1_s0.pt; BW-1 seed 0, 100k raw (trained by Aryan's side; converted to the J1 format)
+eval/bw1_s1	REPLACE_bw1_s1	d047cf0d7e7e8bccb3c432f98b69d0b62657a6b83bc87dcc0be1e27c3377cf19	Drive file bw1_s1.pt; BW-1 seed 1, 100k raw (trained by Aryan's side; converted to the J1 format)
+eval/bw1_s2	REPLACE_bw1_s2	026c571c2986b4253cec48d3ed92f0fdfb4c8b6c20dc9b575453f274dca51747	Drive file bw1_s2.pt; BW-1 seed 2, 100k raw (trained by Aryan's side; converted to the J1 format)
+eval/bw1_s3	REPLACE_bw1_s3	be29e3dfa55f84aa786b11d793124a55f25eb5b1790007e4db23f90a078165d8	Drive file bw1_s3.pt; BW-1 seed 3, 100k raw (trained by Aryan's side; converted to the J1 format)
