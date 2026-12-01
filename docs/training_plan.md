@@ -259,7 +259,9 @@ Allegro fallback skips gates G1–G4 and starts at the baselines.
     `$KITE_ROOT` without touching the checkpoint. Per hand on the 12 B3 hands, CF-3e zero-shot beats B3 at 16k on 11
     and ties on I3-M3-R2-T2_g0 (8.40 vs 8.41); B4 beats CF-3e by 1.1–3.5 mm on its 4 hands (worst: combined
     I0-M0-R2-T2_g1, 10.23 vs 6.72). CF-3e is multi-family (48 LEAP hands in training); the earlier LEAP-only GET
-    reached ~7.5 mm. Seeds 1 and 2 not scored yet.
+    reached ~7.5 mm. Seeds 1 / 2 (same procedure, `outputs/cf3e_s{1,2}_kite_code/`; judged separately, not averaged):
+    finger_subset 8.64 / 8.42, joint_count 8.47 / 8.26, geometry 8.39 / 8.19, combined 8.58 / 8.38 mm; val 8.70 / 8.48.
+    All three seeds lie within 0.2 mm, and our metric again agrees with CF-3e's own.
 - **Scale:** KITE's budget is 1M examples per hand; its buffer is ~18 GB in RAM (369 MB per 20k), so the
   full run is a cluster job. Generation runs at ~380 examples/s (1M ≈ 45 min).
 
