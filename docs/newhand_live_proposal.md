@@ -109,3 +109,21 @@ decide which seeds come here. Our side runs only the live gate as she specified,
 - No reruns, exclusions or changes after results; crashes are reported, not dropped.
 
 ## Amendment log
+- 2026-12-01 ~21:16 UTC, STOP POINT (stage 1), reported to the coordinator and Aryan; no stage-1 code written. KITE 1361595's
+  runtime cannot take a new floating hand by additions only: rollout_gt_contacts.py dispatches floating hands through
+  hard-coded sets in function bodies (main() L433, _main_floating_robot_model_hand L1255, manipulator inference L1902); the
+  7 hands also have no KITE MJCF (floating root + actuators), no start pose, and the three shipped hands' configs differ in
+  controller gains and contact settings, so "KITE's defaults for floating hands" has no single referent. Options sent: A
+  (minimal generic runtime patch editing existing KITE files, existing hands on today's path, proven by F0, plus predeclared
+  rules for MJCF / start pose / one controller block), B (runtime fork from an added module), C (drop or defer NH). Waiting
+  for Aryan's decision; stage 1 does not start until it is relayed.
+- 2026-12-01 21:21:53 UTC run log: s8000000 + s9000000 generation started on one CPU Spot box (gen-s8-s9,
+  i-0e1d8ab5d8ed237c6, c7i.8xlarge) from pushed 6999e27 (fresh_set/gen_set.sh, sha256 f74725621b3d1bb7...).
+- 2026-12-01 ~21:38 UTC, exp-6 logistics (relayed from Anushka's side; no action): our runs/bnew_tail_s0/best.pt (sha16
+  669553ced044d7f7) is the slim copy of her bnew_tail_hf (s0) final, uploaded 2026-11-30 11:29Z with config.json (sha256
+  2a9e8842...). Original full sha256: bnew_tail_hf 9f548ec4f4cef03b81a48f86805d2df525e49f1fd492dbcd2446f3d83be84416, _s1
+  688927c1e9a4e6e162500ec1d922a544178c422e9817331cfee011870eb21dd9, _s2
+  204db750ca64704771f884035d4ceaecc3da1d5b9391cafeeeade7f51084b6ef. Her exp-6 upload will include the 3 base finals (slim,
+  each with original + slim sha256) with e6_open / e6_ctl s0-s2; nothing is uploaded before her launch go. She will send
+  the rule for fewer than 3 passing seeds before any exp-6 live result. Exp 6 is not launched on her side yet; our gate
+  stays queued.
