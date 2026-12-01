@@ -3,9 +3,9 @@
 # environment (CF-3S's simenv.tar.gz, same absolute paths; platform-checked bit-identical to local runs), fetches the
 # episode set and the checkpoints listed in $P/env/ckpts.txt ("<name> <s3 key>"), runs its share of $P/env/list_<SHARE>.txt
 # ("<set> <hand> <row> <ep>") with bw1/one.sh, syncs outputs every 5 min, then terminates itself.
-# Filled in by bw1/launch_sims.sh: __BUCKET__ __TASK__ __SHARE__ __HOURS__ __COMMIT__ __SET__
+# Filled in by bw1/launch_sims.sh: __BUCKET__ __TASK__ __SHARE__ __HOURS__ __COMMIT__ __SET__ __JOB__
 set -uo pipefail
-BUCKET="__BUCKET__"; TASK="__TASK__"; SHARE="__SHARE__"; HOURS="__HOURS__"; COMMIT="__COMMIT__"; SET="__SET__"
+BUCKET="__BUCKET__"; TASK="__TASK__"; SHARE="__SHARE__"; HOURS="__HOURS__"; COMMIT="__COMMIT__"; SET="__SET__"; export BW1_JOB="__JOB__"
 shutdown -h "+$((HOURS * 60))"
 exec > >(tee -a /var/log/bw1sim.log) 2>&1
 export HOME=/root DEBIAN_FRONTEND=noninteractive

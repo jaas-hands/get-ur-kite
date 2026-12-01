@@ -4,9 +4,18 @@
 # the reference row bnew_tail_s0_wrist15 (wrist-only alpha 1.5 = probe A's A4). Idempotent (done file); never reruns.
 #   <set>  4000000 | 5000000 | 6000000 (fresh episode set);  <row>  kite | <name> with checkpoint $PA_ROOT/ckpt/<name>.pt
 #          | bnew_tail_s0_wrist15
-# Env: PA_ROOT (closed-loop-sim root: env.sh, kite/, ckpt/), PA_OUT (output root), PA_DATA (dir with the fresh set files)
+# Env: PA_ROOT (closed-loop-sim root: env.sh, kite/, ckpt/), PA_OUT (output root), PA_DATA (dir with the fresh set files),
+#      BW1_JOB (selection | report | part2 | check; see the guard below)
 set -u
-set_=$1 h=$2 row=$3 ep=$4; out=$PA_OUT/runs/$h/$row/$ep; [ -f $out/done ] && exit 0; mkdir -p $out
+set_=$1 h=$2 row=$3 ep=$4
+# Episode-set guard (Aryan, 2026-12-01): BW1_JOB must name the job, and each job may use only its set:
+#   selection -> s4000000 (BW-1 snapshots before the report); report -> s5000000 (final BW-1 report only);
+#   part2 -> s6000000 / s7000000 (part-2 readout only); check -> s3000000 (loader / adapter checks only).
+case "${BW1_JOB:-}:$set_" in
+  selection:4000000|report:5000000|part2:6000000|part2:7000000|check:3000000) ;;
+  *) echo "REFUSED: BW1_JOB='${BW1_JOB:-}' may not use episode set s$set_" >&2; exit 3;;
+esac
+out=$PA_OUT/runs/$h/$row/$ep; [ -f $out/done ] && exit 0; mkdir -p $out
 HERE=$(cd "$(dirname "$0")" && pwd)
 C=$PA_DATA/object_suite_main_paper_contacts_v1_fresh_s$set_.pt; R=$PA_DATA/100_franka_robotiq_object_suite_pick_place_high_level_fresh_s$set_.pt
 unset J1_STEP_GAIN_FORCE; extra=()
