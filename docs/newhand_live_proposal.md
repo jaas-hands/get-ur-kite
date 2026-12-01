@@ -275,3 +275,15 @@ decide which seeds come here. Our side runs only the live gate as she specified,
   - Exploratory link: offline corr_mm from checks/bw1-guards-p23/external_hands_guard.json (sha256 1b4fb563...) for
     bnew_tail_s0, bw1_s2/s3_100k_raw, bw1pf_s2/s3 (cf3e_s0 only if its offline number is produced by the same evaluator);
     Spearman per hand (5 systems) and pooled over hand x system.
+
+- 2026-12-01 ~22:42 UTC, DECISION by Aryan on the stage-2b stop point (relayed by the coordinator), logged before anything is
+  built for the LEAP bodies. Aryan's words: "A for LEAP". As relayed:
+  - Map by joint identity: each movable joint of a body gets Menagerie leap_hand's actuator for the same LEAP joint (same kp,
+    forcerange, ctrlrange).
+  - Locked joints stay welded at 0, as in the dataset's hand.xml. Contact parameters come from Menagerie. No per-body tuning.
+  - A body is dropped ONLY if one of its joints has no Menagerie counterpart.
+  - The rest of stage 2b is as decided: the 3 recorded bodies (I0-M2-R0-T4_g3, I4-M2-R4-T4_g2, I0-M4-R3-T2_g4); F0-F4 with
+    the any-of-7-rows lift entry rule; 7 rows on s8000000; separate P1-LEAP / P2-LEAP with Holm; run after stage 2.
+  Also relayed (Aryan): "we finish in-flight work" - NH stages 1 / 2 / 2b and the exp-6 gate stay with this side until their
+  readouts; Simon takes over evals afterwards.
+  Push: 3082f2f pushed to extender-getting-kite-universal (coordinator, ~22:41 UTC); nhs1 launches first, then gen-s91.
