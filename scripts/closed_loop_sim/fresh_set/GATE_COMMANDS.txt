@@ -1,0 +1,13 @@
+# Gate (run from the KITE root; <M> as in COMMANDS.txt, <G> = gate dir)
+python experiment/collect_object_suite.py objects.manifest=<M> dataset.seed=1000000 dataset.num_trajectories_total=null \
+  dataset.num_trajectories_per_object=3 "objects.collection_ids=[008_pudding_box,025_mug,006_mustard_bottle]" \
+  dataset.save_training_pt=<G>/gate_collect.pt hydra.run.dir=<G>/hydra
+python experiment/encode_contacts.py preprocess.source_pt=experiment/data/high_level_policy/100_franka_robotiq_object_suite_pick_place_high_level_test_v2.pt \
+  preprocess.output_path=<G>/enc_shipped3.pt preprocess.max_episodes=3 hydra.run.dir=<G>/hydra_enc1
+python experiment/encode_contacts.py preprocess.source_pt=<G>/gate_collect.pt preprocess.output_path=<G>/enc_regen9.pt hydra.run.dir=<G>/hydra_enc2
+H=experiment/data/high_level_policy
+python -I fresh_set/gate_compare.py $H/100_franka_robotiq_object_suite_pick_place_high_level_test_v2.pt <G>/gate_collect.pt <G>/compare_reset.json
+python -I fresh_set/gate_compare.py $H/object_suite_main_paper_contacts_v1_test.pt <G>/enc_shipped3.pt <G>/compare_contacts_shipped3.json \
+  --source-map $H/100_franka_robotiq_object_suite_pick_place_high_level_test_v2.pt $H/100_franka_robotiq_object_suite_pick_place_high_level_test_v2.pt
+python -I fresh_set/gate_compare.py $H/object_suite_main_paper_contacts_v1_test.pt <G>/enc_regen9.pt <G>/compare_contacts_regen9.json \
+  --source-map $H/100_franka_robotiq_object_suite_pick_place_high_level_test_v2.pt <G>/gate_collect.pt
