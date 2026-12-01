@@ -20,6 +20,19 @@ for p in "P1 P2" "P1 U1"; do set -- $p; python $D/compare_logs.py "$OUT/$1.log.j
 grep -h "^init from" "$OUT/P1.stdout" "$OUT/U1.stdout" > "$OUT/t1_init.txt"
 # tail on, 200 steps (info: tail fraction, mean multiplier and weight in the logs)
 tj TAIL --config $T/pf.json --set "${C[@]}" out_dir=$R/TAIL
+# check: the actual bw1pf_s2 config (init_ckpt set, start_tail_frac 0.2) draws the tail. Batch-level logs (20 rows x 256):
+# tail_frac ~0.2; tail-only mean multiplier (from the batch mean) ~ (8-1)/ln 8 = 3.366 (log-uniform [1, 8]); batch weight mean
+# ~ 0.8 + 0.2 * E[1/m^2] = 0.8 + 0.2 * (1 - 1/64) / (2 ln 8) = 0.8947
+python - "$OUT/TAIL.log.jsonl" > "$OUT/t_tail_drawn.json" <<'PY'
+import json, math, sys
+r = [x for x in map(json.loads, open(sys.argv[1])) if "train/loss" in x]
+f = sum(x["train/tail_frac"] for x in r) / len(r); mb = sum(x["train/tail_mult_mean"] for x in r) / len(r)
+wb = sum(x["train/tail_weight_mean"] for x in r) / len(r)
+mt = (mb - (1 - f)) / f; e_m = 7 / math.log(8); e_w = 0.8 + 0.2 * (1 - 1 / 64) / (2 * math.log(8))
+ok = abs(f - 0.2) < 0.03 and abs(mt - e_m) < 0.25 and abs(wb - (1 - f + f * (1 - 1 / 64) / (2 * math.log(8)))) < 0.02
+print(json.dumps({"rows": len(r), "tail_frac_mean": f, "tail_only_mult_mean": mt, "expected_tail_mult_mean": e_m,
+                  "batch_weight_mean": wb, "expected_batch_weight_mean_at_0.2": e_w, "pass": ok}, indent=1))
+PY
 # tests 2-3
 python $D/pf_tests.py $T/pf.json "$EXT_TJ" "$OUT/t23.json" > "$OUT/t23.stdout" 2>&1; echo "rc=$?" >> "$OUT/t23.stdout"
 # test 4: resume equality with the tail on

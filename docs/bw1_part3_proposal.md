@@ -66,3 +66,10 @@ log-uniform 1-8x, 1/m^2 weighting) cost nothing near the goal when used as a fin
   only when start_tail_frac > 0, so part 2's fine-tunes and every other config are unchanged. PF configs bw1pf_s2 / _s3 by
   make_bw1_pf.py from bw1_hf.json (wide off via start_wide_frac 0; monitor_wide kept for the x3 val log). Tests 1-4 run on a
   CPU Spot box (GPU slots held by part 2), tests only.
+- 2026-12-01 ~13:30 UTC: gap-fill clarified (not a plan change): with start_tail_frac > 0 the tail is drawn exactly as in
+  the extender, init_ckpt or not (bw1pf_s2 / _s3 are init_ckpt runs and draw it). The one intentional difference: the
+  extender also sends tail-OFF init_ckpt runs (its CF-3h control arm) through draw_start_tail with frac 0, which consumes one
+  extra uniform draw per example (the tail mask) and so changes their RNG stream; here tail-off runs keep draw_start, so
+  part 2's fine-tunes are unchanged. It does not affect the PF recipe. Added check: a 200-step run of the actual bw1pf_s2
+  config must log tail_frac ~0.2, a tail-only mean multiplier ~3.37 (log-uniform [1, 8]) and a batch weight mean consistent
+  with 1/m^2 (~0.895).
