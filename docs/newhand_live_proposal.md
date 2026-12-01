@@ -260,3 +260,18 @@ decide which seeds come here. Our side runs only the live gate as she specified,
   - Stage-1 box (BW1_JOB=nhs1, guard: shipped eps 0-5, external hands only): build artifacts -> F1 (check_f1.py) ->
     7 rows x eps 0-4 per hand (F4, 245 rollouts) + bnew_tail_s0 ep 5 per hand -> F2/F3 (check_j1_adapter.py on ep 5) ->
     per-hand verdict by newhand/stage1_report.py. Checkpoints = the s7000000 files (same sha256).
+
+- 2026-12-01 22:50 UTC — correction: the entry above headed "~23:15 UTC" was written at ~22:40 UTC (clock misread).
+  Stage-2 readout rules for the report-only secondaries, fixed before any stage-1 or stage-2 result
+  (bw1/readout.py newhand mode):
+  - P1 / P2 exactly as written; P2 pairs each PF seed with its own BW-1 seed (bw1pf_s2 : bw1_s2_100k_raw,
+    bw1pf_s3 : bw1_s3_100k_raw); discordant pairs summed over hands and both seeds; Holm over {P1, P2}. Stage 2b (LEAP)
+    uses the same function as its own family.
+  - No KITE row: each run is its own wrist reference; lag is not reported (Aryan's decision 1).
+  - Finger closing for the new hands (generic, sign-free): mean over all finger joints of |q - q at step 0| in degrees
+    (step 0 = the flat open start pose); touch->close = first step after first contact where it rose >= 3 deg (Wuji /
+    Allegro value) above its value at touch; max closing after touch = its maximum. c2_pen threshold = Wuji's 16 mm.
+  - FLOOR: a hand where every row has <= 2 / 100 successes is marked FLOOR (sim / hand limit), still in P1 / P2.
+  - Exploratory link: offline corr_mm from checks/bw1-guards-p23/external_hands_guard.json (sha256 1b4fb563...) for
+    bnew_tail_s0, bw1_s2/s3_100k_raw, bw1pf_s2/s3 (cf3e_s0 only if its offline number is produced by the same evaluator);
+    Spearman per hand (5 systems) and pooled over hand x system.

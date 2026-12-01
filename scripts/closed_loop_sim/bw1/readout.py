@@ -15,6 +15,8 @@ episode as the lag reference. Crashes are listed and left out of every test, nev
       per hand: success, Wilson 95 %, exact McNemar of every row vs the reference (paired, same episodes), failure stages,
       lag (contact-before), finger closing after touch, max wrist step, flags. SUCCESS = candidate better than the reference on
       Wuji or Barrett (p < 0.05), not significantly worse on either, and Allegro success not below the reference's.
+  newhand (s8000000):   python readout.py newhand --out-root OUT --report NH.md --hands <stage-1 passes> --title ...
+                          [--offline external_hands_guard.json]   (docs/newhand_live_proposal.md; see newhand())
 """
 import argparse, csv, importlib.util, json
 from collections import Counter
@@ -226,18 +228,141 @@ def exp6(a):
             w = csv.DictWriter(f, fieldnames=list(per_run[0].keys())); w.writeheader(); w.writerows(per_run)
     print("\n".join(md))
 
+NH_ROWS = ("bnew_tail_s0", "bnew_tail_s0_wrist15", "bw1_s2_100k_raw", "bw1_s3_100k_raw", "bw1pf_s2", "bw1pf_s3", "cf3e_s0")
+NH_CLOSE_DEG, NH_PEN_C2_MM, NH_FLOOR = 3.0, 16.0, 2
+
+
+def nh_metrics(hand, d):
+    """Probe A's run metrics for a new hand (docs/newhand_live_proposal.md; rule fixed before any stage-2 result). No KITE
+    row: the run is its own wrist reference (wrist error / lag are not reported). Hand constants by a generic rule: finger
+    closing = mean over all finger joints (KITE's joint vector after the 6 wrist joints; Aero's coupled children included)
+    of |q - q at step 0| in degrees (step 0 = the flat open start pose; sign-free, the joints' closing direction differs by
+    hand); touch->close = first step after first contact where it rose >= 3 deg (Wuji / Allegro value) above its value at
+    touch; max flex after touch = its maximum after touch; c2_pen threshold = Wuji's 16 mm (rule 3: Wuji's block)."""
+    PA.FLEX[hand] = list(range(6, 6 + 64)); PA.CLOSE_DEG[hand] = NH_CLOSE_DEG; PA.PEN_C2_MM[hand] = NH_PEN_C2_MM
+    rt = np.load(d / "rollout_trace.npz", allow_pickle=False); n = int(rt["completed_steps"][0])
+    q = rt["low_level_q_input_world"][:n].astype(np.float64); PA.FLEX[hand] = list(range(6, q.shape[1]))
+    m = PA.run_metrics(hand, d, d)
+    cl = np.degrees(np.abs(q[:, 6:] - q[0, 6:]).mean(1)); t = m["touch"]
+    if t is not None:
+        up = np.flatnonzero(cl[t:] >= cl[t] + NH_CLOSE_DEG); m["close_after_touch"] = int(up[0]) if len(up) else None
+        m["flex_max_after_touch"] = float(cl[t:].max())
+    return m
+
+
+def nh_load(R, hand, row):
+    G, crashed = {}, []
+    base = R / hand / row
+    for d in sorted(base.glob("*"), key=lambda p: int(p.name)) if base.exists() else []:
+        try:
+            G[int(d.name)] = nh_metrics(hand, d)
+        except Exception as exc:  # noqa: BLE001
+            crashed.append(f"{row} ep{d.name}: {type(exc).__name__}: {exc}")
+    return G, crashed
+
+
+def nh_table(hand, G, rows):
+    md = [f"### {hand}", "", "| row | n | success | Wilson 95% | failed at c/g/l/ca/s; ok | touch->close median (never) | "
+          "max closing after touch median (deg) | max wrist step mm median | c2_pen | d_clamp |", "|---" * 10 + "|"]
+    for row in rows:
+        g = G[row]; n = len(g)
+        if not n:
+            md.append(f"| {row} | 0 |" + " |" * 8); continue
+        k = sum(m["success"] for m in g.values()); lo, hi = PA.wilson(k, n); fc = Counter(m["failed_at"] for m in g.values())
+        nev = sum(m["touch"] is not None and m["close_after_touch"] is None for m in g.values())
+        md.append(f"| {row} | {n} | {k}/{n} ({100 * k / n:.1f}%) | [{100 * lo:.1f}, {100 * hi:.1f}] | "
+                  f"{'/'.join(str(fc.get(s, 0)) for s in ('contact', 'grasp', 'lift', 'carry', 'success'))}; {fc.get('none', 0)} | "
+                  f"{PA.med([m['close_after_touch'] for m in g.values()])} ({nev}) | {PA.med([m['flex_max_after_touch'] for m in g.values()])} | "
+                  f"{PA.med([m['max_wrist_step_mm'] for m in g.values()])} | {np.mean([m['c2_pen'] for m in g.values()]):.2f} | "
+                  f"{np.mean([m['d_clamp'] for m in g.values()]):.2f} |")
+    return md
+
+
+def _spearman(x, y):
+    from scipy.stats import spearmanr
+    r = spearmanr(x, y)
+    return float(r.statistic if hasattr(r, "statistic") else r.correlation), float(r.pvalue)
+
+
+def newhand(a):
+    """NH stage 2 (s8000000) / stage 2b (LEAP bodies) live readout, as fixed in docs/newhand_live_proposal.md and its
+    Amendment log (kite row dropped; no lag). Rows NH_ROWS, --hands = the hands that passed stage 1.
+      P1: BW-1 (s2 + s3 pooled) vs bnew_tail_s0; P2: PF (s2 + s3 pooled) vs BW-1 (s2 + s3 pooled), each PF seed paired with
+      its own BW-1 seed. Exact McNemar, two-sided, paired by hand and episode, discordant pairs summed over all hands (and
+      the two seeds); Holm over {P1, P2} reported next to the raw p (--title names the family: external hands or LEAP).
+      Secondary (report only): P1 / P2 per hand; bnew_tail_s0_wrist15 vs bnew_tail_s0; cf3e_s0 vs bnew_tail_s0; Wilson;
+      failure stages; max wrist step; finger closing after touch (generic rule, nh_metrics). A hand where every row has
+      <= NH_FLOOR successes is marked FLOOR (sim / hand limit, not a model result).
+      Exploratory (report only, --offline JSON = checks/bw1-guards-p23/external_hands_guard.json): Spearman between the
+      offline near-goal corr_mm and live success over the systems with both, per hand and pooled over hands."""
+    R = a.out_root / "runs"; rows = list(NH_ROWS); md = [f"# {a.title}", ""]; crashed = []; per_run = []; G = {}; res = {}
+    for h in a.hands:
+        G[h] = {}
+        for row in rows:
+            G[h][row], c = nh_load(R, h, row); crashed += [f"{h} {x}" for x in c]
+            per_run += [{"hand": h, "row": row, "episode": e, **{k: v for k, v in m.items() if k != "cb"}} for e, m in G[h][row].items()]
+    floor = [h for h in a.hands if all(sum(m["success"] for m in G[h][r].values()) <= NH_FLOOR for r in rows)]
+
+    def pooled(pairs, hands):
+        n = x = y = b10 = b01 = 0
+        for h in hands:
+            for ra, rb in pairs:
+                nn, xa, yb, c10, c01, _ = paired(G[h][ra], G[h][rb]); n += nn; x += xa; y += yb; b10 += c10; b01 += c01
+        return {"pairs": n, "a_ok": x, "b_ok": y, "n10": b10, "n01": b01, "p": PA.mcnemar(b10, b01)}
+    P1 = [("bw1_s2_100k_raw", "bnew_tail_s0"), ("bw1_s3_100k_raw", "bnew_tail_s0")]
+    P2 = [("bw1pf_s2", "bw1_s2_100k_raw"), ("bw1pf_s3", "bw1_s3_100k_raw")]
+    p1, p2 = pooled(P1, a.hands), pooled(P2, a.hands); adj = PA.holm([p1["p"], p2["p"]]); p1["p_holm"], p2["p_holm"] = adj
+    res["P1"], res["P2"] = p1, p2
+    md += ["## Primary (exact McNemar, discordant pairs summed over hands and seeds; Holm over P1, P2)", "",
+           f"Hands: {', '.join(a.hands)}" + (f"; FLOOR (every row <= {NH_FLOOR} successes): {', '.join(floor)}" if floor else ""), "",
+           "| test | pairs | a ok | b ok | n10 (a only) | n01 (b only) | p | p Holm |", "|---|---|---|---|---|---|---|---|",
+           f"| P1: BW-1 (s2+s3) vs bnew_tail_s0 | {p1['pairs']} | {p1['a_ok']} | {p1['b_ok']} | {p1['n10']} | {p1['n01']} | {p1['p']:.4g} | {p1['p_holm']:.4g} |",
+           f"| P2: PF (s2+s3) vs BW-1 (s2+s3) | {p2['pairs']} | {p2['a_ok']} | {p2['b_ok']} | {p2['n10']} | {p2['n01']} | {p2['p']:.4g} | {p2['p_holm']:.4g} |", ""]
+    md += ["## Secondary (report only)", "", "| comparison | hand | pairs | a ok | b ok | n10 | n01 | p |", "|---|---|---|---|---|---|---|---|"]
+    sec = {"P1": P1, "P2": P2, "wrist15 vs bnew_tail_s0": [("bnew_tail_s0_wrist15", "bnew_tail_s0")],
+           "cf3e_s0 vs bnew_tail_s0": [("cf3e_s0", "bnew_tail_s0")]}
+    for name, pr in sec.items():
+        for h in a.hands + (["pooled"] if name.startswith("w") or name.startswith("c") else []):
+            r = pooled(pr, a.hands if h == "pooled" else [h]); res.setdefault("secondary", {})[f"{name} | {h}"] = r
+            md.append(f"| {name} | {h} | {r['pairs']} | {r['a_ok']} | {r['b_ok']} | {r['n10']} | {r['n01']} | {r['p']:.4g} |")
+    md.append("")
+    for h in a.hands:
+        md += nh_table(h + (" (FLOOR)" if h in floor else ""), G[h], rows) + [""]
+    if a.offline:
+        off = json.loads(Path(a.offline).read_text())["corr_mm"]
+        sys_ = [r for r in rows if r in off]; md += ["## Exploratory: offline-live link (Spearman, offline near-goal corr_mm vs live success)", "",
+                                                    f"Systems with both: {', '.join(sys_)}", "", "| hand | rho | p |", "|---|---|---|"]
+        X, Y = [], []
+        for h in a.hands:
+            if not all(h in off[r] for r in sys_):
+                continue
+            x = [off[r][h] for r in sys_]; y = [sum(m["success"] for m in G[h][r].values()) / max(1, len(G[h][r])) for r in sys_]
+            X += x; Y += y; rho, pv = _spearman(x, y); res.setdefault("spearman", {})[h] = {"rho": rho, "p": pv}
+            md.append(f"| {h} | {rho:.3f} | {pv:.3g} |")
+        if X:
+            rho, pv = _spearman(X, Y); res.setdefault("spearman", {})["pooled"] = {"rho": rho, "p": pv}; md.append(f"| pooled (hand x system) | {rho:.3f} | {pv:.3g} |")
+        md.append("")
+    md += ["## Crashes (left out of every test)", ""] + ([f"- {x}" for x in crashed] or ["- none"])
+    res |= {"floor": floor, "crashed": crashed, "hands": a.hands}
+    a.report.write_text("\n".join(md) + "\n"); json.dump(res, open(a.report.with_suffix(".json"), "w"), indent=1, default=float)
+    with open(a.report.parent / (a.report.stem + "_per_run.csv"), "w", newline="") as f:
+        if per_run:
+            w = csv.DictWriter(f, fieldnames=list(per_run[0].keys())); w.writeheader(); w.writerows(per_run)
+    print("\n".join(md))
+
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=["select", "report", "part2", "part3", "exp6"]); ap.add_argument("--out-root", type=Path, required=True)
+    ap.add_argument("mode", choices=["select", "report", "part2", "part3", "exp6", "newhand"]); ap.add_argument("--out-root", type=Path, required=True)
     ap.add_argument("--report", type=Path, required=True); ap.add_argument("--rows", nargs="*", default=[])
     ap.add_argument("--ref", default="bnew_tail_s0"); ap.add_argument("--candidate", default=None)
     ap.add_argument("--hands", nargs="+", default=["barrett", "wuji", "allegro"]); ap.add_argument("--title", default="BW-1 report (s5000000)")
     ap.add_argument("--pairs", nargs="*", default=[]); ap.add_argument("--ref2", default="bnew_tail_s0_wrist15")
     ap.add_argument("--extra-root", nargs="*", default=[], help="exp6: HAND=DIR:SET, a second episode set for that hand")
     ap.add_argument("--set-name", default="9000000", help="exp6: name of the --out-root episode set")
+    ap.add_argument("--offline", default=None, help="newhand: offline guard json (corr_mm) for the exploratory link")
     a = ap.parse_args()
-    {"select": select, "report": report, "part2": part2, "part3": part2, "exp6": exp6}[a.mode](a)
+    {"select": select, "report": report, "part2": part2, "part3": part2, "exp6": exp6, "newhand": newhand}[a.mode](a)
 
 
 if __name__ == "__main__":
