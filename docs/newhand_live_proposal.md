@@ -299,3 +299,22 @@ decide which seeds come here. Our side runs only the live gate as she specified,
   Built so far (not run): all 3 bodies map onto Menagerie joints by kinematic position (fingers k = 0..3 -> mcp / rot / pip /
   dip; thumb -> th_cmc / th_axl / th_mcp / th_ipl), none dropped (6 / 14 / 9 actuators). Report caveat: the bodies' own thumb
   limits (URDF) differ from Menagerie's ctrlrange on joints 13 / 14; both kept as decided.
+
+- 2026-12-01 ~23:08 UTC, DECISION by Aryan (relayed by the coordinator), logged before any exp-6 or NH stage-2 result.
+  Aryan's words: "stop s9000000". Reason as relayed: s8000000's episodes do not depend on the hand, and NH uses s8000000
+  only on the 7 external hands + the 3 LEAP bodies, so its Barrett / Wuji / Allegro episodes are untouched.
+  - Exp 6 uses s8000000 on Barrett / Wuji / Allegro (100 episodes); Wuji's second 100 come from s9100000 (still made, as
+    queued) for 200 Wuji episodes per seed. s9000000 is never used.
+  - Guard: newhand -> s8000000 on the 7 external hands + the 3 recorded LEAP bodies only; exp6 -> s8000000 / s9100000 on
+    barrett / wuji / allegro only (exp6 -> s9000000 removed). bw1/readout.py exp6 default set name -> 8000000.
+  What was done on the gen-s8-s9 box (i-0e1d8ab5d8ed237c6), 23:10-23:12 UTC, via SSM:
+  - Both sets had already finished (GEN_8000000_DONE 22:53, GEN_9000000_DONE 22:54; both exit 0, sha256 OK), but the box's
+    userdata (gen_userdata.sh @6999e27) was stuck: its bare `wait` also waited for its own background S3-sync loop, so it
+    would never have uploaded either set. No s9000000 process was running, so nothing had to be separated.
+  - The stuck userdata was stopped (main script first, then the sync loop); s8000000 was uploaded with the userdata's own
+    upload block (that seed only; prefix-empty and sha256 checks); s9000000 was NOT uploaded (no kite_fresh_s9000000 prefix
+    exists) and its local outputs were deleted; status ALLDONE + DONE written; the box shut itself down.
+  - s8000000 (uninspected): 100_franka_..._fresh_s8000000.pt c35bfda91e8e0c02470063f3346c94ab1cadd032b25c3fda5c0742cabed733e1,
+    object_suite_main_paper_contacts_v1_fresh_s8000000.pt b48440b2ff27ad59738c3918a48a584494f5baf96672b1bea0a55ea7e41b1a9c;
+    re-downloaded and sha256-checked; validator (gen_set step 6) passed.
+  - gen_userdata.sh fixed (waits for the generation jobs' PIDs only); gen-s91 launches from the fixed commit once pushed.

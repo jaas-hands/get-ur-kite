@@ -177,7 +177,8 @@ def load_sets(a, h, row):
 def exp6(a):
     """Exp-6 live readout (docs/newhand_live_proposal.md; Anushka's experiment 6). REPORT ONLY (Anushka, relayed 2026-12-01
     ~21:55 UTC: no automatic gate verdict). --pairs OPEN:CTL[:BASE], one per seed; Wuji on two sets via
-    --extra-root wuji=<dir>:<set> (s9000000 + s9100000, 200 episodes per row), Barrett / Allegro on the main set only.
+    --extra-root wuji=<dir>:<set> (s8000000 + s9100000, 200 episodes per row), Barrett / Allegro on the main set only (s8000000;
+    Aryan 2026-12-01 ~23:08: "stop s9000000").
     Reported: per seed, open vs its control (exact McNemar, paired by set and episode) per hand; pooled over seeds as
     secondary; open / control vs base per seed; per-row mechanism table (failure stages, touch->close, never-close, max flex
     after touch, wrist step) and overshoot flags (a_push, b_tilt, c1_pen5, c2_pen). No pass / fail line."""
@@ -359,7 +360,7 @@ def main():
     ap.add_argument("--hands", nargs="+", default=["barrett", "wuji", "allegro"]); ap.add_argument("--title", default="BW-1 report (s5000000)")
     ap.add_argument("--pairs", nargs="*", default=[]); ap.add_argument("--ref2", default="bnew_tail_s0_wrist15")
     ap.add_argument("--extra-root", nargs="*", default=[], help="exp6: HAND=DIR:SET, a second episode set for that hand")
-    ap.add_argument("--set-name", default="9000000", help="exp6: name of the --out-root episode set")
+    ap.add_argument("--set-name", default="8000000", help="exp6: name of the --out-root episode set")
     ap.add_argument("--offline", default=None, help="newhand: offline guard json (corr_mm) for the exploratory link")
     a = ap.parse_args()
     {"select": select, "report": report, "part2": part2, "part3": part2, "exp6": exp6, "newhand": newhand}[a.mode](a)

@@ -22,7 +22,8 @@ ln -sfn /root/.local/share/uv/python/cpython-3.10.20-linux-x86_64-gnu /root/.loc
 rm -rf /root/code; aws s3 cp --quiet "$P/code_$COMMIT.bundle" /root/code.bundle && git clone -q /root/code.bundle /root/code && git -C /root/code checkout -q "$COMMIT" || { st "FAILED code"; bye; }
 GS=/root/code/scripts/closed_loop_sim/fresh_set/gen_set.sh; st "env ready; gen_set.sh sha256 $(sha256sum $GS | cut -c1-16)"
 ( while sleep 300; do for s in $SEEDS; do aws s3 sync --quiet --exclude '*.pt' --exclude 'hydra_*' /root/gen_$s "$P/s$s/logs"; done; st "running"; done ) &
-for s in $SEEDS; do ( G=/root/gen_$s bash $GS $s > /root/gen_$s.out 2>&1; echo "exit=$?" >> /root/gen_$s.out ) & done; wait
+# wait for the generation jobs only (a bare `wait` also waited for the sync loop above and never returned: gen-s8-s9, 2026-12-01)
+PIDS=(); for s in $SEEDS; do ( G=/root/gen_$s bash $GS $s > /root/gen_$s.out 2>&1; echo "exit=$?" >> /root/gen_$s.out ) & PIDS+=($!); done; wait "${PIDS[@]}"
 H=$E/kite/experiment/data/high_level_policy
 for s in $SEEDS; do
   G=/root/gen_$s; D="s3://$BUCKET/data/getkite_data/kite_fresh_s$s"; cp /root/gen_$s.out $G/
