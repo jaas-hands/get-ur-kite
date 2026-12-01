@@ -25,6 +25,8 @@ KITE's intent encoder and policy kept frozen.
   simulator controls and both decoders on identical recorded states, with links to the traces and plots on Drive.
   [Extra-call diagnostic](docs/CF3E_REFINEMENT.md): two CF-3e calls per step still failed episode 55;
   three succeeded. This stays separate from the one-call baseline comparison.
+  [12-episode Barrett comparison](docs/BARRETT_DEV12.md): KITE succeeded on 8/12;
+  CF-3e on 0/12 with matching Mac settings and one call per step. The notes link to shared traces, videos and results.
 
 - **Contact evaluation:** CF-3e predictions now load into the evaluator; the
   first check covers 32 records from one LEAP validation hand.
