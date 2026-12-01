@@ -78,3 +78,7 @@ log-uniform 1-8x, 1/m^2 weighting) cost nothing near the goal when used as a fin
   loss mean first 1k -> 9-10k: 1.08 -> 1.03 and 1.03 -> 1.02; x3 val flat ~15.0). Live sims s7000000 (BW1_JOB=part3, extender
   9afc62f): 900/900 rc=0. Readout 17:04: REACH KEPT = False (Wuji pooled 41 vs 62 of 200, exact McNemar p = 0.014).
   Offline guard queued (bw1-guards2, d560614).
+- 2026-12-01 run log: offline guard bw1-guards2 (d560614, g6e.xlarge, 17:44-17:54 UTC, rc=0; checkpoints = the live-sim files):
+  new-family median diff vs bnew_tail_s0: bw1pf_s2 +2.006 mm, bw1pf_s3 +2.273 mm (bases +4.40 / +4.32; bw1cl_s2/s3 +4.55 /
+  +4.61, report-only). Files: checks/bw1-guards-p23/.
+- Part 3 verdict: precision FAIL (new-family median +2.006 / +2.273 > +2.0); live FAIL (Wuji pooled p .014, worse than base). Per the predeclared reading: 'precision still fails' branch.
