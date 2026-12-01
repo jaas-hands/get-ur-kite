@@ -22,7 +22,7 @@ grep -h "^init from" "$OUT/P1.stdout" "$OUT/U1.stdout" > "$OUT/t1_init.txt"
 tj TAIL --config $T/pf.json --set "${C[@]}" out_dir=$R/TAIL
 # check: the actual bw1pf_s2 config (init_ckpt set, start_tail_frac 0.2) draws the tail. Batch-level logs (20 rows x 256):
 # tail_frac ~0.2; tail-only mean multiplier (from the batch mean) ~ (8-1)/ln 8 = 3.366 (log-uniform [1, 8]); batch weight mean
-# ~ 0.8 + 0.2 * E[1/m^2] = 0.8 + 0.2 * (1 - 1/64) / (2 ln 8) = 0.8947
+# ~ 0.8 + 0.2 * E[1/m^2] = 0.8 + 0.2 * (1 - 1/64) / (2 ln 8) = 0.8 + 0.2 * 0.2367 = 0.847
 python - "$OUT/TAIL.log.jsonl" > "$OUT/t_tail_drawn.json" <<'PY'
 import json, math, sys
 r = [x for x in map(json.loads, open(sys.argv[1])) if "train/loss" in x]

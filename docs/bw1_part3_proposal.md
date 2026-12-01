@@ -72,4 +72,4 @@ log-uniform 1-8x, 1/m^2 weighting) cost nothing near the goal when used as a fin
   extra uniform draw per example (the tail mask) and so changes their RNG stream; here tail-off runs keep draw_start, so
   part 2's fine-tunes are unchanged. It does not affect the PF recipe. Added check: a 200-step run of the actual bw1pf_s2
   config must log tail_frac ~0.2, a tail-only mean multiplier ~3.37 (log-uniform [1, 8]) and a batch weight mean consistent
-  with 1/m^2 (~0.895).
+  with 1/m^2 (~0.847 = 0.8 + 0.2 x 0.2367).
