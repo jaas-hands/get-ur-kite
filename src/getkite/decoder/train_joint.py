@@ -35,7 +35,11 @@ J1_DEFAULTS = dict(contact_weight=1.0, contacts_lr=1e-3, contacts_grad_clip=1.0,
                    base_frame_aug=None, canonical_frame=False, canonical_jitter=None, canonical_origin=False,
                    distill_teachers=None, distill_alpha=0.5, distill_matched=False, distill_groups=None, distill_default=None,
                    distill_record_groups=None, start_wide_frac=0.0, start_wide_scale=1.0, ema_decay=None,
-                   snapshot_steps=None, monitor_wide=False)
+                   snapshot_steps=None, monitor_wide=False,
+                   # BW-1 part 2 CL-FT (docs/bw1_part2_proposal.md), all inert by default (cl_unroll_k=1, init_ckpt=None)
+                   init_ckpt=None, cl_unroll_k=1, cl_unroll_frac=0.5, cl_ctrl_pos=(0.50, 0.75), cl_ctrl_rot=(0.15, 0.35),
+                   cl_rot_cap_deg=5.0, cl_ctrl_fingers=(0.20, 0.45), cl_goal_xyz_mm=9.0, cl_goal_rot_deg=3.0,
+                   cl_phase_probs=(0.3, 0.2, 0.5), cl_weight=1.0)
 
 
 def load_teacher(path, dev):
@@ -404,6 +408,11 @@ def main():
         model.load_state_dict(ck["model"]); opt.load_state_dict(ck["opt"]); sched.load_state_dict(ck["sched"])
         step, best = ck["step"], ck.get("best")
         print(f"resumed from step {step}")
+    elif cfg.get("init_ckpt"):  # CL-FT: start from the base weights (raw or EMA snapshot / best.pt); optimiser and EMA fresh
+        from . import paths as _p
+        ip = _p.expand(cfg["init_ckpt"])
+        model.load_state_dict(torch.load(ip, map_location=dev, weights_only=False)["model"])
+        print(f"init from {ip} (sha16 {sha16(ip)})", flush=True)
     # EMA tracking (docs/bigdata_proposal.md 0c): an exponential moving average of the weights, kept alongside training only.
     # It never enters the forward pass, loss, optimiser or any RNG, so the raw trajectory is unchanged; gates / selection stay on
     # the raw checkpoints, the EMA is evaluated and checkpointed separately (ema_best.pt, same selection rule).
@@ -501,8 +510,19 @@ def main():
             torch.cuda.set_rng_state_all([x.cpu() for x in rng_ck["cuda"]])
         print(f"resumed RNG state at step {step}", flush=True)
 
+    K_cl = int(cfg["cl_unroll_k"])
+    cgen = None
+    if K_cl > 1:  # CL-FT generator: unroll subset, controller fractions, phases, goal motion, z normal jitter of calls 2..K
+        from . import closed_loop_ft as clft
+        assert not aug and not jit and not cfg.get("canonical_origin") and teachers is None, "CL-FT: canonical frame, no teachers"
+        cgen = torch.Generator().manual_seed(cfg["seed"] + 2000 + step)
+        if rng_ck is not None and rng_ck.get("cgen") is not None:
+            cgen.set_state(rng_ck["cgen"].cpu())
+        print(f"CL-FT: unroll K={K_cl} on {cfg['cl_unroll_frac']} of each batch", flush=True)
+
     def rng_state():
-        return {"sampler": sampler.gen.get_state(), "sgen": sgen.get_state(), "torch": torch.get_rng_state(),
+        return {"cgen": cgen.get_state() if cgen is not None else None,
+                "sampler": sampler.gen.get_state(), "sgen": sgen.get_state(), "torch": torch.get_rng_state(),
                 "numpy": np.random.get_state(), "cuda": torch.cuda.get_rng_state_all() if dev.type == "cuda" else None}
 
     def save(path, extra_=None):
@@ -556,6 +576,30 @@ def main():
             lm_t, _, _ = residual_loss(out_m, td_root, td_j, bank_tr.coord_valid[r_tr], fam_tr[r_tr], len(families))
             lm_gt = lm
             lm = (1 - alpha) * lm_gt + alpha * lm_t
+        cl_log = {}
+        if K_cl > 1:  # CL-FT calls 2..K on a random subset; no gradient between calls (detached starts, frozen psi)
+            u = (torch.rand(len(rb.r), generator=cgen) < float(cfg["cl_unroll_frac"])).to(dev)
+            iu = u.nonzero().squeeze(1)
+            cl_log["train/cl_n"] = float(len(iu))
+            if len(iu):
+                ru = r_tr[iu]
+                a_p, a_r, a_f, ph = clft.draw_episode(len(iu), cgen, cfg, dev)
+                qc, R_, t_ = sg.qc1[iu], sg.R1[iu], sg.t1[iu]
+                qg, Rg_, tg_ = sg.qcg[iu], sg.Rg[iu], sg.tg[iu]
+                cp, cn, cvld = rb.c_pos[iu], rb.c_normal[iu], rb.c_valid[iu]
+                pred = {k_: out_m[k_][iu] for k_ in ("qc", "R", "t")}
+                for kk in range(2, K_cl + 1):
+                    qc, R_, t_ = clft.controller(bank_tr, ru, qc, R_, t_, pred, a_p, a_r, a_f, cfg["cl_rot_cap_deg"])
+                    dt, dR = clft.draw_goal_motion(len(iu), cgen, cfg, clft.phase_scale(ph, kk), dev, t_.dtype)
+                    tg_, Rg_, cp, cn = clft.move_goal(tg_, Rg_, cp, cn, cvld, dt, dR)
+                    with torch.no_grad():
+                        zk = psi(cp, jitter_normals(cn, cfg["normal_noise_rad"], cgen), cvld)
+                    ok = model(bank_tr, ru, qc, R_, t_, zk)
+                    trk_root, trk_j = target_residuals(bank_tr, ru, qc, R_, t_, qg, Rg_, tg_, mc)
+                    lk, _, _ = residual_loss(ok, trk_root, trk_j, bank_tr.coord_valid[ru], fam_tr[ru], len(families))
+                    lm = lm + float(cfg["cl_weight"]) * lk
+                    cl_log[f"train/cl_motion_{kk}"] = lk.item()
+                    pred = {k_: ok[k_] for k_ in ("qc", "R", "t")}
         CL, _ = model.contacts.set_loss(*out_m["contact_set"], *world_labels(rb))
         loss = lm + cfg["contact_weight"] * CL["total"]
         log_now = (step + 1) % cfg["log_every"] == 0
@@ -581,7 +625,7 @@ def main():
         if log_now:
             v = out_m["contact_valid"]
             row = {"step": step, "lr": sched.get_last_lr()[0], "lr_contacts": sched.get_last_lr()[1], "train/loss": loss.item(),
-                   "train/motion": lm.item(), **({"train/motion_near_ex": float((lr_ + lj_)[~wide].mean()) if (~wide).any() else float("nan"),
+                   "train/motion": lm.item(), **cl_log, **({"train/motion_near_ex": float((lr_ + lj_)[~wide].mean()) if (~wide).any() else float("nan"),
                                                   "train/motion_wide_ex": float((lr_ + lj_)[wide].mean()) if wide.any() else float("nan"),
                                                   "train/wide_frac": float(wide.float().mean())} if mon and wide is not None else {}), **({"train/motion_gt": lm_gt.item(), "train/motion_teacher": lm_t.item()} if lm_t is not None else {}), "train/root": lr_.mean().item(), "train/joint": lj_.mean().item(),
                    "train/contact": CL["total"].item(), "train/contact_pos": CL["pos"].item(), "train/contact_normal": CL["normal"].item(),
