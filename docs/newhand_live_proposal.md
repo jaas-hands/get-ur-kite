@@ -287,3 +287,15 @@ decide which seeds come here. Our side runs only the live gate as she specified,
   Also relayed (Aryan): "we finish in-flight work" - NH stages 1 / 2 / 2b and the exp-6 gate stay with this side until their
   readouts; Simon takes over evals afterwards.
   Push: 3082f2f pushed to extender-getting-kite-universal (coordinator, ~22:41 UTC); nhs1 launches first, then gen-s91.
+
+- 2026-12-01 ~23:00 UTC, DECISION by Aryan on the stage-2b contact interpretation (relayed by the coordinator), logged before
+  any 2b rollout. Aryan's words: "keep it that way". As relayed:
+  - Menagerie's per-geom contact parameters apply to the LEAP bodies' hand geoms only.
+  - The scene-global options (implicitfast, elliptic, impratio 10) stay as for every NH hand; Menagerie's impratio=100 is NOT
+    applied.
+  - KITE patch v2 (registry "physics": "source": finger joint dynamics and geom contact kept from the hand's MJCF; sha256
+    bd30543d746c6d252cc8aa5693965058714cdd88ac2a2b2067451e1b0435582a) for 2b only, in its own commit; F0 is rerun under v2
+    after stage 2 launches. Stage 1 / 2 stay on v1 (ee623b88...).
+  Built so far (not run): all 3 bodies map onto Menagerie joints by kinematic position (fingers k = 0..3 -> mcp / rot / pip /
+  dip; thumb -> th_cmc / th_axl / th_mcp / th_ipl), none dropped (6 / 14 / 9 actuators). Report caveat: the bodies' own thumb
+  limits (URDF) differ from Menagerie's ctrlrange on joints 13 / 14; both kept as decided.
