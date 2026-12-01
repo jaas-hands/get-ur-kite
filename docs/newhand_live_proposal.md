@@ -318,3 +318,13 @@ decide which seeds come here. Our side runs only the live gate as she specified,
     object_suite_main_paper_contacts_v1_fresh_s8000000.pt b48440b2ff27ad59738c3918a48a584494f5baf96672b1bea0a55ea7e41b1a9c;
     re-downloaded and sha256-checked; validator (gen_set step 6) passed.
   - gen_userdata.sh fixed (waits for the generation jobs' PIDs only); gen-s91 launches from the fixed commit once pushed.
+
+- 2026-12-01 ~23:10 UTC, DECISION by Aryan (relayed by the coordinator), logged before any exp-6 result. Aryan's words:
+  "stop s9100000 too".
+  - The queued gen-s91 (s9100000) is cancelled; s9100000 is not generated (nothing had started).
+  - Exp 6 uses s8000000 ONLY, on Barrett / Wuji / Allegro x 100, Wuji included: 100 Wuji episodes per seed, not 200.
+    This differs from Anushka's earlier request for 200 Wuji episodes per seed (her decision 2, ~21:55 UTC, logged above);
+    it can be reversed before any exp-6 live result if so decided.
+  - Guard: exp6 -> s8000000 on barrett / wuji / allegro ONLY (s9000000 and s9100000 removed); newhand -> s8000000 on the 7
+    external hands + the 3 recorded LEAP bodies only. The exp6 readout runs without --extra-root (the option stays, unused).
+  - With gen-s91 cancelled, nhs1 is launched straight after gen-s8-s9 (s8000000 complete, above).

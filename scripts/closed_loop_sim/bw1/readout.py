@@ -177,8 +177,8 @@ def load_sets(a, h, row):
 def exp6(a):
     """Exp-6 live readout (docs/newhand_live_proposal.md; Anushka's experiment 6). REPORT ONLY (Anushka, relayed 2026-12-01
     ~21:55 UTC: no automatic gate verdict). --pairs OPEN:CTL[:BASE], one per seed; Wuji on two sets via
-    --extra-root wuji=<dir>:<set> (s8000000 + s9100000, 200 episodes per row), Barrett / Allegro on the main set only (s8000000;
-    Aryan 2026-12-01 ~23:08: "stop s9000000").
+    --extra-root wuji=<dir>:<set> (a second set for one hand; UNUSED since Aryan's "stop s9100000 too", 2026-12-01 ~23:10: exp 6 runs
+    on s8000000 only, Barrett / Wuji / Allegro x 100, without --extra-root).
     Reported: per seed, open vs its control (exact McNemar, paired by set and episode) per hand; pooled over seeds as
     secondary; open / control vs base per seed; per-row mechanism table (failure stages, touch->close, never-close, max flex
     after touch, wrist step) and overshoot flags (a_push, b_tilt, c1_pen5, c2_pen). No pass / fail line."""
