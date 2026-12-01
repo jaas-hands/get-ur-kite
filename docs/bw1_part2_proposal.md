@@ -160,3 +160,10 @@ fingers-only did nothing and clamped fingers.
   Readout on s7000000 (BW1_JOB=part2), Barrett / Wuji / Allegro x 100, reusing the base, reference and CL rows (same
   episodes, no reruns). PRIMARY: CL vs control, paired by episode and seed, pooled over s2 + s3, exact McNemar per hand.
   Secondary: control vs base (extra training alone); Wuji finger closing (never-close count, touch->close); max wrist step.
+- 2026-12-01 ~17:13 UTC: bnewcl: Anushka's decision (2026-12-01 ~17:13 UTC): stays on hold, not to be launched. (Every local
+  launcher copy now refuses any job or run named bnewcl*; no bnewcl watcher entry, job spec or instance exists.)
+- 2026-12-01 run log, control arm (commit d560614, g6e.xlarge Spot): bw1ctl_s2 launched 16:34:50 (i-04a9c0e75894d5125).
+  bw1ctl_s3 first launch 17:01:09 (i-092cc88239ced5125); Spot interruption 17:07:34 two minutes into training (synced after
+  stop); auto-resume by the watcher. 17:16:04 the watcher wrongly relaunched bw1ctl-a while its box was alive (an EC2 query
+  error read as "no instance"); the duplicate (i-067355e75c617ecda) was terminated at 17:17:07 during boot, before data sync
+  or training, and wrote nothing to runs/bw1ctl_s2. Watcher fixed: a query error counts as alive; a lost box needs two misses.

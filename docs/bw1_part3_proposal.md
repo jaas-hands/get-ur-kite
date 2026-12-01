@@ -73,3 +73,8 @@ log-uniform 1-8x, 1/m^2 weighting) cost nothing near the goal when used as a fin
   part 2's fine-tunes are unchanged. It does not affect the PF recipe. Added check: a 200-step run of the actual bw1pf_s2
   config must log tail_frac ~0.2, a tail-only mean multiplier ~3.37 (log-uniform [1, 8]) and a batch weight mean consistent
   with 1/m^2 (~0.847 = 0.8 + 0.2 x 0.2367).
+- 2026-12-01 run log: bw1pf_s2 (i-02cfca59828fe85c9, launched 15:33:05) DONE 16:28; bw1pf_s3 (i-04e470fe71c14d799, launched
+  16:05:41) DONE 16:51; launched from pushed bw1-train 022436b, g6e.xlarge Spot, no interruptions, no watcher alerts (train
+  loss mean first 1k -> 9-10k: 1.08 -> 1.03 and 1.03 -> 1.02; x3 val flat ~15.0). Live sims s7000000 (BW1_JOB=part3, extender
+  9afc62f): 900/900 rc=0. Readout 17:04: REACH KEPT = False (Wuji pooled 41 vs 62 of 200, exact McNemar p = 0.014).
+  Offline guard queued (bw1-guards2, d560614).
