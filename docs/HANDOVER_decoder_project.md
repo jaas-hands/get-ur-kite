@@ -1,5 +1,12 @@
 # GET Your KITE: decoder project handover (state as of 2026-11-25, ~15:40 EST)
 
+> **Update (2026-12-01).** Current candidates (CF-3e s0, B-new + tail, B-new + tail with a 1.5x wrist step, BW-1), their
+> offline and live results and what still needs measuring: [model_candidates.md](model_candidates.md). Live simulator:
+> [closed_loop_sim.md](closed_loop_sim.md). The finding that matters most since 11-27: CF-3e nearly fails in the live
+> closed loop on Barrett and Allegro (short steps that compound into lag), which motivated B-new + tail and BW-1.
+> Development after delivery is on the `getting-kite-universal` branch (ours) and `extender-getting-kite-universal`
+> (Aryan's).
+>
 > **Superseded (2026-11-27).** The delivered model is now **CF-3e seed 0**, a single model (no seed ensemble); see
 > [cf3e_delivery.md](cf3e_delivery.md). Statements below about D1 / D1-bv as the delivery default or delivering a
 > 3-seed ensemble describe the state on 2026-11-25. The rules, architecture notes and arm history below still apply.

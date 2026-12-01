@@ -1,0 +1,16 @@
+# Live-sim evaluation candidates (2026-12-01). One row per (model, run-time setting) to evaluate. Weights: checkpoints/manifest.tsv
+# (bash scripts/fetch_checkpoints.sh '<run_dir>'). Live sim: docs/closed_loop_sim.md; per-model notes: docs/model_candidates.md.
+# alpha_wrist / alpha_fingers / calls are passed to scripts/closed_loop_sim/run_episode.sh as --alpha-wrist / --alpha-fingers / --calls.
+# name	run_dir	alpha_wrist	alpha_fingers	calls	role
+cf3e_s0	cf3e_long_hf	1	1	1	delivered model (2026-11-27)
+bnew_tail_s0	eval/bnew_tail_s0	1	1	1	delivery candidate (B-new + tail)
+bnew_tail_s0_wrist15	eval/bnew_tail_s0	1.5	1	1	same weights, wrist step gain 1.5 at run time
+bnew_tail_s1	eval/bnew_tail_s1	1	1	1	seed spread
+bnew_tail_s1_wrist15	eval/bnew_tail_s1	1.5	1	1	seed spread
+bnew_tail_s2	eval/bnew_tail_s2	1	1	1	seed spread
+bnew_tail_s2_wrist15	eval/bnew_tail_s2	1.5	1	1	seed spread
+bw1_s0	eval/bw1_s0	1	1	1	BW-1 (Aryan's side; wide starts, no teachers)
+bw1_s1	eval/bw1_s1	1	1	1	BW-1
+bw1_s2	eval/bw1_s2	1	1	1	BW-1
+bw1_s3	eval/bw1_s3	1	1	1	BW-1
+kite	kite	-	-	-	KITE's released per-hand decoder (run_episode.sh <ROOT> <ep> <out> kite): reference

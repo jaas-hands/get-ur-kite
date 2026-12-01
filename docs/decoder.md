@@ -9,6 +9,21 @@ live here:
 | **LEAP family** | Do GET joint tokens (URDF graph) beat a shared-slot baseline on unseen LEAP variants, both on top of KITE's pretrained decoder trunk? | `getkite.decoder.train` | `configs/decoder/*.json` | finished, preliminary (below) |
 | **Multi-family scratch decoder** (`get_universal_scratch`) | Can one randomly initialised GET decoder, with ψ frozen, decode across Allegro, Barrett and LEAP variants? | `getkite.decoder.train_scratch` | `configs/decoder/scratch/*.json` | pilot gates C1–C3 (below) |
 
+## Current models and how to use them (2026-12-01)
+
+- **Delivered model: CF-3e seed 0** ([cf3e_delivery.md](cf3e_delivery.md)).
+- **Candidates under live evaluation:** CF-3e s0, B-new + tail (with and without a 1.5x wrist step at run time) and BW-1. See
+  [model_candidates.md](model_candidates.md): what each model is, offline and live results so far, strengths and weaknesses, and
+  what we need measured. The list of rows to run is `checkpoints/candidates.tsv`; weights come from Drive through
+  `checkpoints/manifest.tsv` and `scripts/fetch_checkpoints.sh`.
+- **Live simulator (KITE Objects-Placing, closed loop):** [closed_loop_sim.md](closed_loop_sim.md). Code in
+  `src/getkite/closed_loop/` (hand-agnostic J1 adapter for Barrett, Wuji and Allegro, with the `--alpha-wrist` /
+  `--alpha-fingers` step-gain option) and `scripts/closed_loop_sim/`.
+- **Running a model offline:** `scripts/decoder/predict_j1.py` (see cf3e_delivery.md). Every candidate is a J1 checkpoint
+  (`kind = joint_contact_get`) and loads with the same code; the model files are identical on `main`, `eval/live-candidates`
+  and the development branches.
+- **Architecture:** [HANDOVER_decoder_project.md](HANDOVER_decoder_project.md) §4 (the J1 decoder).
+
 ## Where things are
 
 ```
@@ -28,6 +43,8 @@ src/getkite/decoder/
   kite_reference.py   KITE's released decoder scored on the same records (reference numbers)
   spatial_bridge.py   psi z (+ start wrist) -> contact centroid / contact set ("bridge" / translator)
   joint_contact_get.py, train_joint.py   J1: frozen psi -> contact-set predictor -> raw-contact GET, trained jointly
+  canonical.py        CanonicalFrame: runs a model in each hand's canonical palm frame (CF models, CF-3e)
+src/getkite/closed_loop/   live-simulator adapter (J1 decoder in KITE's Objects-Placing rollout), execution trace
 configs/decoder/      LEAP-family configs;  configs/decoder/scratch/: pilot configs
 scripts/decoder/      make_manifest.py (writes the pilot configs), report_c3.py (pilot tables),
                       check_kite_release.py, diagnostics/ (one-off analyses kept for provenance)
