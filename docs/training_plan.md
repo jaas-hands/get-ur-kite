@@ -1,6 +1,6 @@
 # Training plan: the LEAP head and the GETyourKITE decoder
 
-Status on Nov 18, 2026. Spotlight talk Nov 28 – Dec 3, report Dec 4–11.
+Status on Nov 19, 2026. Spotlight talk Nov 28 – Dec 3, report Dec 4–11.
 
 ## What exists
 
@@ -12,7 +12,8 @@ Status on Nov 18, 2026. Spotlight talk Nov 28 – Dec 3, report Dec 4–11.
 | Batched forward kinematics over the family | `getkite.leap.hands.HandBank` | done; reproduces the dataset's contacts to 5e-8 m |
 | Floating, actuated LEAP MJCF in KITE's format, for any hand | `assets/leap/`, `scripts/make_leap_mjcf.py` | done; matches the FK to 1e-6 |
 | KITE's decoder trunk (scene encoder, action decoder), 4 other hands' heads | `third_party/KITE/checkpoints/decoder/release.pt` | released |
-| LEAP in KITE's simulator, tasks, start poses | – | missing (step S below) |
+| LEAP in KITE's robot model, data generator and trainer | `scripts/install_kite_leap.py`, `scripts/train_leap_head.py` | done (pilot); full B0 run next |
+| LEAP in KITE's simulator, tasks, start poses | – | missing (section 1, step 8) |
 | Trained interaction policy π | – | not released |
 
 ## Shared pieces (needed by both)
@@ -38,64 +39,330 @@ Status on Nov 18, 2026. Spotlight talk Nov 28 – Dec 3, report Dec 4–11.
 
 Estimate: 2–3 days. Without it, everything below is evaluated open-loop only.
 
-## 1. The LEAP head (KITE's own decoder for LEAP)
+## 1. The LEAP head and the KITE baselines (owner: Simon)
 
-**Why.** KITE's release has no LEAP decoder, so there is nothing to compare against on LEAP. A
-KITE-style head for the nominal LEAP is the reference "KITE on LEAP", and it gives the baselines:
+KITE's release has no LEAP decoder. We train one with KITE's own training script, on KITE's
+released trunk, and derive every baseline of the evaluation matrix from it:
 
-| Baseline | From the LEAP head |
-|---|---|
-| B0: KITE, nominal LEAP | the head itself, on the nominal hand |
-| B1: KITE, sliced | for a lesioned hand, drop the locked joints' rows of `joint_identity_embed` and the hand tokens move with the URDF; zero-shot |
-| B2: KITE, shifted | for a hand with a finger removed, give the remaining fingers the rows of their structural neighbours (index missing: middle ← index, ring ← middle), so the hand keeps the full hand's finger roles; zero-shot |
-| B3: KITE, head-only fine-tune | fine-tune a copy of the head on the test hand, curve over minutes / examples |
-| B4: KITE, per-hand head | one head trained on each test hand (upper bound; on a subset of test hands) |
+| Baseline | What | Training |
+|---|---|---|
+| KITE / B0 | the LEAP head on the nominal hand; on a jammed joint, run unchanged with that joint clamped | once, cluster |
+| B1 sliced | drop the rows of missing or locked joints (matched by joint name) | none |
+| B2 rows reassigned | a missing finger's neighbours take over its rows (middle missing: ring ← middle; thumb keeps its own) | none |
+| B3 head fine-tuned | B0's per-hand parameters fine-tuned on the test hand; error against minutes / examples | minutes per hand, laptop |
+| B4 head retrained | B0's recipe from scratch on the test hand, a few hands only (upper bound) | one cluster job per hand |
 
-**What is trained.** Only the per-hand parts of one head of the decoder bank (~143k parameters,
-for 16 joints): `joint_identity_embed`, `qref_joint_proj`, `head_joints`, the pose
-projections and `action_queries`. Everything shared (ψ, `cls_unpacker`,
-`bottleneck_scene_encoder`, `action_decoder`, `hand_proj`) is loaded from `release.pt` and
-frozen, so Z and the other hands stay exactly as released.
+### Go / no-go gates
 
-**Data.** The nominal hand `I4-M4-R4-T4_g0` with KITE's budget: generate a separate split with
-only this hand, ~200k–1M examples (`kite_data.generate --splits <name> --per-hand <name>=N`, its
-own seed), plus 2,000 validation examples. Collision rejection makes generation ~1 h on 16 cores
-for 1M; start with 200k.
+Each gate either passes or tells us to switch to the Allegro hand. KITE ships Allegro's head, so the
+Allegro fallback skips gates G1–G4 and starts at the baselines.
 
-**Code.**
-1. `getkite/kite_head.py`: build one `ContactProbePolicyPairedTransformer` with KITE's config
-   (`conf/kite.yaml` → `per_joint` tokens, `paired_transformer_mlp`), `action_dim = 6 + 16`,
-   alias and freeze the shared modules from `release.pt`.
-2. An adapter from a `LeapSplit` batch to KITE's head batch:
-   `contact_cloud` (B, 6, 6) + `contact_valid_mask`, `hand_points_world` / `hand_normals_world`
-   (the 32 hand tokens), `q1_padded` (start pose in KITE's layout), `action` (goal),
-   `contact_joint_mask`; action normalizers as KITE builds them (`contact_policy_common._build_action_normalizer_meta`:
-   joint limits → [−1, 1], wrist translation ±0.4 m, rotation ±π).
-3. Training loop: KITE's settings (Adam 1e-4, weight decay 1e-6, cosine schedule, 2,000 warm-up
-   steps, EMA, bf16), loss = the head's own `compute_loss` (`full_mix` = L2 on the masked target,
-   as KITE's released config).
-4. Save in KITE's checkpoint format (`model` / `ema_model` / `manipulators`), so KITE's scripts
-   can load it once step S exists.
+| Gate | Question | Status | If it fails |
+|---|---|---|---|
+| G1 | Does KITE load LEAP (URDF, surface template, 22 DoF)? | **passed** Nov 19 | – |
+| G2 | Do KITE's data generator and training script run on LEAP, with the trunk frozen? | **passed** Nov 19 (pilot) | – |
+| G3 | Is the LEAP head as good on LEAP as KITE's Allegro head is on Allegro (KITE's own test metrics)? | pilots: frozen trunk no (1.4× vs 8×), trunk trained promising (3.7×, still improving); cluster run Nov 20–21 | if the full trunk-trained run stays far off by Nov 22: Allegro |
+| G4 | Does the head work on the team dataset's nominal hand as on KITE's own test data? | **failed** Nov 24 (5.2× vs 1.4×); B0-ds trained on dataset data instead | train B0 on the dataset's nominal-hand examples instead; no switch needed |
+| G5 | Does LEAP grasp/press in KITE's simulator with Oracle intents? | Nov 25 | closed loop on Allegro; the open-loop matrix stays on LEAP |
 
-**Checks before trusting it.**
-- On KITE's own synthetic test metric, the head should be about as good on LEAP as the released
-  Allegro head is on Allegro (same metric, same contact recipe).
-- B1 needs the head's joint rows to line up with a lesioned hand's joints: map by joint name
-  (LEAP motor IDs), not by position.
-- B2 needs a fixed rule chosen before looking at test results: shift the remaining non-thumb
-  fingers towards the index, keeping their order; the thumb keeps its rows. It only differs from
-  B1 on hands with a whole index/middle/ring finger removed (`test_finger_subset`, part of
-  `test_combined`); report it there. It is KITE's best hand-engineered zero-shot answer, so the GET
-  decoder should beat B1 *and* B2. Expect it to matter most with intents made for the full hand
-  (closed loop, step S); open-loop contacts come from the lesioned hand itself, where the shifted
-  rows may clash with the hand tokens' geometry.
+**Decision date for the team: Nov 22** (G3, G4). G5 only affects the closed-loop part.
 
-**Compute.** ~143k trainable parameters on a frozen ~16M trunk: hours on the laptop GPU
-(RTX 5050, 8 GB) for 200k examples × tens of epochs. Fine-tuning curves (B3) are minutes each.
+### What the pilot showed (Nov 19)
 
-**Optional fidelity check.** Train the same head with KITE's own data generator
-(`train_kinematic_decoder.py`) after adding LEAP to KITE's robot assets. That confirms our data
-and adapter match KITE's pipeline, at the cost of KITE's 17 GB-per-hand cache.
+- **KITE already knows LEAP.** Its robot registry has `leaphand_right` (`dro/leaphand/leap_hand_right`)
+  and ships LEAP's fitted collision primitives; only the URDF and meshes are missing from the release.
+  They are DRO-Grasp's (MIT), the same source as KITE's Barrett, and `scripts/install_kite_leap.py`
+  installs them (40 MB read from DRO-Grasp's 1 GB archive).
+- **Same robot as the team dataset.** DRO's LEAP and the dataset's nominal hand have the same joints
+  (names `0`–`15`, LEAP motor IDs), the same order, parents, axes and limits; origins agree to 0.1 mm
+  (DRO rounds). Two differences: the thumb's base link is `thumb_temp_base` (dataset: `pip_4`), and
+  DRO mounts the palm under the virtual wrist joints with a fixed offset
+  (`xyz 0 0.038 0.098`, `rpy 0 −π/2 0`), so wrist poses convert with that transform.
+- **Surface template:** built once (5 min). KITE's builder needs more than 14 GB of RAM for LEAP's
+  meshes; our scripts run its closest-point query in chunks (identical result, 9.7 GB peak).
+- **Training:** `scripts/train_leap_head.py` runs KITE's `train_kinematic_decoder.py` unchanged, except
+  that the modules KITE shares across hands (ψ, `hand_proj`, `cls_unpacker`, `bottleneck_scene_encoder`,
+  `action_decoder`, ...) are loaded from `release.pt` and frozen. Trainable: 141,834 parameters (joint
+  table, joint and pose projections and heads, action queries, action-token norm), the same as each
+  released head. After training, all 331 shared tensors are bit-identical to the release; the checkpoint
+  has KITE's format, so KITE's visualisers and rollout scripts load it.
+- **Pilot numbers** (20k examples, 3 epochs, laptop, 2 min 47 s in total): train loss 21.2 → 0.74,
+  KITE's test action MSE 0.41 → 0.081. Not converged; it shows the pipeline works.
+- **Laptop pilots, 100k examples, 12 epochs** (Nov 19). Metric: KITE's `contact_point_mse` on its own
+  test set (1,000 examples; mean squared contact position error per coordinate), with the start pose as
+  the "no movement" floor. KITE's `action_mse_valid` is not usable as a yardstick: it does not wrap the
+  wrist's Euler angles, and even the released Allegro head scores worse than no movement on it.
+
+  | Run | contact_point_mse | vs. no movement | Dataset nominal hand: contact / success |
+  |---|---|---|---|
+  | Allegro, released head (reference) | 8.0e-6 (RMS 4.9 mm) | 8× better than 6.3e-5 | – |
+  | LEAP, trunk frozen, random init | 9.4e-5 | 1.1× | – |
+  | LEAP, trunk frozen, Allegro init | 7.1e-5 | 1.4× | 14.7 mm / 6 % (no movement 14.5 mm / 8 %) |
+  | LEAP, **trunk trained, ψ frozen**, Allegro init | **2.7e-5** (RMS 9.0 mm) | **3.7×** (floor 1.01e-4) | 12.2 mm / 17 % |
+
+  With the trunk frozen the LEAP head barely learns (train loss flat from epoch 4). Training the trunk
+  too, with ψ frozen so z stays KITE's, works and was still improving at the end. **So B0 trains the
+  trunk** (`GETKITE_B0_UNFREEZE=trunk`), like Anushka's decoder (trunk fine-tuned at 0.1× lr); this
+  changes the trunk for KITE's other hands, which does not matter for a LEAP-only baseline. The
+  frozen-trunk head stays as an ablation. For comparison, the GET decoder reaches ~7.6 mm / 48 %.
+- **KITE's contact regions were wrong for LEAP** (fixed in our wrapper). KITE labels regions by matching
+  Shadow/Wuji-style names; for LEAP only the thumb matched, so 51 % of contacts fell on the thumb and
+  index, middle and ring got ~26 % together (Allegro: everything is "palm"). `scripts/train_leap_head.py`
+  now gives LEAP five regions, sampled uniformly (20 % each), the team dataset's recipe. The pilots above
+  ran before this fix.
+- **Hand tokens:** on the dataset's nominal hand the head needs KITE's own template points (12.2 mm);
+  the dataset's points make it worse than no movement (15.4 mm). For B1/B2 the tokens of a variant hand
+  should be KITE's template moved by the variant's FK (its links are kept), not the dataset's template.
+- **Laptop runs, Nov 24** (cluster down; 300k examples, 60 epochs, corrected regions):
+  - `b0-trunk` (trunk trained, ψ frozen, Allegro init): KITE's LEAP test set `contact_point_mse`
+    2.25e-5 against a no-movement floor of 1.17e-4, **5.2× better** (Allegro's released head: 8× on its
+    own test set). Flat over the last 15 epochs; 2.7 h, 9.1 GB RAM.
+  - **G4 fails:** the same head on the team dataset's nominal hand is only **1.4×** better than no movement
+    (11.4 mm / 25 % success against 14.5 mm / 8 %). The adapter is not the cause: run on KITE's own test
+    examples, our inference path gives 2.35e-5 (trainer: 2.25e-5). So KITE's and the dataset's LEAP data
+    differ in ways that matter (contacts on DRO's visual meshes vs. Menagerie's collision geometry, ~3 mm;
+    KITE's contact/start-pose sampler vs. the dataset's).
+  - Per the plan, **B0-ds**: the head continued on 300k nominal-hand examples generated with the dataset's
+    own code (`scripts/train_kite_head_dataset.py`, KITE's loss and normal noise). B0-ds is the B0 for the
+    matrix; B1, B2 and B3 start from it, so all baselines and GET use the same data recipe.
+  - New tools: `getkite.kite_baselines` (clamped, B1, B2; KITE-style hand tokens for any variant from
+    KITE's template + the dataset's link deformations, identical to KITE's for the nominal hand),
+    `scripts/eval_kite_baselines.py` (matrix over the test splits), `scripts/finetune_kite_head.py` (B3),
+    `scripts/kite_test_floor.py`.
+- **B0-ds result (Nov 24).** Supervising only KITE's masked joints let the other joints drift (0.016 rad):
+  loss fell while the contact error rose (`b0-ds-masked`). Supervising all joints (the label keeps the
+  others at their start value) fixed it. 10 epochs on 300k dataset examples of the nominal hand, 27 min:
+
+  | Head, on 1,000 of the dataset's nominal-hand examples | Contact | Success | Normal |
+  |---|---|---|---|
+  | no movement | 14.47 mm | 7.6 % | 9.1° |
+  | b0-frozen (KITE's data, trunk frozen) | 14.39 mm | 5.8 % | 8.8° |
+  | b0-trunk (KITE's data, trunk trained) | 11.44 mm | 25.3 % | 5.9° |
+  | b0-ds-masked (dataset data, KITE's mask) | 10.07 mm | 25.2 % | 5.9° |
+  | **B0-ds** (dataset data, all joints) | **7.36 mm** | **49.3 %** | **4.9°** |
+
+  B0-ds is the B0 of the matrix: on the nominal hand as good as the GET decoder on the test splits.
+- **Zero-shot baselines from B0-ds** (`b0-ds.baselines.json`, all hands, 200 examples each; contact / success):
+
+  | Split | No movement | Clamped | B1 sliced | B2 reassigned | GET (Anushka, docs/decoder.md) |
+  |---|---|---|---|---|---|
+  | test_finger_subset (36) | 14.74 / 7.3 % | n/a | 13.50 / 11.8 % | 13.63 / 11.1 % | 7.54 / 49.7 % |
+  | test_joint_count (378) | 14.29 / 7.6 % | 12.84 / 16.1 % (189 hands) | 13.52 / 13.5 % | 13.51 / 13.5 % | 7.48 / 50.6 % |
+  | test_geometry (40) | 14.22 / 7.6 % | 13.30 / 12.6 % (12 hands) | 13.82 / 11.6 % | 13.99 / 10.9 % | 7.53 / 50.0 % |
+  | test_combined (216) | 14.74 / 6.9 % | n/a | 13.56 / 13.1 % | 13.85 / 11.5 % | 7.67 / 48.4 % |
+
+  KITE's head does not transfer: 7.4 mm / 49 % on the nominal hand, 13–14 mm / 11–16 % on every variant.
+  Geometry alone breaks it: the full hand with link scales 0.8–1.2 (g1–g6) gets 11.9–16.0 mm against
+  7.5 mm at g0. B2 is no better than B1. The GET numbers come from Anushka's runs (same splits, her
+  evaluation, not yet run through `eval_kite_baselines.py`): the comparison is preliminary until both are
+  scored by the same script on the same examples.
+- **B3** (fine-tuning per test hand, `b3/`, lr 1e-4): the best point comes after ~15 s (e.g. 13.9 → 11.4 mm
+  on the middle-finger-removed hand), then it overfits (18–25 mm after 5 min). Best values 9.8–12.7 mm with
+  1,000 examples, all far from GET's zero-shot ~7.5 mm. With lr 1e-5 (`b3_lr1e-5/`) the curves are stable,
+  best after ~2 min, then slightly worse at 5 min; the best values are the same (9.75–12.6 mm, e.g.
+  13.9 → 11.4 mm on the middle-finger-removed hand). So head-only fine-tuning with 1,000 examples of a
+  test hand stays ~4 mm behind the GET decoder's zero-shot result.
+  Picking the best point on the held-out examples flatters B3; a fair version needs a separate
+  validation set.
+- **Cluster results (Nov 26, `slurm/submit_kite_baselines.sh`; copied to `outputs/leap_head/cluster/`).**
+  - **Template caveat.** KITE's LEAP surface template is seeded, but its random draws differ between
+    machines (laptop md5 `f3bf89f7…`, cluster `6bc79cf1…`), and a head only works with the template it was
+    trained with: the cluster's B0-ds scores 6.9 mm with the cluster's template, 11.0 mm with the
+    laptop's; the laptop's b0-trunk 11.2 mm with its own, 18.4 mm with the cluster's. All numbers below
+    use the cluster's template (kept in `outputs/leap_head/cluster/template/`; select it with
+    `GETKITE_KITE_TEMPLATE`). The GET decoder does not use KITE's template.
+  - **B0-ds, 1M examples, 20 epochs** (3.2 h on an A6000; started from the laptop's b0-trunk, i.e. from
+    18.4 mm because of the template): **6.94 mm / 55.7 %** on the nominal hand (laptop, 300k: 7.36 / 49.3 %).
+  - **Zero-shot baselines** (all 2,000 examples per hand; contact / success):
+
+    | Split | No movement | Clamped | B1 sliced | B2 reassigned | GET (Anushka) |
+    |---|---|---|---|---|---|
+    | test_finger_subset (36) | 14.74 / 7.0 % | n/a | 17.11 / 4.4 % | 17.17 / 4.1 % | 7.54 / 49.7 % |
+    | test_joint_count (378) | 14.27 / 7.8 % | 9.97 / 27.1 % (189 hands) | 11.24 / 22.3 % | 11.25 / 22.2 % | 7.48 / 50.6 % |
+    | test_geometry (40) | 14.17 / 8.1 % | 11.00 / 21.0 % (12 hands) | 11.34 / 21.8 % | 11.84 / 19.8 % | 7.53 / 50.0 % |
+    | test_combined (216) | 14.72 / 7.1 % | n/a | 17.11 / 5.3 % | 16.97 / 5.2 % | 7.67 / 48.4 % |
+
+    The stronger B0-ds is better on variants that keep all fingers (11.3 mm against 13.5 on the laptop)
+    and worse than no movement when a finger is removed. B2 is again no better than B1.
+  - **B3** (fair protocol: training examples generated for the hand, checkpoint chosen on 500 separate
+    validation examples, scored on the hand's 2,000 official test examples; lr 1e-5, 40 min; 3 hands per
+    split). Test error at the selected checkpoint, range over the split's hands:
+
+    | Training examples | finger_subset | joint_count | geometry | combined |
+    |---|---|---|---|---|
+    | 0 | 16.7–17.2 mm | 9.5–15.7 | 10.4–13.3 | 16.5–19.1 |
+    | 1k | 13.6–14.0 | 9.0–13.1 | 9.4–11.3 | 13.6–14.4 |
+    | 4k | 13.0–13.3 | 8.9–12.6 | 8.9–10.9 | 13.1–13.5 |
+    | 16k | 12.6–12.8 | 8.5–12.0 | 8.5–10.4 | 12.5–13.0 |
+
+    The validation-selected point is almost always the test optimum. With 1k examples the head overfits
+    (22–27 mm after 40 min); 16k examples are stable. B3 stays 1–5 mm behind GET's zero-shot result.
+  - **B4** (B0-ds's B1 head retrained on 200k examples of the hand, trunk too, 20 epochs, 30–40 min;
+    official test examples): finger_subset I4-M0-R4-T4_g0 7.41 mm / 49.6 %, joint_count I3-M0-R0-T2_g0
+    6.56 / 65.5 %, geometry I0-M2-R0-T2_g7 6.44 / 66.4 %, combined I0-M0-R2-T2_g1 6.73 / 64.0 %. With
+    200k examples of its own hand, KITE's head matches or beats GET's zero-shot result.
+  - Still open: score the GET decoder with `scripts/eval_kite_baselines.py`'s metrics on the same examples.
+  - **Superseded (Nov 29; results below, Nov 30): rerun on `kite_code`.** These numbers use the dataset at `83d9516` (old `splits.json`,
+    8 validation topologies) and the `kite` regime. The team's decoder (CF-3e) is trained and scored on the
+    `kite_code` regime (KITE's released joint sampler, no repeated contact points) with the current splits (15
+    validation topologies, Nov 18). Only 4 of the 40 `test_geometry` hands above are in the current split
+    (as are B3's `I0-M2-R0-T2_g7`, `I2-M4-R3-T2_g7`, `I4-M4-R0-T2_g10` and B4's `I0-M2-R0-T2_g7`); the other
+    three test splits have the same hands, but other records. The chain below reruns everything on `kite_code`.
+- **Results on `kite_code` (Nov 30, cluster; copied to `outputs/leap_head/cluster_kite_code/`, JSON and logs only).**
+  These replace the Nov 26 numbers. Same recipe and same starting checkpoint, cluster template; dataset at `6c6fc1b`,
+  test files generated with `--gen-testdata` (identical on cluster and laptop: 670 of 670 SHA256 in
+  `leap_data_manifest.json`).
+  - **B0-ds, 1M examples, 20 epochs** (238 min on the cluster): **6.63 mm / 58.7 %** on the nominal hand's validation
+    examples (best epoch 18); G4 on the nominal hand's official `kite_code` train examples 6.92 mm (no movement 15.02).
+  - **Zero-shot baselines** (all 2,000 examples per hand; contact / success):
+
+    | Split | No movement | Clamped | B1 sliced | B2 reassigned |
+    |---|---|---|---|---|
+    | test_finger_subset (36) | 14.78 / 7.1 % | n/a | 16.68 / 4.7 % | 16.76 / 4.4 % |
+    | test_joint_count (378) | 14.41 / 7.6 % | 10.17 / 26.1 % (189 hands) | 11.28 / 22.2 % | 11.29 / 22.2 % |
+    | test_geometry (40) | 14.52 / 7.8 % | 10.63 / 22.9 % (12 hands) | 11.82 / 20.2 % | 12.64 / 17.3 % |
+    | test_combined (216) | 14.78 / 7.0 % | n/a | 16.72 / 5.5 % | 16.65 / 5.3 % |
+
+    Within 0.5 mm of the Nov 26 numbers: the regime hardly matters for the baselines. KITE's head still does
+    worse than not moving once a finger is removed, and lands around 11 mm on variants that keep all fingers.
+  - **B4** (200k examples of the hand, 20 epochs; official test examples): finger_subset I4-M0-R4-T4_g0
+    **7.21 mm / 53.6 %**, joint_count I3-M0-R0-T2_g0 **6.55 / 64.8 %**, geometry I0-M2-R2-T0_g7 (new hand)
+    **6.51 / 66.3 %**, combined I0-M0-R2-T2_g1 **6.72 / 63.4 %**.
+  - **B3** (1k / 4k / 16k examples of the hand, checkpoint chosen on 500 separate validation examples, official
+    test examples; all 36 runs, 3 hands per split). Test error, range over the split's hands; 0 = B1 zero-shot on
+    the same hands:
+
+    | Training examples | finger_subset | joint_count | geometry | combined |
+    |---|---|---|---|---|
+    | 0 | 15.9–16.3 mm | 9.4–15.1 | 11.7–13.1 | 16.6–18.0 |
+    | 1k | 13.4–13.8 | 8.9–13.0 | 10.7–11.3 | 13.6–14.0 |
+    | 4k | 12.9–13.1 | 8.7–12.3 | 10.3–10.8 | 12.8–13.4 |
+    | 16k | 12.3–12.6 | 8.4–11.7 | 9.8–10.2 | 12.2–12.9 |
+
+    Within a few tenths of the Nov 26 B3. More data helps little (1–1.5 mm from 1k to 16k); with 16k examples and
+    40 min B3 stays 3–6 mm behind B4 (200k examples). On the mildest hand, I3-M3-R2-T2_g0, B3 reaches 8.41 mm, still
+    behind clamping with no training at all (7.58): B3 starts from the B1 head, not the clamped one. The
+    validation-selected point tracks the test error (e.g. 12.19 vs 12.17 mm).
+  - **The template effect also changes zero-shot transfer.** The same chain on the laptop (its own template;
+    `slurm/run_kite_baselines_local.sh`, `outputs/leap_head/local_kite_code/`) gives B0-ds 6.60 mm / 59.5 %, but B1
+    13.87 / 14.19 / 14.58 / 14.30 mm on the four splits: about 3 mm *better* than the cluster's with a finger
+    removed, about 3 mm *worse* on joint_count and geometry. B3 inherits the starting point (laptop finger_subset at
+    16k: 10.4–10.9 mm). Trained per hand, the machines agree: B4 within 0.1 mm (7.14 / 6.51 / 6.52 / 6.76), G4 6.86.
+    Zero-shot transfer of a KITE head is fragile, down to its surface template; **the report uses the cluster's
+    numbers throughout** and states this.
+  - **CF-3e (the delivered GET decoder, seed 0) on the same test files** (Dec 1, laptop; team `main` @ `0c43467`,
+    `scripts/decoder/predict_j1.py` from the stored start poses, checkpoint SHA256 verified; predictions in
+    `outputs/cf3e_s0_kite_code/`): finger_subset **8.60 mm / 36.7 %**, joint_count **8.41 / 38.6 %**, geometry
+    **8.33 / 39.8 %**, combined **8.54 / 37.1 %**; val 8.62 / 35.7 % (the team's benchmark: 8.61). Scored with our
+    `contact_metrics` the predictions give the same numbers (at most 0.002 mm per hand; no movement identical), so
+    the columns are comparable. The checkpoint stores KITE paths of Anushka's machine; a wrapper maps them to
+    `$KITE_ROOT` without touching the checkpoint. Per hand on the 12 B3 hands, CF-3e zero-shot beats B3 at 16k on 11
+    and ties on I3-M3-R2-T2_g0 (8.40 vs 8.41); B4 beats CF-3e by 1.1–3.5 mm on its 4 hands (worst: combined
+    I0-M0-R2-T2_g1, 10.23 vs 6.72). CF-3e is multi-family (48 LEAP hands in training); the earlier LEAP-only GET
+    reached ~7.5 mm. Seeds 1 / 2 (same procedure, `outputs/cf3e_s{1,2}_kite_code/`; judged separately, not averaged):
+    finger_subset 8.64 / 8.42, joint_count 8.47 / 8.26, geometry 8.39 / 8.19, combined 8.58 / 8.38 mm; val 8.70 / 8.48.
+    All three seeds lie within 0.2 mm, and our metric again agrees with CF-3e's own.
+- **Scale:** KITE's budget is 1M examples per hand; its buffer is ~18 GB in RAM (369 MB per 20k), so the
+  full run is a cluster job. Generation runs at ~380 examples/s (1M ≈ 45 min).
+
+### Steps
+
+1. **Reference numbers for G3** (*done Nov 19*, table above; laptop, ~1 h). Score KITE's released Allegro head on KITE's own
+   Allegro test set (1,000 examples, same generator) with the metrics the training script logs
+   (`test/<hand>/*`: action MSE on the masked joints, contact errors). That is the bar the LEAP head
+   should reach on LEAP.
+2. **Full B0 run** (cluster). KITE's settings unchanged: 1M train / 1,000 test examples, batch 128,
+   AdamW 1e-4, cosine schedule with 2,000 warm-up steps, EMA, bf16, compiled heads, `full_mix` loss.
+   The trunk was trained for 550 epochs; a head on a frozen trunk needs far fewer. Plan for up to
+   100 epochs, keep the best test checkpoint, stop when the test metric is flat for 10 epochs.
+   Three jobs, in parallel (commands in `slurm/leap_head.sbatch`), all starting the per-hand weights
+   from Allegro's (same shapes; faster in the pilots) and with the corrected LEAP regions:
+   - `b0-trunk`: trunk trained, ψ frozen; **the B0 we use**;
+   - `b0-frozen`: trunk frozen (ablation; how much of KITE's per-hand claim holds for a new hand);
+   - `b0-trunk-200k`: 200k examples, to see whether KITE's 1M budget is needed (sets B3/B4's budget).
+3. **Adapter to the team dataset** (*done Nov 19*: `getkite.kite_head.KiteHead`, `scripts/eval_kite_head.py`,
+   `tests/test_kite_head.py`): loads a KITE checkpoint with KITE's own loader and runs one head on
+   `LeapSplit` batches. Joints map 1:1 by name. Wrist poses go through DRO's palm offset and KITE's Euler
+   convention (intrinsic x-y-z); checked against KITE's robot model over all 17 links (0.11 mm, 0.06°).
+   ψ is the same frozen encoder on both sides. **Open point: hand points and contact surfaces.** The
+   two LEAP templates differ: KITE's comes from DRO's visual meshes, the dataset's from Menagerie's
+   collision geometry; per link they are 2.5–3 mm apart on average and 7–10 mm at worst (palm 22 mm).
+   This matters twice: KITE's head sees *its* 32 hand points, and dataset contacts lie on the
+   collision surface, ~3 mm from the surface the head was trained on, against a 10 mm success
+   tolerance. `--dataset-tokens` feeds the dataset's hand points instead; G4 measures both.
+4. **G4** (laptop): open-loop contact error and success (10 mm, 15°, as `docs/decoder.md`) of B0 on the
+   dataset's nominal-hand validation examples, against B0 on KITE's own test set. A large gap means the
+   two contact recipes differ; then also train B0 on the dataset's nominal-hand examples (same script,
+   data from the adapter) and use whichever matches the GET decoder's training data.
+5. **B1 and B2** (laptop, no training): in KITE's per-joint mode the only joint-specific weights are the
+   16 rows of `joint_identity_embed` (16 × 256) and the per-dimension normalizers; `qref_joint_proj`
+   (1 → 256) and `head_joints` (256 → 1) are shared by all joints of a hand. So B1 builds a head with
+   `action_dim = 6 + k` for a hand with `k` movable joints and copies those rows by joint name; B2
+   permutes the rows of whole fingers first. "KITE clamped" keeps all 16 tokens and holds the locked
+   joints at their value. Run on every matrix row through the adapter.
+6. **B3** (laptop): fine-tune B0's per-hand parameters on each test hand with the dataset's examples of
+   that hand (1k / 4k / 16k examples); log error against wall-clock minutes. A few hands per scenario.
+7. **B4** (cluster): step 2's recipe from scratch on 4 test hands (one per scenario 1–4), 200k examples
+   each (or what `B0-200k` says is enough).
+8. **LEAP in KITE's simulator (G5, for closed loop)**:
+   - Simulation model in KITE's frames (*done Nov 19*): `python scripts/make_leap_mjcf.py I4-M4-R4-T4_g0
+     --kite-frame` writes the floating, actuated MJCF with the palm below the virtual chain by DRO's
+     offset, so its qpos is KITE's LEAP configuration; `tests/test_kite_head.py` checks all LEAP bodies
+     against KITE's robot model. Collision geometry is Menagerie's (MuJoCo-tuned), as in the dataset.
+   - KITE's scene code has Allegro-only contact settings (`env.allegro_*`: fingertip pads, friction,
+     solref; `experiment/tabletop_sim/factory.py`); LEAP needs its own equivalents, starting from Allegro's.
+   - Register an `EmbodimentSpec` for `leaphand_right` from `getkite` at import time (as Allegro's in
+     `experiment/tabletop_sim/robot.py`); KITE stays unmodified.
+   - Start poses for Keyboard Pressing: LEAP's palm where Allegro's is.
+   - Run Oracle-Intent Keyboard Pressing with B0, scored and watched with `scripts/demo_task.py`.
+     Pass: LEAP presses chords at a rate comparable to Allegro's 15/20.
+
+### Cluster chain (Nov 24)
+
+`bash slurm/submit_kite_baselines.sh` submits the remaining baseline work as dependent jobs
+(`slurm/kite_baselines.sbatch`, partition `fang`); results go to `$GETKITE_RUNS/leap_head/cluster/`:
+- `gen` (CPU): with the dataset's code, 1M nominal-hand examples, 16k + 500 val for each of 12 B3 hands
+  (3 per test split), 200k + 500 val for each of 4 B4 hands (`scripts/gen_kite_head_data.py`).
+- `b0ds`: B0-ds at 1M examples, 20 epochs, from the laptop's b0-trunk (`outputs/leap_head/local/b0-trunk-init`,
+  copied to `$GETKITE_RUNS/leap_head/init/b0-trunk/`), then G4.
+- `matrix`: clamped / B1 / B2 on every test hand with all 2,000 examples per hand.
+- `b3`: the fair B3: 1k / 4k / 16k training examples of the hand, checkpoint chosen on separate
+  validation examples, scored on the hand's official test examples; lr 1e-5, up to 40 min.
+- `b4`: B0-ds's B1 head retrained on 200k examples of the hand (trunk too, 20 epochs), the upper bound.
+- optional `--with-kite-1m`: b0-trunk on KITE's own data at KITE's 1M budget (G3 at full scale).
+
+**Rerun on `kite_code` (Nov 29).** The data regime is now `GETKITE_LEAP_REGIME` (default `kite_code`, also the
+default of `getkite.leap`; `kite` gives the old behaviour). Non-`kite` runs use their own folders,
+`$GETKITE_DATA/leap_head_kite_code/` and `$GETKITE_RUNS/leap_head/cluster_kite_code/`, so the Nov 26 results stay.
+Two new stages run first:
+- `check` (`scripts/check_leap_data.py`): `splits.json` must equal what the dataset code gives now, and every test hand
+  must have its hand folder and one `examples/kite_code/<split>/<hand>.npz` with 2,000 records (36 / 378 / 40 / 216
+  hands). It writes `leap_data_manifest.json` (SHA256 per test file) to the run folder, to compare with the copy CF-3e
+  was scored on. Any failure stops the chain.
+- `testdata` (only with `--gen-testdata`): generates the `kite_code` test examples with the dataset's own command
+  (`kite_data.generate --regime kite_code`, as its `scripts/slurm/gen_kite_code.sbatch`), after rewriting
+  `splits.json` from the current split code. Prefer the team's files (set `GETKITE_LEAP_DATA` to a `data/` folder with
+  `hands/`, `splits.json` and `examples/kite_code/`): generation can differ between machines, as KITE's template did.
+
+G4 scores B0-ds on the nominal hand's official *train* examples, so `testdata` also builds the `train` split (Anushka's
+command builds only val and test); a failed G4 no longer fails `b0ds` (on Nov 30 it cancelled the later stages).
+Rerunning a stage resumes: `b0ds` and `b4` continue from `resume.pt` (or skip a run whose `history.json` is complete),
+`b3` skips finished runs. `slurm/run_kite_baselines_local.sh` runs the same chain stage by stage on one machine
+(`--stop`, `--status`; rerun to resume).
+
+The dataset submodule is at `6c6fc1b` (team `main`), which has the `kite_code` regime. On the cluster:
+`git pull && git submodule update`, then `bash slurm/submit_kite_baselines.sh --check-only`; when `check` passes,
+`bash slurm/submit_kite_baselines.sh` (or with `--gen-testdata` instead of copying the team's test files).
+
+### Cluster request
+
+| Job | GPU | CPU / RAM | Time | Disk |
+|---|---|---|---|---|
+| B0, B0-allegro-init (each) | 1 × A100 / L40S / A6000 class (≥ 24 GB) | 8 cores, 64 GB | ≤ 24 h | 30 GB |
+| B0-200k, B4 (each) | 1 GPU, same class | 8 cores, 32 GB | ≤ 8 h | 10 GB |
+
+Step time on the cluster is not measured yet; the laptop runs ~5 steps/s uncompiled (7,800 steps per
+epoch at 1M examples). The first hour of the B0 job gives the real number; adjust the epoch cap then.
 
 ## 2. The GETyourKITE decoder
 
@@ -136,22 +403,23 @@ the whole split on the GPU).
 
 ## Order of work and owners
 
-| Days | Work | Depends on |
-|---|---|---|
-| Nov 18–19 | M (metrics), LEAP-head adapter, 200k nominal-LEAP examples | – |
-| Nov 19–21 | Train the LEAP head; B1 slicing, B2 shifting; GET model code | M |
-| Nov 21–24 | GET sanity run, scaling test, full training; B3 curves | LEAP head for comparison |
-| Nov 24–27 | Test splits, ablations, figures for the talk; start S | trained GET |
-| Nov 28 – Dec 3 | Talk; S and Oracle-Intent rollouts on Keyboard Pressing | S |
-| Dec 4–11 | Closed-loop results, B4 subset, report | – |
+Owners since the Nov 19 meeting: **Anushka** the GET decoder (architecture, training), **Aryan** the
+training set (length variations and more), **Simon** the baselines (LEAP in KITE, B0–B4).
 
-Four people can work in parallel: (1) metrics + LEAP head and baselines, (2) GET model and training,
-(3) step S (simulator integration), (4) data: scaling test, extra splits, GET-Zero's hands as an extra
-test set (the dataset's "What's left" #1).
+| Days | Baselines (Simon) | Depends on |
+|---|---|---|
+| Nov 19 | LEAP in KITE's robot model and trainer, pilot (G1, G2 passed) | – |
+| Nov 20–21 | Allegro reference numbers; full B0 runs on the cluster; adapter to the dataset | cluster access |
+| Nov 22 | **G3, G4: LEAP or Allegro, team decision** | B0 runs |
+| Nov 22–24 | B1, B2 on all matrix rows; B3 curves; start the simulator integration | B0, adapter |
+| Nov 25 | **G5: closed loop on LEAP or Allegro** | simulator integration |
+| Nov 25–27 | B4 jobs; matrix and figures for the talk, with Anushka's GET numbers | – |
+| Nov 28 – Dec 3 | Talk; Oracle-Intent Keyboard Pressing on LEAP variants | G5 |
+| Dec 4–11 | Closed-loop results, report | – |
 
 ## Open decisions
 
-- **Tolerance for success** in the open-loop metric (1 cm?).
+- **Tolerance for success** in the open-loop metric: 10 mm and 15° (as `docs/decoder.md`) unless the team changes it.
 - **How much data per hand** (the scaling test decides).
 - **Joint tokens in the wrist frame or the world frame.** The wrist frame makes them pose-invariant;
   KITE's hand tokens are in the world frame, which the trunk expects.
