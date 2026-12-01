@@ -117,3 +117,18 @@ Information only, every 2.5k steps and at 10k / 25k / 50k: near-goal val, 3x val
   CUDA) and restores it on resume, so a resumed run continues the same data order; smoke (e) requires the resumed run to
   equal the uninterrupted one. Each resume is logged in runs/<run>/RESUMES.txt and in a run-log amendment here. Reason:
   required to implement auto-resume as approved; no recipe change. (Accepted by Aryan's main session.)
+- 2026-12-01 ~05:10 UTC: smoke run 1 (fdb18e2): (a'), (b), (c), (d) passed; (e) FAILED: the resume crashed restoring the
+  RNG state ("RNG state must be a torch.ByteTensor": last.pt is loaded with map_location=cuda, which moved the saved RNG
+  tensors to the GPU). Fix in 6fccbb8 (2 lines: RNG states moved back to CPU before restoring); nothing else changed. Full
+  smoke rerun from 6fccbb8. Per the stop rule, no launch until Aryan's explicit go. Reason: smoke gate failure and fix.
+- 2026-12-01 ~05:15 UTC: AWS cap raised to $400 (was $300); message Aryan if the spend projection crosses ~$340 (replaces
+  ~$250). Aryan away for a few hours: auto-launch if the 6fccbb8 smoke rerun passes all five checks ((e): resumed run equals
+  the uninterrupted one), from the pushed commit only; then follow this document exactly (packing B, auto-resume, alerts
+  to the coordinator, a seed with NaN/divergence is left as is with its files kept; guards -> selection -> report
+  automatically as predeclared; a Spot CPU fleet for the live runs within the cap). (Aryan.)
+- 2026-12-01 ~05:25 UTC: reference logs received from Anushka; information only (cf3s_wide_hf{,_s1,_s2}/log.jsonl,
+  s2_bnew_x3200_hf/log_first1000.jsonl; verified against her SHA256SUMS, copied to checks/bw1-reference-logs/). Their curves
+  are shown next to BW-1's in the 10k / 25k / 50k info lines; the alert rules and everything else are unchanged.
+- 2026-12-01 ~05:40 UTC: smoke rerun from 6fccbb8 (checks/bw1-smoke/6fccbb8/): all five checks PASS. (e): stopped at step 32,
+  resumed to 60; losses after resume equal the uninterrupted run's to 6.1e-5 abs (rel 6e-8; GPU floor from (a'): her code
+  vs itself 3.1e-5), LR identical, final raw weights 1.3e-5 and EMA 8.3e-7 max abs apart. Launch per the auto-launch rule.
