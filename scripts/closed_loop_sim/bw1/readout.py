@@ -161,15 +161,89 @@ def part2(a):
     print("\n".join(md))
 
 
+def exp6(a):
+    """Exp-6 live gate (docs/newhand_live_proposal.md; Anushka's experiment 6), s9000000. --pairs OPEN:CTL[:BASE], one per seed.
+    Decision as she wrote it, per seed (never pooled): open vs its control, exact McNemar per hand; PASS = Wuji or Barrett
+    significantly better (p < 0.05) in >= 2 of 3 seeds, neither significantly worse in any seed, Allegro not significantly
+    worse in any seed. With a seed count other than 3 the threshold is not defined by the plan: reported, not decided.
+    Secondary (report only): pooled open vs control per hand; open / control vs base per seed; per-row mechanism table
+    (failure stages, touch->close, never-close, max flex after touch, wrist step) and overshoot flags (a_push, b_tilt,
+    c1_pen5, c2_pen)."""
+    R = a.out_root / "runs"; md = [f"# {a.title}", ""]; crashed = []; res = {"per_seed": {}, "pooled": {}}; per_run = []
+    trip = [x.split(":") for x in a.pairs]
+    rows = list(dict.fromkeys([r for p in trip for r in p] + a.rows + ["kite"]))
+    G = {}
+    for h in a.hands:
+        G[h] = {}
+        for row in rows:
+            G[h][row], c = load(R, h, row); crashed += [f"{h} {x}" for x in c]
+            per_run += [{"hand": h, "row": row, "episode": e, **{k: v for k, v in m.items() if k != "cb"}} for e, m in G[h][row].items()]
+        md += table(h, G[h], rows)
+        md += ["", f"Overshoot flags ({h}; rate over runs):", "", "| row | a_push | b_tilt | c1_pen5 | c2_pen |", "|---|---|---|---|---|"]
+        for row in rows:
+            g = G[h][row]; n = len(g)
+            md.append(f"| {row} | " + " | ".join(f"{sum(m[f] for m in g.values()) / n:.2f}" if n else "-" for f in ("a_push", "b_tilt", "c1_pen5", "c2_pen")) + " |")
+        md.append("")
+    md += ["## Per seed: open vs control (exact McNemar, paired episodes)", "", "| seed pair | hand | n | open ok | ctl ok | n10 | n01 | p | verdict |", "|---|---|---|---|---|---|---|---|---|"]
+    seed_better, seed_bad = [], []; nodata = False
+    for tr in trip:
+        op, ct = tr[0], tr[1]; key = f"{op}:{ct}"; res["per_seed"][key] = {}
+        better = worse_bw = worse_a = False
+        for h in a.hands:
+            nn, x, y, b10, b01, pp = paired(G[h][op], G[h][ct])
+            v = "NO DATA" if nn == 0 else ("better" if pp < 0.05 and x > y else ("WORSE" if pp < 0.05 and x < y else "n.s."))
+            nodata |= nn == 0
+            res["per_seed"][key][h] = {"n": nn, "open_ok": x, "ctl_ok": y, "n10": b10, "n01": b01, "p": pp, "verdict": v}
+            md.append(f"| {key} | {h} | {nn} | {x} | {y} | {b10} | {b01} | {pp:.4g} | {v} |")
+            if h in ("barrett", "wuji"):
+                better |= v == "better"; worse_bw |= v == "WORSE"
+            if h == "allegro":
+                worse_a |= v == "WORSE"
+        seed_better.append(better); seed_bad.append(worse_bw or worse_a)
+        res["per_seed"][key]["_seed"] = {"wuji_or_barrett_better": better, "wuji_or_barrett_worse": worse_bw, "allegro_worse": worse_a}
+    k = sum(seed_better); ns = len(trip)
+    md += ["", "## Decision (per seed, as written)", "", f"- seeds: {ns}; seeds with Wuji or Barrett significantly better: {k}",
+           f"- any seed with Wuji or Barrett significantly worse, or Allegro significantly worse: {any(seed_bad)}"]
+    if nodata:
+        md.append("- PASS: NOT DEFINED: a seed pair has no paired episodes on some hand (NO DATA above); reported, not decided")
+        res["decision"] = {"pass": None, "seeds": ns, "better_seeds": k, "any_worse": any(seed_bad), "note": "missing data"}
+    elif ns == 3:
+        ok = k >= 2 and not any(seed_bad); md.append(f"- PASS (>= 2/3 seeds better, none worse): {ok}"); res["decision"] = {"pass": ok, "seeds": ns, "better_seeds": k, "any_worse": any(seed_bad)}
+    else:
+        md.append(f"- PASS: NOT DEFINED for {ns} seeds (the rule is >= 2 of 3); reported for a decision, not decided here")
+        res["decision"] = {"pass": None, "seeds": ns, "better_seeds": k, "any_worse": any(seed_bad), "note": "seed count != 3"}
+    md += ["", "## Secondary: pooled over seeds (report only)", "", "| hand | pairs | open ok | ctl ok | n10 | n01 | p |", "|---|---|---|---|---|---|---|"]
+    for h in a.hands:
+        n = x_ = y_ = b10_ = b01_ = 0
+        for tr in trip:
+            nn, x, y, b10, b01, _ = paired(G[h][tr[0]], G[h][tr[1]]); n += nn; x_ += x; y_ += y; b10_ += b10; b01_ += b01
+        pp = PA.mcnemar(b10_, b01_); res["pooled"][h] = {"pairs": n, "open_ok": x_, "ctl_ok": y_, "n10": b10_, "n01": b01_, "p": pp}
+        md.append(f"| {h} | {n} | {x_} | {y_} | {b10_} | {b01_} | {pp:.4g} |")
+    if any(len(tr) > 2 for tr in trip):
+        md += ["", "## Secondary: vs base, per seed (report only)", "", "| comparison | hand | n | a ok | b ok | n10 | n01 | p |", "|---|---|---|---|---|---|---|---|"]
+        for tr in trip:
+            if len(tr) < 3: continue
+            for arm in tr[:2]:
+                for h in a.hands:
+                    nn, x, y, b10, b01, pp = paired(G[h][arm], G[h][tr[2]]); res.setdefault("vs_base", {})[f"{arm}_vs_{tr[2]}_{h}"] = {"n": nn, "a_ok": x, "b_ok": y, "n10": b10, "n01": b01, "p": pp}
+                    md.append(f"| {arm} vs {tr[2]} | {h} | {nn} | {x} | {y} | {b10} | {b01} | {pp:.4g} |")
+    md += ["", "## Crashes", ""] + ([f"- {x}" for x in crashed] or ["- none"])
+    a.report.write_text("\n".join(md) + "\n"); json.dump(res | {"crashed": crashed}, open(a.report.with_suffix(".json"), "w"), indent=1, default=float)
+    with open(a.report.parent / "per_run.csv", "w", newline="") as f:
+        if per_run:
+            w = csv.DictWriter(f, fieldnames=list(per_run[0].keys())); w.writeheader(); w.writerows(per_run)
+    print("\n".join(md))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=["select", "report", "part2", "part3"]); ap.add_argument("--out-root", type=Path, required=True)
+    ap.add_argument("mode", choices=["select", "report", "part2", "part3", "exp6"]); ap.add_argument("--out-root", type=Path, required=True)
     ap.add_argument("--report", type=Path, required=True); ap.add_argument("--rows", nargs="*", default=[])
     ap.add_argument("--ref", default="bnew_tail_s0"); ap.add_argument("--candidate", default=None)
     ap.add_argument("--hands", nargs="+", default=["barrett", "wuji", "allegro"]); ap.add_argument("--title", default="BW-1 report (s5000000)")
     ap.add_argument("--pairs", nargs="*", default=[]); ap.add_argument("--ref2", default="bnew_tail_s0_wrist15")
     a = ap.parse_args()
-    {"select": select, "report": report, "part2": part2, "part3": part2}[a.mode](a)
+    {"select": select, "report": report, "part2": part2, "part3": part2, "exp6": exp6}[a.mode](a)
 
 
 if __name__ == "__main__":
