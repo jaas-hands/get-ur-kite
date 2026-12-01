@@ -104,3 +104,16 @@ Information only, every 2.5k steps and at 10k / 25k / 50k: near-goal val, 3x val
 - 2026-12-01 ~04:25 UTC: alerts comparing against CF-3S wide / CF-3e curves replaced by the 4 breakage alerts above.
   (Aryan.)
 - 2026-12-01 ~04:30 UTC: auto-resume added, with smoke check (e). (Aryan; (e) proposed by the subsession.)
+- 2026-12-01 ~04:45 UTC: packing. Our "All G and VT Spot Instance Requests" quota is 8 vCPU (at most 2 g6e.xlarge at
+  once) and "Running On-Demand G and VT instances" is 0, so option D (2 Spot + 2 on-demand) is not possible; option B is
+  used: 2 seeds per box on 2 Spot g6e.xlarge, all 4 seeds at once (seeds 0+1 on one box, 2+3 on the other). This
+  replaces "4 seeds, one GPU Spot box each"; nothing else changes. Quota increase not requested (Aryan's decision,
+  2026-12-01). (Aryan; packing forced by quota.)
+- 2026-12-01 ~04:45 UTC: `monitor_wide: true` in the 4 configs, the one extra key make_bw1.py allows besides the recipe's 4
+  changes. Evaluation only (default off in code): at every 2.5k eval it re-scores val and the held-out pools at x3 start
+  noise (raw and EMA) and logs near vs wide training loss. Smoke B0/B1 show it leaves the training trajectory unchanged.
+  Reason: required to implement alert 3 as approved; no recipe change. (Accepted by Aryan's main session.)
+- 2026-12-01 ~04:45 UTC: auto-resume keeps the full RNG state in last.pt (batch sampler, start-noise generator, torch, numpy,
+  CUDA) and restores it on resume, so a resumed run continues the same data order; smoke (e) requires the resumed run to
+  equal the uninterrupted one. Each resume is logged in runs/<run>/RESUMES.txt and in a run-log amendment here. Reason:
+  required to implement auto-resume as approved; no recipe change. (Accepted by Aryan's main session.)

@@ -494,10 +494,11 @@ def main():
     log = open(out / "log.jsonl", "a")
     sgen = torch.Generator().manual_seed(cfg["seed"] + 1000 + step)
     if rng_ck is not None:  # resume the exact RNG streams (sampler, start draws, torch / numpy global) where they stopped
-        sampler.gen.set_state(rng_ck["sampler"]); sgen.set_state(rng_ck["sgen"]); torch.set_rng_state(rng_ck["torch"])
+        # last.pt is loaded with map_location=dev: RNG states must go back to CPU ByteTensors
+        sampler.gen.set_state(rng_ck["sampler"].cpu()); sgen.set_state(rng_ck["sgen"].cpu()); torch.set_rng_state(rng_ck["torch"].cpu())
         np.random.set_state(rng_ck["numpy"])
         if dev.type == "cuda" and rng_ck.get("cuda") is not None:
-            torch.cuda.set_rng_state_all(rng_ck["cuda"])
+            torch.cuda.set_rng_state_all([x.cpu() for x in rng_ck["cuda"]])
         print(f"resumed RNG state at step {step}", flush=True)
 
     def rng_state():
