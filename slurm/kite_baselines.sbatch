@@ -19,6 +19,7 @@
 #   matrix  B0-ds, clamped, B1, B2 on all hands of the four test splits, all 2,000 examples per hand; G4
 #   b3      array task i: B3 on line i of b3_hands.txt, 1k / 4k / 16k examples, val-selected, official test
 #   b4      array task i: B4 on line i of b4_hands.txt (B1 head of B0-ds retrained on 200k examples, trunk too)
+#           (a hand whose test.json exists is skipped; --b4-all in the submit script: the 12 B3 hands)
 # Inputs:  $GETKITE_RUNS/leap_head/init/b0-trunk/{last.pt,dataset_meta.pt}  (copied from the laptop)
 # Outputs: data in $GETKITE_DATA/leap_head<sfx>/, runs in $GETKITE_RUNS/leap_head/cluster<sfx>/ (sfx = _kite_code;
 #          $GETKITE_BASELINES_OUT overrides it). Rerunning a stage resumes: b0ds/b4 from resume.pt, b3 skips finished runs.
@@ -80,6 +81,7 @@ b3)
   ;;
 b4)
   read -r SPLIT HAND <<< "$(line "$DATA/b4_hands.txt")"
+  [ -f "$OUT/b4/$HAND/test.json" ] && { echo "== B4 $HAND done, skipped"; exit 0; }
   "$GETKITE_PY" -u scripts/train_kite_head_dataset.py "$B0DS" --hand "$HAND" --mode b1 --trunk \
     --data "$DATA/b4" --test-split "$SPLIT" --epochs 20 --out "$OUT/b4/$HAND" --resume "$@"
   ;;

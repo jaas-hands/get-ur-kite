@@ -5,7 +5,7 @@ Three sets, each written as <out>/<set>/{train,val}/<hand>.npz (LeapSplit's `roo
   nominal  B0-ds: the nominal hand, --nominal-train train + 2,000 val examples
   b3       per B3 hand: --b3-train train + --b3-val val examples (separate from the hand's official test
            examples, which stay the test set)
-  b4       per B4 hand: --b4-train train + --b3-val val examples
+  b4       per B4 hand: --b4-train train + --b3-val val examples (--b4-per-split 3: the 12 B3 hands)
 The B3/B4 hands are picked here and listed in <out>/b3_hands.txt and <out>/b4_hands.txt ("split hand" per
 line; the Slurm array tasks read their line) from the current splits.json (check it first with
 scripts/check_leap_data.py). Seeds differ from the dataset's, so no example repeats a test example. Chunks run in
@@ -84,6 +84,8 @@ def main() -> None:
     ap.add_argument("--b3-train", type=int, default=16_000, help="B3 uses the first 1k / 4k / 16k of these")
     ap.add_argument("--b3-val", type=int, default=500)
     ap.add_argument("--b4-train", type=int, default=200_000)
+    ap.add_argument("--b4-per-split", type=int, default=1,
+                    help="B4 hands per test split; 3 = the B3 hands (the first one per split is the same either way)")
     args = ap.parse_args()
 
     args.out.mkdir(parents=True, exist_ok=True)
@@ -94,7 +96,7 @@ def main() -> None:
         raise SystemExit(f"{args.out} holds {held} examples; use another --out for {args.regime}")
     rf.write_text(args.regime + "\n")
     b3 = pick_hands(args.b3_per_split)
-    b4 = pick_hands(1)
+    b4 = pick_hands(args.b4_per_split)
     (args.out / "b3_hands.txt").write_text("".join(f"{s} {h}\n" for s, h in b3))
     (args.out / "b4_hands.txt").write_text("".join(f"{s} {h}\n" for s, h in b4))
     t0 = time.time()
