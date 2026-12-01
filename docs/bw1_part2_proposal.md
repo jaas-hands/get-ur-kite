@@ -146,3 +146,7 @@ fingers-only did nothing and clamped fingers.
   queued launch was cancelled before anything started (no bnewcl instance or job ever existed). GPU queue: finish bw1cl_s2 /
   bw1cl_s3, then part 3 (bw1pf_s2 / _s3) once its tests pass and the bundles are pushed, then bnewcl only after the relayed
   OK. (Aryan.)
+- 2026-12-01 ~14:19 UTC (Aryan's decisions): bw1cl_s2 keeps retrying g6e.xlarge Spot until bw1cl_s3 is DONE and its box is
+  gone; then the same-GPU fallback g6e.2xlarge (L40S) is allowed for bw1cl_s2's resume from its last.pt; no other GPU
+  families. Alert 2 on bw1cl_s3 reviewed by Aryan; continue. B-new + tail arm stays on hold. Part 3 may use freed G/VT slots
+  after its tests pass and bundles are pushed, after bw1cl_s2 (a 2xlarge takes the whole 8-vCPU quota).
