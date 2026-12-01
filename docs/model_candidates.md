@@ -22,6 +22,10 @@ This page is the starting point for evaluating our current decoders in KITE's li
 The main comparison is **CF-3e s0, B-new + tail s0, B-new + tail s0 with wrist 1.5x, and BW-1** (all seeds, reported
 separately), with KITE as reference. The other B-new + tail seeds show how much of a difference is seed noise.
 
+**BW-1 seeds (Aryan's side, 2026-12-01):** all four are fine to evaluate. **s2 is BW-1's predeclared candidate**, and s2 / s3
+are the BW-1 rows in all of Aryan's readouts (s5000000, s7000000, new-hand stage 2), so include at least those two for
+comparability. BW-1's precision fine-tune (PF) is not a candidate (it failed both its tests).
+
 The new files are weights-only copies: model tensors identical to the training checkpoints, optimizer state removed.
 `bash scripts/fetch_checkpoints.sh 'eval/*'` downloads them by Drive id into `${GETKITE_RUNS}/<run_dir>/best.pt` and checks
 each SHA256 (the Drive file name doesn't matter to the script).
