@@ -30,3 +30,16 @@ ffmpeg -f concat -safe 0 -i list.txt -c copy hand_decoder_explainer.mp4
 ```
 
 Rendered MP4s are not committed (`media/` is git-ignored here).
+
+## Short clips (concept level, no training details)
+
+`short_clips.py` has two standalone scenes:
+
+- `ProblemFormulation` (~30 s): contacts c, start state s₀ and hand description H go into f_θ, which returns the goal wrist
+  (R, t) and joints q, for any hand.
+- `Method` (~60 s): ψ (KITE, frozen) → intent z → explicit contact set → start-wrist frame → GET graph tokens →
+  wrist and joint updates.
+
+```bash
+manim -qh short_clips.py ProblemFormulation Method
+```
