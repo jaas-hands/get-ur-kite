@@ -150,3 +150,6 @@ fingers-only did nothing and clamped fingers.
   gone; then the same-GPU fallback g6e.2xlarge (L40S) is allowed for bw1cl_s2's resume from its last.pt; no other GPU
   families. Alert 2 on bw1cl_s3 reviewed by Aryan; continue. B-new + tail arm stays on hold. Part 3 may use freed G/VT slots
   after its tests pass and bundles are pushed, after bw1cl_s2 (a 2xlarge takes the whole 8-vCPU quota).
+- 2026-12-01 14:23:52 UTC (run log): bw1cl_s2 resumed at step 7130 on i-031488320524e88ae (g6e.xlarge Spot, us-east-1d),
+  last.pt sha16 4f140faf47c06d41, commit 121db54 (relaunch 1 of the run; recorded in runs/bw1cl_s2/RESUMES.txt). Same
+  instance type, so no fallback was needed.
