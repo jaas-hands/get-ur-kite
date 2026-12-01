@@ -135,6 +135,83 @@ def fig_adaptation():
     save(fig, "fig2_per_hand_adaptation")
 
 
+def fig_all_baselines():
+    """Every baseline per split. Rows on a subset of the split's hands carry a hollow orange ring:
+    CF-3e on exactly those hands (paired comparison)."""
+    base = json.loads((CLUSTER / "b0-ds.baselines.json").read_text())["results"]
+    per_hand = defaultdict(dict)  # (split, mode) -> hand -> mm
+    for line in (CLUSTER / "b0-ds.baselines.hands.jsonl").read_text().splitlines():
+        r = json.loads(line)
+        if "contact_mm" in r:
+            per_hand[(r["split"], r["mode"])][r["hand"]] = r["contact_mm"]
+    b3, b4 = defaultdict(dict), defaultdict(dict)
+    for f in (CLUSTER / "b3").glob("*.json"):
+        d = json.loads(f.read_text())
+        if d["train_examples"] == 16000:
+            b3[d["split"]][d["hand"]] = d["selected"]["contact_mm"]
+    for f in (CLUSTER / "b4").glob("*/test.json"):
+        d = json.loads(f.read_text())
+        b4[d["split"]][d["hand"]] = d["test"]["contact_mm"]
+    rows = [("No movement (start pose)", "ref"), ("Clamped: KITE head unchanged", "zs"),
+            ("B1 sliced", "zs"), ("B2 rows reassigned", "zs"),
+            ("B3 fine-tuned, 16k examples", "ad"), ("B4 retrained, 200k examples", "ad"),
+            ("CF-3e (GET), zero-shot", "get")]
+    style = {"ref": (C_REF, "o"), "zs": (C_KITE, "o"), "ad": (C_B4, "D"), "get": (C_GET, "o")}
+    fig, axes = plt.subplots(1, 4, figsize=(10.4, 3.5), sharey=True, sharex=True)
+    y = np.arange(len(rows))[::-1]
+    for ax, split in zip(axes, SPLITS):
+        nh = base[split]["hands"]
+        cf_all = {}
+        for d in CF3E:
+            for r in json.loads((d / f"ours_{split}.json").read_text())["per_hand"]:
+                cf_all.setdefault(r["hand"], []).append(r["ours_mm"])
+        cf_mean = {h: np.mean(v) for h, v in cf_all.items()}
+
+        def subset(vals):  # value on a subset + CF-3e on the same hands
+            if not vals:
+                return None
+            return np.mean(list(vals.values())), np.mean([cf_mean[h] for h in vals]), len(vals)
+
+        clamp = per_hand[(split, "clamped")]
+        entries = [
+            (base[split]["no_movement"]["contact_mm"], None, nh),
+            subset(clamp) if clamp else None,
+            (base[split]["b1"]["contact_mm"], None, nh),
+            (base[split]["b2"]["contact_mm"], None, nh),
+            subset(b3[split]), subset(b4[split]),
+            (np.mean(cf3e_split(split)), None, nh),
+        ]
+        ax.axvline(6.63, color=INK2, lw=0.9, ls=(0, (4, 3)))
+        for yy, (label, kind), e in zip(y, rows, entries):
+            color, marker = style[kind]
+            if e is None:
+                ax.text(10.5, yy, "not defined: links missing", va="center", ha="center", fontsize=7, color=INK2, style="italic")
+                continue
+            v, paired, n = e
+            if paired is not None:
+                ax.plot([v, paired], [yy, yy], color=GRID, lw=2, zorder=1, solid_capstyle="round")
+                ax.plot(paired, yy, "o", ms=7, mfc="white", mec=C_GET, mew=1.6, zorder=2)
+            ax.plot(v, yy, marker, ms=7 if marker == "o" else 6, color=color, mec="white", mew=0.8, zorder=3)
+            txt = f"{v:.1f}" + (f" · {n} hand{'s' if n > 1 else ''}" if n != nh else "")
+            x0 = max(v, paired) if paired is not None else v
+            ax.text(x0 + 0.45, yy + 0.3, txt, ha="left", va="center", fontsize=6.8, color=INK)
+        ax.set_title(f"{SPLIT_LABEL[split]} ({nh} hands)", loc="left")
+        ax.set_xlim(5, 19)
+        ax.grid(axis="y", visible=False)
+        ax.grid(axis="x", visible=True)
+        ax.tick_params(axis="y", length=0)
+    axes[0].set_yticks(y, [r[0] for r in rows])
+    axes[0].set_ylim(-0.6, len(rows) - 0.4)
+    fig.supxlabel("Matched contact error (mm), lower is better", fontsize=9, y=-0.02)
+    handles = [plt.Line2D([], [], lw=0, marker="o", ms=7, color=C_KITE, mec="white", label="KITE head, zero-shot"),
+               plt.Line2D([], [], lw=0, marker="D", ms=6, color=C_B4, mec="white", label="KITE head, trained on the test hand"),
+               plt.Line2D([], [], lw=0, marker="o", ms=7, color=C_GET, mec="white", label="CF-3e (GET), zero-shot, mean of 3 seeds"),
+               plt.Line2D([], [], lw=0, marker="o", ms=7, mfc="white", mec=C_GET, mew=1.6, label="CF-3e on the same hands as the row"),
+               plt.Line2D([], [], color=INK2, lw=0.9, ls=(0, (4, 3)), label="KITE head on its nominal hand (B0), 6.63 mm")]
+    fig.legend(handles=handles, loc="upper left", ncol=3, bbox_to_anchor=(0.14, 1.12))
+    save(fig, "fig5_all_baselines")
+
+
 def wilson(k, n, z=1.96):
     p = k / n
     c = (p + z * z / (2 * n)) / (1 + z * z / n)
@@ -235,4 +312,5 @@ def fig_rollout_detail(rows):
 if __name__ == "__main__":
     fig_offline_splits()
     fig_adaptation()
+    fig_all_baselines()
     fig_rollout_detail(fig_closed_loop())
