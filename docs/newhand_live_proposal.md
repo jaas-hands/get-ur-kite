@@ -173,3 +173,43 @@ decide which seeds come here. Our side runs only the live gate as she specified,
      - Shipped episodes only; s8000000 is never touched in stage 1.
      - F1-F3 as written.
   All passing hands go to stage 2, with no cap and no choice.
+- 2026-12-01 ~22:05-22:15 UTC, STOP POINT #2 (stage 1), reported: KITE's released decoder (checkpoints/decoder/release.pt,
+  mode cotrain, per_manipulator_action_io True) has one head per training hand (wujihand_right, allegro_right, barrett,
+  robotiq_gripper_stick, mano_right) with hand-specific learned parameters (action_queries, joint_identity_embed,
+  normalizers, action_dim); its loader refuses any other manipulator. The kite row cannot run on the 7 hands without
+  inventing a head. No NH rollout result had been read.
+- 2026-12-01 ~22:22 UTC, DECISIONS by Aryan on stop point #2 (relayed by the coordinator), logged before any F4 rollout. Aryan's
+  words: "1 drop, 2 any, 3 yes". As relayed:
+  1. DROP the kite row from NH.
+     - Stage 2 = 7 rows: bnew_tail_s0, bnew_tail_s0_wrist15, bw1_s2/s3_100k_raw, bw1pf_s2/s3, cf3e_s0.
+     - The "every row vs KITE" secondary is dropped; lag / contact-before isn't reported for NH. P1 and P2 are unchanged.
+     - Failure stages, finger closing and max wrist step are still reported.
+  2. F4 ENTRY RULE (replaces rule 5): a hand enters stage 2 if ANY of the 7 rows reaches the LIFT stage in >=1 of its F4
+     rollouts on shipped episodes 0-4 (7 rows x 5 = 35 rollouts per hand).
+     - Shipped episodes only; s8000000 is untouched in stage 1. F0-F3 as written.
+  3. NEW: STAGE 2b, held-out LEAP bodies.
+     - Bodies: 3 from the 105-hand held-out LEAP pool (the one in transfer_v1_leapval105 / leapval105).
+       - Choose them by this fixed rule BEFORE building anything: the smallest, the median and the largest by hand size.
+       - Hand size = the bounding-box diagonal of the surface template at q = 0, or the pool's own scale parameter if it has
+         one; state which.
+       - Record the IDs and sizes in the Amendment log FIRST.
+     - Sim model:
+       - the official LEAP hand MJCF from MuJoCo Menagerie (leap_hand) for the actuators, controller gains and contact
+         parameters;
+       - each body's geometry and kinematics from its own URDF / template (the files the offline pool uses);
+       - the Wuji floating-root convention, via the generic builder, with NO per-body tuning.
+       - If a body's kinematics can't be expressed with Menagerie's actuator set (e.g. a different joint count), report and
+         drop that body. Do NOT substitute another body.
+     - Start pose: Wuji's start wrist pose, fingers at q = 0 clamped to the limits. No KITE row.
+     - Checks: F0-F4 as for the external hands, with the same "any of 7 rows lifts in >=1 of 5 shipped eps" entry rule.
+     - Rows / episodes: the same 7 rows, s8000000, 100 episodes per body. Extend the newhand guard to the 3 recorded LEAP body
+       names ONLY.
+     - Readout, separate from the external-hand primaries:
+       - P1-LEAP = BW-1 pooled vs bnew_tail_s0;
+       - P2-LEAP = PF pooled vs BW-1 pooled;
+       - exact McNemar, discordant pairs summed over the 3 bodies, Holm within this family;
+       - plus the same secondaries.
+     - Caveat for the report: the held-out LEAP pool informed an earlier offline diagnosis, so it isn't fully untouched; it
+       has never been used live.
+     - Order: stage 2b runs AFTER the external-hand stage 2 and never delays it. Report its F0-F4 per body as for the hands.
+     - Budget: about $5 extra.
