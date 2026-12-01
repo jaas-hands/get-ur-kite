@@ -107,90 +107,100 @@ def main():
     ap.add_argument("--pre", type=int, default=PRE)
     ap.add_argument("--post", type=int, default=POST)
     ap.add_argument("--hand", choices=list(HAND_CFG), default="barrett")
+    ap.add_argument("--merge", type=Path, nargs="*", default=None,  # adaptation: summarise chunk outputs (frames.json + summary.json)
+                    help="instead of decoding, merge the frames.json of these chunk output dirs and summarise them")
     a = ap.parse_args()
     set_hand(a.hand)
     print("hand", a.hand, "FLEX idx", FLEX, "SPREAD idx", SPREAD, flush=True)
-    from getkite.closed_loop.j1_rollout_adapter import J1RolloutAdapter
-    from getkite.kite_bridge import add_kite_to_path
-    root = add_kite_to_path()
-    from experiment import rollout_gt_contacts as rollout
-    ep0 = sorted(a.runs[0].glob("ep*/" + HAND["results"]))[0]
-    built = np.load(ep0, allow_pickle=True)
-    old = Path.cwd(); os.chdir(root)
-    try:
-        rt = rollout._load_online_low_level_runtime(
-            low_level_config_path=Path(str(built["low_level_config_path"])), low_level_checkpoint_path=Path(str(built["low_level_checkpoint_path"])),
-            low_level_manipulator=str(built["low_level_manipulator"]), low_level_use_ema=True, device="cpu")
-        decs = {n: J1RolloutAdapter(rt, Path(c).resolve(), root) for n, c in (x.split("=", 1) for x in a.dec)}
-    finally:
-        os.chdir(old)
-    ck_of = {str(Path(c).resolve()): n for n, c in (x.split("=", 1) for x in a.dec)}
+    if a.merge:  # adaptation: chunks run as separate processes (a long single process slowed ~40x on Wuji), merged here
+        rows, selfcheck = [], {}
+        for d in a.merge:
+            rows += json.loads((d / "frames.json").read_text())
+            for k, v in json.loads((d / "summary.json").read_text())["selfcheck_max_abs_dq"].items():
+                selfcheck.setdefault(k, []).append(v)
+        decs = {n: None for n, _ in (x.split("=", 1) for x in a.dec)}
+    else:
+        from getkite.closed_loop.j1_rollout_adapter import J1RolloutAdapter
+        from getkite.kite_bridge import add_kite_to_path
+        root = add_kite_to_path()
+        from experiment import rollout_gt_contacts as rollout
+        ep0 = sorted(a.runs[0].glob("ep*/" + HAND["results"]))[0]
+        built = np.load(ep0, allow_pickle=True)
+        old = Path.cwd(); os.chdir(root)
+        try:
+            rt = rollout._load_online_low_level_runtime(
+                low_level_config_path=Path(str(built["low_level_config_path"])), low_level_checkpoint_path=Path(str(built["low_level_checkpoint_path"])),
+                low_level_manipulator=str(built["low_level_manipulator"]), low_level_use_ema=True, device="cpu")
+            decs = {n: J1RolloutAdapter(rt, Path(c).resolve(), root) for n, c in (x.split("=", 1) for x in a.dec)}
+        finally:
+            os.chdir(old)
+        ck_of = {str(Path(c).resolve()): n for n, c in (x.split("=", 1) for x in a.dec)}
 
-    def decode(name, z, q):
-        if name == "kite":
-            return rollout._predict_low_level_q_from_saved_latent(runtime=rt, latent_action=z, q_prev_shifted=q, seed=0)[0]
-        return decs[name].predict(runtime=rt, latent_action=z, q_prev_shifted=q, seed=0)[0]
+        def decode(name, z, q):
+            if name == "kite":
+                return rollout._predict_low_level_q_from_saved_latent(runtime=rt, latent_action=z, q_prev_shifted=q, seed=0)[0]
+            return decs[name].predict(runtime=rt, latent_action=z, q_prev_shifted=q, seed=0)[0]
 
-    rng = np.random.default_rng(5)
-    names = ["kite"] + list(decs)
-    rows, selfcheck = [], {}
-    for run in a.runs:
-        own = json.loads((sorted(run.glob("ep*/cf3e_adapter.json")) or sorted(run.glob("ep*/j1_adapter.json")))[0].read_text())["checkpoint"]
-        own_name = ck_of.get(str(Path(own).resolve()))
-        for epd in sorted(run.glob("ep[0-9][0-9]")):
-            ep = int(epd.name[2:])
-            if a.episodes is not None and ep not in a.episodes:
-                continue
-            sc = epd / HAND["scores"]
-            act, tr = epd / "cf3e_actions.npz", epd / "execution_trace.npz"
-            if not act.exists():
-                act = epd / "j1_actions.npz"
-            if not (sc.exists() and act.exists() and tr.exists()):
-                continue
-            A, T = np.load(act), np.load(tr)
-            _e = json.loads(sc.read_text())["episodes"][0]; succ = bool(_e["success"]); obj = OBJ_SHORT[_e["object_id"]]
-            oc = T["object_contacts_at_step_end"]
-            first = int(np.argmax(oc > 0)) if (oc > 0).any() else None
-            if first is None:
-                continue
-            for t in range(max(0, first - a.pre), min(len(oc), first + a.post + 1)):
-                q, z = A["q_before"][t:t + 1], A["intent"][t:t + 1]
-                out = {n: decode(n, z, q) for n in names}
-                if own_name:
-                    selfcheck.setdefault(run.name, []).append(float(np.abs(out[own_name] - A["q_pred"][t]).max()))
-                Rk = wrist(out["kite"][None])
-                qk = out["kite"]
-                sk_t, sk_j = (qk[:3] - q[0, :3]) * 1000, qk[FLEX] - q[0, FLEX]
-                row = {"run": run.name, "ep": ep, "obj": obj, "success": succ, "t": t, "rel_first_contact": t - first,
-                       "kite_step_rot_deg": float(rel(wrist(q), Rk)[0][0]), "kite_step_t_mm": float(np.linalg.norm(sk_t)),
-                       "kite_step_flex_deg": float(np.rad2deg(np.abs(sk_j).mean())), "flex_state_deg": float(np.rad2deg(q[0, FLEX].mean()))}
-                for n in decs:
-                    ang, ax = rel(Rk, wrist(out[n][None]))
-                    row[f"{n}_rot_vs_kite_deg"] = float(ang[0]); row[f"{n}_axis"] = ax[0].round(4).tolist()
-                    row[f"{n}_step_rot_deg"] = float(rel(wrist(q), wrist(out[n][None]))[0][0])
-                    qd = out[n]
-                    sd_t, sd_j = (qd[:3] - q[0, :3]) * 1000, qd[FLEX] - q[0, FLEX]
-                    row[f"{n}_pos_vs_kite_mm"] = float(np.linalg.norm(sd_t - sk_t))
-                    row[f"{n}_step_t_mm"] = float(np.linalg.norm(sd_t))
-                    row[f"{n}_gain_t"] = float(sd_t @ sk_t / (sk_t @ sk_t)) if np.linalg.norm(sk_t) > 1.0 else None
-                    row[f"{n}_flex_diff_deg"] = float(np.rad2deg((qd[FLEX] - qk[FLEX]).mean()))
-                    row[f"{n}_flex_absdiff_deg"] = float(np.rad2deg(np.abs(qd[FLEX] - qk[FLEX]).mean()))
-                    row[f"{n}_gain_flex"] = float(sd_j @ sk_j / (sk_j @ sk_j)) if np.rad2deg(np.abs(sk_j).mean()) > 0.5 else None
-                    row[f"{n}_spread_diff_deg"] = float(np.rad2deg((qd[SPREAD] - qk[SPREAD]).mean()))
-                for n in ["kite"] + [m for m in a.multistart if m in decs]:
-                    Rs = []
-                    for _ in range(M):
-                        qq = q.copy(); qq[0, 3:6] += np.deg2rad(5.0) * rng.standard_normal(3)
-                        Rs.append(wrist(decode(n, z, qq)[None])[0])
-                    Rs = np.stack(Rs)
-                    mean = Rotation.from_matrix(Rs).mean().as_matrix()
-                    sep, small = split2(Rs)
-                    row[f"{n}_ms_spread_deg"] = float(rel(np.repeat(mean[None], M, 0), Rs)[0].mean())
-                    row[f"{n}_ms_split"] = bool(sep > SPLIT and small >= 2); row[f"{n}_ms_sep_deg"] = sep
-                    row[f"{n}_ms_mean_vs_kite_deg"] = float(rel(Rk, mean[None])[0][0])
-                row["q_in"] = q[0].tolist(); row["q_out"] = {n: np.asarray(v).tolist() for n, v in out.items()}
-                rows.append(row)
-            print(run.name, epd.name, "first contact", first, "success", succ, flush=True)
+        rng = np.random.default_rng(5)
+        names = ["kite"] + list(decs)
+        rows, selfcheck = [], {}
+        for run in a.runs:
+            own = json.loads((sorted(run.glob("ep*/cf3e_adapter.json")) or sorted(run.glob("ep*/j1_adapter.json")))[0].read_text())["checkpoint"]
+            own_name = ck_of.get(str(Path(own).resolve()))
+            for epd in sorted(run.glob("ep[0-9][0-9]")):
+                ep = int(epd.name[2:])
+                if a.episodes is not None and ep not in a.episodes:
+                    continue
+                sc = epd / HAND["scores"]
+                act, tr = epd / "cf3e_actions.npz", epd / "execution_trace.npz"
+                if not act.exists():
+                    act = epd / "j1_actions.npz"
+                if not (sc.exists() and act.exists() and tr.exists()):
+                    continue
+                A, T = np.load(act), np.load(tr)
+                _e = json.loads(sc.read_text())["episodes"][0]; succ = bool(_e["success"]); obj = OBJ_SHORT[_e["object_id"]]
+                oc = T["object_contacts_at_step_end"]
+                first = int(np.argmax(oc > 0)) if (oc > 0).any() else None
+                if first is None:
+                    continue
+                for t in range(max(0, first - a.pre), min(len(oc), first + a.post + 1)):
+                    q, z = A["q_before"][t:t + 1], A["intent"][t:t + 1]
+                    out = {n: decode(n, z, q) for n in names}
+                    if own_name:
+                        selfcheck.setdefault(run.name, []).append(float(np.abs(out[own_name] - A["q_pred"][t]).max()))
+                    Rk = wrist(out["kite"][None])
+                    qk = out["kite"]
+                    sk_t, sk_j = (qk[:3] - q[0, :3]) * 1000, qk[FLEX] - q[0, FLEX]
+                    row = {"run": run.name, "ep": ep, "obj": obj, "success": succ, "t": t, "rel_first_contact": t - first,
+                           "kite_step_rot_deg": float(rel(wrist(q), Rk)[0][0]), "kite_step_t_mm": float(np.linalg.norm(sk_t)),
+                           "kite_step_flex_deg": float(np.rad2deg(np.abs(sk_j).mean())), "flex_state_deg": float(np.rad2deg(q[0, FLEX].mean()))}
+                    for n in decs:
+                        ang, ax = rel(Rk, wrist(out[n][None]))
+                        row[f"{n}_rot_vs_kite_deg"] = float(ang[0]); row[f"{n}_axis"] = ax[0].round(4).tolist()
+                        row[f"{n}_step_rot_deg"] = float(rel(wrist(q), wrist(out[n][None]))[0][0])
+                        qd = out[n]
+                        sd_t, sd_j = (qd[:3] - q[0, :3]) * 1000, qd[FLEX] - q[0, FLEX]
+                        row[f"{n}_pos_vs_kite_mm"] = float(np.linalg.norm(sd_t - sk_t))
+                        row[f"{n}_step_t_mm"] = float(np.linalg.norm(sd_t))
+                        row[f"{n}_gain_t"] = float(sd_t @ sk_t / (sk_t @ sk_t)) if np.linalg.norm(sk_t) > 1.0 else None
+                        row[f"{n}_flex_diff_deg"] = float(np.rad2deg((qd[FLEX] - qk[FLEX]).mean()))
+                        row[f"{n}_flex_absdiff_deg"] = float(np.rad2deg(np.abs(qd[FLEX] - qk[FLEX]).mean()))
+                        row[f"{n}_gain_flex"] = float(sd_j @ sk_j / (sk_j @ sk_j)) if np.rad2deg(np.abs(sk_j).mean()) > 0.5 else None
+                        row[f"{n}_spread_diff_deg"] = float(np.rad2deg((qd[SPREAD] - qk[SPREAD]).mean()))
+                    for n in ["kite"] + [m for m in a.multistart if m in decs]:
+                        Rs = []
+                        for _ in range(M):
+                            qq = q.copy(); qq[0, 3:6] += np.deg2rad(5.0) * rng.standard_normal(3)
+                            Rs.append(wrist(decode(n, z, qq)[None])[0])
+                        Rs = np.stack(Rs)
+                        mean = Rotation.from_matrix(Rs).mean().as_matrix()
+                        sep, small = split2(Rs)
+                        row[f"{n}_ms_spread_deg"] = float(rel(np.repeat(mean[None], M, 0), Rs)[0].mean())
+                        row[f"{n}_ms_split"] = bool(sep > SPLIT and small >= 2); row[f"{n}_ms_sep_deg"] = sep
+                        row[f"{n}_ms_mean_vs_kite_deg"] = float(rel(Rk, mean[None])[0][0])
+                    row["q_in"] = q[0].tolist(); row["q_out"] = {n: np.asarray(v).tolist() for n, v in out.items()}
+                    rows.append(row)
+                print(run.name, epd.name, "first contact", first, "success", succ, flush=True)
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / "frames.json").write_text(json.dumps(rows))
     summ = {"adaptation": {"hand": a.hand, "FLEX": FLEX, "SPREAD": SPREAD, "axes": HAND["axes"]}, "doc": __doc__.split("\n")[0], "window": [-a.pre, a.post], "selfcheck_max_abs_dq": {k: max(v) for k, v in selfcheck.items()}, "by": {}}

@@ -44,3 +44,11 @@ at z ~ 0.09 m). Barrett: the original's palm-frame x / y / z.
 
 Checkpoints (sha256/16): cf3e_s0 = cf3e_long_hf 282f36ffc6945b69; cf3h_tail_hf s0 93a087655115ba41 (= S3 runs/cf3h_tail_hf/best.pt);
 bnew_tail_s0 669553ced044d7f7. KITE 1361595, release.pt, cpu.
+
+## Wuji replay run in chunks (2026-12-01)
+
+The single-process Wuji replay slowed from ~15 s to ~10 min per episode after ~45 episodes (KITE's decode inside the long-running
+process; a fresh process decodes in ~30 ms). It was stopped at episode 53 of the first run and rerun from scratch as 10
+fresh processes of 10 episodes (both runs each; `wuji_replay_chunk.sh`), merged by `contact_rot_replay_fresh.py --merge`.
+Decoding per frame is deterministic. The multistart perturbations restart from the same RNG seed (5) in every chunk, so they
+differ from a single-process run's draws (same distribution). The self-check covers every decoded frame.
