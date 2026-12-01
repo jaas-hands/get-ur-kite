@@ -167,3 +167,11 @@ fingers-only did nothing and clamped fingers.
   stop); auto-resume by the watcher. 17:16:04 the watcher wrongly relaunched bw1ctl-a while its box was alive (an EC2 query
   error read as "no instance"); the duplicate (i-067355e75c617ecda) was terminated at 17:17:07 during boot, before data sync
   or training, and wrote nothing to runs/bw1ctl_s2. Watcher fixed: a query error counts as alive; a lost box needs two misses.
+- 2026-12-01 run log, control arm (continued): bw1ctl_s2 DONE 17:19:32 (one box, no resumes; watcher alerts re-checked offline:
+  none). bw1ctl_s3 resumed 17:44:26 at step 281 (i-04c5865dac22ad413; RESUMES.txt) after waiting on g6e.xlarge Spot capacity
+  (17:28-17:40; Aryan: no fallback); alert 2 at 10k (train loss 2.631 -> 2.654, val flat) reported, no action; DONE 18:34:46.
+  Live sims s7000000 (BW1_JOB=part2, extender 9afc62f): c2 17:20-17:30, c3 18:35-18:45, 600/600 rc=0; checkpoint sha256
+  bw1ctl_s2 51cc23d3..., bw1ctl_s3 7366f719... Readout 18:48 (checks/bw1-ctl-s7000000/CTL.md): PRIMARY CL vs control, pooled
+  s2+s3, exact McNemar: Barrett 133 vs 141 (p .30), Wuji 76 vs 67 (p .27), Allegro 17 vs 13 (p .52): no significant difference
+  on any hand. Secondary: control vs base Barrett 141 vs 139 (p .88), Wuji 67 vs 62 (p .36), Allegro 13 vs 13 (p 1); Wuji
+  touch->close median CL 44.5 / 40.0 vs control 75.0 / 61.0 steps (s2 / s3); max wrist step CL <= control on every hand.
