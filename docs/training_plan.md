@@ -202,12 +202,55 @@ Allegro fallback skips gates G1–G4 and starts at the baselines.
     6.56 / 65.5 %, geometry I0-M2-R0-T2_g7 6.44 / 66.4 %, combined I0-M0-R2-T2_g1 6.73 / 64.0 %. With
     200k examples of its own hand, KITE's head matches or beats GET's zero-shot result.
   - Still open: score the GET decoder with `scripts/eval_kite_baselines.py`'s metrics on the same examples.
-  - **Superseded (Nov 29): rerun on `kite_code`.** These numbers use the dataset at `83d9516` (old `splits.json`,
+  - **Superseded (Nov 29; results below, Nov 30): rerun on `kite_code`.** These numbers use the dataset at `83d9516` (old `splits.json`,
     8 validation topologies) and the `kite` regime. The team's decoder (CF-3e) is trained and scored on the
     `kite_code` regime (KITE's released joint sampler, no repeated contact points) with the current splits (15
     validation topologies, Nov 18). Only 4 of the 40 `test_geometry` hands above are in the current split
     (as are B3's `I0-M2-R0-T2_g7`, `I2-M4-R3-T2_g7`, `I4-M4-R0-T2_g10` and B4's `I0-M2-R0-T2_g7`); the other
     three test splits have the same hands, but other records. The chain below reruns everything on `kite_code`.
+- **Results on `kite_code` (Nov 30, cluster; copied to `outputs/leap_head/cluster_kite_code/`, JSON and logs only).**
+  These replace the Nov 26 numbers. Same recipe and same starting checkpoint, cluster template; dataset at `6c6fc1b`,
+  test files generated with `--gen-testdata` (identical on cluster and laptop: 670 of 670 SHA256 in
+  `leap_data_manifest.json`).
+  - **B0-ds, 1M examples, 20 epochs** (238 min on the cluster): **6.63 mm / 58.7 %** on the nominal hand's validation
+    examples (best epoch 18); G4 on the nominal hand's official `kite_code` train examples 6.92 mm (no movement 15.02).
+  - **Zero-shot baselines** (all 2,000 examples per hand; contact / success):
+
+    | Split | No movement | Clamped | B1 sliced | B2 reassigned |
+    |---|---|---|---|---|
+    | test_finger_subset (36) | 14.78 / 7.1 % | n/a | 16.68 / 4.7 % | 16.76 / 4.4 % |
+    | test_joint_count (378) | 14.41 / 7.6 % | 10.17 / 26.1 % (189 hands) | 11.28 / 22.2 % | 11.29 / 22.2 % |
+    | test_geometry (40) | 14.52 / 7.8 % | 10.63 / 22.9 % (12 hands) | 11.82 / 20.2 % | 12.64 / 17.3 % |
+    | test_combined (216) | 14.78 / 7.0 % | n/a | 16.72 / 5.5 % | 16.65 / 5.3 % |
+
+    Within 0.5 mm of the Nov 26 numbers: the regime hardly matters for the baselines. KITE's head still does
+    worse than not moving once a finger is removed, and lands around 11 mm on variants that keep all fingers.
+  - **B4** (200k examples of the hand, 20 epochs; official test examples): finger_subset I4-M0-R4-T4_g0
+    **7.21 mm / 53.6 %**, joint_count I3-M0-R0-T2_g0 **6.55 / 64.8 %**, geometry I0-M2-R2-T0_g7 (new hand)
+    **6.51 / 66.3 %**, combined I0-M0-R2-T2_g1 **6.72 / 63.4 %**.
+  - **B3** (1k / 4k / 16k examples of the hand, checkpoint chosen on 500 separate validation examples, official
+    test examples; all 36 runs, 3 hands per split). Test error, range over the split's hands; 0 = B1 zero-shot on
+    the same hands:
+
+    | Training examples | finger_subset | joint_count | geometry | combined |
+    |---|---|---|---|---|
+    | 0 | 15.9–16.3 mm | 9.4–15.1 | 11.7–13.1 | 16.6–18.0 |
+    | 1k | 13.4–13.8 | 8.9–13.0 | 10.7–11.3 | 13.6–14.0 |
+    | 4k | 12.9–13.1 | 8.7–12.3 | 10.3–10.8 | 12.8–13.4 |
+    | 16k | 12.3–12.6 | 8.4–11.7 | 9.8–10.2 | 12.2–12.9 |
+
+    Within a few tenths of the Nov 26 B3. More data helps little (1–1.5 mm from 1k to 16k); with 16k examples and
+    40 min B3 stays 3–6 mm behind B4 (200k examples). On the mildest hand, I3-M3-R2-T2_g0, B3 reaches 8.41 mm, still
+    behind clamping with no training at all (7.58): B3 starts from the B1 head, not the clamped one. The
+    validation-selected point tracks the test error (e.g. 12.19 vs 12.17 mm).
+  - **The template effect also changes zero-shot transfer.** The same chain on the laptop (its own template;
+    `slurm/run_kite_baselines_local.sh`, `outputs/leap_head/local_kite_code/`) gives B0-ds 6.60 mm / 59.5 %, but B1
+    13.87 / 14.19 / 14.58 / 14.30 mm on the four splits: about 3 mm *better* than the cluster's with a finger
+    removed, about 3 mm *worse* on joint_count and geometry. B3 inherits the starting point (laptop finger_subset at
+    16k: 10.4–10.9 mm). Trained per hand, the machines agree: B4 within 0.1 mm (7.14 / 6.51 / 6.52 / 6.76), G4 6.86.
+    Zero-shot transfer of a KITE head is fragile, down to its surface template; **the report uses the cluster's
+    numbers throughout** and states this.
+  - Still open: CF-3e (the delivered GET decoder) scored with the same metrics on the same test files.
 - **Scale:** KITE's budget is 1M examples per hand; its buffer is ~18 GB in RAM (369 MB per 20k), so the
   full run is a cluster job. Generation runs at ~380 examples/s (1M ≈ 45 min).
 
@@ -289,6 +332,12 @@ Two new stages run first:
   (`kite_data.generate --regime kite_code`, as its `scripts/slurm/gen_kite_code.sbatch`), after rewriting
   `splits.json` from the current split code. Prefer the team's files (set `GETKITE_LEAP_DATA` to a `data/` folder with
   `hands/`, `splits.json` and `examples/kite_code/`): generation can differ between machines, as KITE's template did.
+
+G4 scores B0-ds on the nominal hand's official *train* examples, so `testdata` also builds the `train` split (Anushka's
+command builds only val and test); a failed G4 no longer fails `b0ds` (on Nov 30 it cancelled the later stages).
+Rerunning a stage resumes: `b0ds` and `b4` continue from `resume.pt` (or skip a run whose `history.json` is complete),
+`b3` skips finished runs. `slurm/run_kite_baselines_local.sh` runs the same chain stage by stage on one machine
+(`--stop`, `--status`; rerun to resume).
 
 The dataset submodule is at `6c6fc1b` (team `main`), which has the `kite_code` regime. On the cluster:
 `git pull && git submodule update`, then `bash slurm/submit_kite_baselines.sh --check-only`; when `check` passes,
