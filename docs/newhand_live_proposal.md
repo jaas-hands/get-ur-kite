@@ -1,0 +1,111 @@
+# New-hand live study (NH) and the exp-6 live gate (predeclared, 2026-12-01)
+
+Approved by Aryan on 2026-12-01 (~20:45 UTC): "draft and execute stage 1 and 2 ... dont wait for me to start the stages", and
+"yes, we'll run exp 6's live test, so queue this too". Written before any new-hand live run, before s8000000 / s9000000
+exist, and before any exp-6 checkpoint exists. Amendments are appended at the end with time and reason.
+
+## Question
+
+Every new-hand result so far is offline: on the 7 external hands, BW-1 is +4.3 to +4.4 mm worse than bnew_tail_s0 near
+the goal, PF +2.0 / +2.3 mm (checks/bw1-guards-p23), and Anushka's exp 3 attributes the gap to direction noise from wide
+starts. Live, BW-1 beats bnew_tail_s0 on Barrett on two fresh sets. NH asks whether the offline new-hand gap shows up live
+on hands no decoder (and not KITE's encoder) was trained on, and how the models rank there.
+
+## Hands
+
+The 7 external evaluation hands of `scripts/decoder/benchmark/external_hands_eval.py`: Ability, Inspire, XHand, Schunk SVH,
+MetaHand, Sharpa Wave, Tetheria Aero. Their files are the ones the offline guard used: `$GETKITE_EXTERNAL/<h>_adapter/`
+(`<h>_right_extended.urdf`: floating base + 6 virtual joints, couplings as `<mimic>`; `<h>_surface_template_n4096.pt`),
+made by `scripts/decoder/external_hands/make_hand_adapter.py` (docs/external_hands.md). Barrett, Wuji and Allegro are not
+part of NH.
+
+## Stage 1: feasibility (automatic; no model selection)
+
+Code (extender-getting-kite-universal, new commits; Barrett / Wuji / Allegro behaviour unchanged):
+- `run_episode.sh` / `demo_task_j1.py` / `j1_rollout_adapter.py` accept the 7 hands, with the hand table pointing at the files
+  above.
+- KITE's runtime gets the 7 hands registered by additions only (no existing file changed), applied by a script in this repo to
+  the sim root's KITE clone and recorded as a patch with sha256. Physics / controller settings for the new hands: KITE's
+  defaults for floating hands, identical for every decoder; no per-hand tuning, before or after any result.
+- Mimic joints: the decoder works in the offline bank's coordinates (independent joints, as in the offline guard); the adapter
+  expands couplings (child = offset + multiplier x parent) when commanding the sim and reads parents when building the state.
+  If KITE's runtime cannot represent a coupling, the hand is reported and dropped (no ad-hoc fix).
+
+Checks, per hand (any failure = the hand is dropped from stage 2 and reported; nothing is tuned to pass):
+- F0 no regression: after the change, Barrett episode 55 is bit-identical to before (actions, states, score), and Wuji /
+  Allegro shipped episodes 0-2 give identical traces with KITE and bnew_tail_s0.
+- F1 load: the hand loads in KITE's runtime and MuJoCo; the actuated joint list (after mimic handling) maps one-to-one onto
+  the offline bank's coordinates for that hand.
+- F2 geometry: the live surface points / normals equal the bank's at 8 random poses (max 2e-5 m), as for Wuji / Allegro.
+- F3 adapter identity: `check_j1_adapter.py` on a recorded run: live predictions equal the benchmark's J1 inference on the
+  same states (t <= 1e-5 m, R <= 1e-4, qc <= 1e-4).
+- F4 sanity: shipped episodes 0-4 (the loader-check set) with KITE and bnew_tail_s0: every rollout finishes without crash or
+  NaN, and at least one of the 10 rollouts reaches contact. Success counts are logged as loader information only and are not
+  a criterion.
+
+All hands that pass go to stage 2 (no cap, no choice among them).
+
+## Stage 2: live readout (starts automatically when stage 1 is done)
+
+Episode set: s8000000, 100 placing episodes made now with the fresh-set pipeline (`scripts/closed_loop_sim/fresh_set/`,
+dataset.seed 8000000), validated and uploaded uninspected. Used only by NH, only on the external hands. Runner guard:
+`BW1_JOB=newhand` may use s8000000 with an external hand only.
+
+Rows (fixed), 100 episodes per hand, 1 decoder call per step:
+- kite (KITE's released decoder; zero-shot on these hands, the reference);
+- bnew_tail_s0; bnew_tail_s0_wrist15 (wrist-only alpha 1.5, probe A's A4);
+- bw1_s2_100k_raw, bw1_s3_100k_raw;
+- bw1pf_s2, bw1pf_s3;
+- cf3e_s0 (the current delivery model).
+Checkpoints are the same files (same sha256) as in the s5000000 / s7000000 runs.
+
+Primary (exact McNemar, paired by hand and episode, two-sided; discordant pairs summed over all stage-2 hands; each BW-1 / PF
+seed paired with the same episodes of the comparison row):
+- P1: BW-1 (s2 + s3 pooled) vs bnew_tail_s0.
+- P2: PF (s2 + s3 pooled) vs BW-1 (s2 + s3 pooled).
+Holm-adjusted p for the two primaries is reported next to the raw p.
+
+Secondary (report only): P1 / P2 per hand; bnew_tail_s0_wrist15 vs bnew_tail_s0; every row vs KITE; cf3e_s0 vs
+bnew_tail_s0; Wilson intervals; failure stages; lag; max wrist step; finger closing after touch (median steps, never-close
+count, max flex), as in CTL.md.
+
+Exploratory (report only): offline-live link. Per hand, Spearman between the offline near-goal corr_mm on that hand
+(checks/bw1-guards-p23 for bnew_tail_s0 / BW-1 / PF; cf3e_s0 from the same evaluator if run on the same box) and live
+success, and the same pooled over hands.
+
+Reading:
+- P1 shows BW-1 not worse (or better) on new hands: the offline new-family guard does not predict live failure; BW-1's reach
+  carries to unfamiliar hands.
+- P1 shows BW-1 significantly worse: the offline gap is real live; wide starts cost new-hand success.
+- P2 shows PF better than BW-1: precision matters live on new hands even though it cost Wuji.
+- Hands where every row is near 0: report as a floor (the sim / hand limits), not as a model result.
+
+## Exp-6 live gate (Anushka's design, run on our side)
+
+Design: Anushka's experiment 6 (finger-opened training starts), relayed 2026-12-01; her offline checks and seed filtering
+decide which seeds come here. Our side runs only the live gate as she specified, plus our readouts.
+- Episode set s9000000, made now with the same pipeline, used only for exp 6 (Barrett / Wuji / Allegro). If her side asks for
+  200 Wuji episodes per seed, a second set s9100000 is made the same way and Wuji runs on both (decided before any exp-6 live
+  result). A winner's confirmation set (s10000000) is made only if a winner appears. Guard: `BW1_JOB=exp6` -> s9000000 /
+  s9100000 only.
+- Rows: e6_open s0-s2 and e6_ctl s0-s2 that pass her offline checks; their bases (bnew_tail_hf, _s1, _s2 finals); kite.
+  Barrett / Wuji / Allegro x 100 (Wuji x 200 if asked). Checkpoints come from her side to our S3 with sha256; loaded weights
+  only, canonical frame from each config.
+- Decision as she wrote it: per seed, open vs its control, exact McNemar; primary = Wuji or Barrett significantly better in
+  >= 2/3 seeds, neither significantly worse in any seed, Allegro not significantly worse. Seeds never pooled for the decision;
+  a pooled readout is reported as secondary. Mechanism readouts: touch-to-close, never-close, max flex after touch, failure
+  stages, overshoot flags.
+- Optional addendum, only with her OK: the passing exp-6 seeds on s8000000's stage-2 hands, report only.
+
+## Operations
+
+- Sims on CPU Spot boxes (no GPU needed); set generation on CPU boxes. Launch only from pushed commits. Auto-resume and the
+  watcher as before (with AWS credentials verified at start).
+- Order: s8000000 and s9000000 generation start now in parallel with stage 1 code; stage 2 starts when stage 1 is done; the
+  exp-6 gate starts when her checkpoints arrive.
+- Budget: AWS cap $400 (about $185 used); message Aryan at ~$340. Estimated NH ~$15-25, exp-6 gate ~$5-10.
+- Stop points (Aryan is told): every hand fails stage 1; F0 fails; budget; anything that would change this plan.
+  Informational: stage 1 result per hand, sets ready, stage 2 launch, readouts.
+- No reruns, exclusions or changes after results; crashes are reported, not dropped.
+
+## Amendment log
