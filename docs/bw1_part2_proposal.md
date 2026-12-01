@@ -131,3 +131,10 @@ fingers-only did nothing and clamped fingers.
   was seen. Bases: bw1_hf_s2 and bw1_hf_s3 at snap_100000_raw (configs bw1cl_s2 / bw1cl_s3, fine-tune seed = base seed);
   the bnewcl_ft0/ft1 branch is dropped. Launched ~13:10 UTC from pushed 121db54: bw1cl_s2 on i-0a218aecae1925c80, bw1cl_s3
   on i-00d639e3fa94416d6 (g6e.xlarge Spot, one run each).
+- 2026-12-01 ~13:18 UTC: Aryan's decision: add B-new + tail arm, queued after the BW-1 arm; made before any s7000000
+  result. Runs bnewcl_ft0 / bnewcl_ft1 (configs at 121db54; init bnew_tail_s0, sha16 669553ced044d7f7; fine-tune seeds 0 / 1;
+  same loop and settings), launched from 121db54 when the 2 GPU slots free. Readout on s7000000: rows bnewcl_ft0/ft1 x
+  Barrett / Wuji / Allegro x 100, reusing the bnew_tail_s0 and wrist alpha 1.5 rows; primary = bnewcl pooled over ft0/ft1
+  vs bnew_tail_s0, paired by episode, exact McNemar per hand; success = better on Barrett or Wuji (p < 0.05) and not
+  significantly worse on any hand. Secondary: vs wrist alpha 1.5, failure stages, lag, max wrist step, overshoot flags, the
+  offline new-family guard (both arms). The BW-1 arm may be reported first.
