@@ -142,3 +142,34 @@ decide which seeds come here. Our side runs only the live gate as she specified,
      come when training is done.
   Code: bw1/readout.py exp6 mode made report-only, with --extra-root HAND=DIR:SET for Wuji's second set (episodes keyed by
   (set, episode)); existing modes unchanged (part2 output byte-identical to checks/bw1-ctl-s7000000/CTL.md).
+- 2026-12-01 ~22:00 UTC, NH STAGE 1 DECISION by Aryan (relayed by the coordinator), logged before any NH code runs a rollout.
+  Aryan's words: "go with A, use your rules". As relayed:
+  OPTION A: a minimal generic runtime patch that EDITS existing KITE files.
+  - Replace the 3 hard-coded floating-hand sets (rollout_gt_contacts.py L433, L1255, L1902) and the name tables
+    (task_start_pose.py, tabletop_sim/trace_capture.py, robot.py EMBODIMENTS) with a registry lookup.
+  - Existing hands keep exactly today's path.
+  - Apply the patch by a script in our repo, on the sim root's KITE clone. Record it as a patch file with its sha256. NEVER
+    commit to KITE's repo.
+  - F0 must pass with the patch applied: Barrett ep55 bit-identical; Wuji / Allegro shipped eps 0-2 identical traces with KITE
+    and bnew_tail_s0. If F0 fails, it's a STOP POINT.
+  RULES (fixed now, before any NH result):
+  1. Sim model:
+     - each hand's source MJCF: SPIDER right.xml for ability / inspire / xhand / schunk / metahand; MuJoCo Menagerie for
+       sharpa / aero;
+     - KITE's Wuji floating-root convention (6 virtual wrist joints as in Wuji), loaded by the generic path;
+     - collision geoms as in the source; NO per-hand contact or friction tuning;
+     - Aero's 5 couplings are handled by the adapter's mimic expansion as planned. If KITE's runtime can't represent them,
+       Aero is reported and dropped.
+  2. Start pose: Wuji's calibrated start wrist pose for every new hand; fingers at q = 0, clamped to the joint limits (flat,
+     open hand).
+  3. Controller / contact settings: Wuji's block (base_xyz, base_rpy, finger gains, contact parameters) for all 7, identical
+     for every decoder.
+     - Caveat to carry in the report: Sharpa / Aero come from a different asset family (Menagerie).
+  4. KITE row: KITE's released decoder loads our adapter files (<h>_right_extended.urdf, <h>_surface_template_n4096.pt) under
+     added names.
+  5. NEW F4 ENTRY RULE, replacing "success counts are info only":
+     - A hand enters stage 2 only if KITE OR bnew_tail_s0 reaches the LIFT stage in at least 1 of its 10 F4 rollouts (shipped
+       eps 0-4 x the 2 rows).
+     - Shipped episodes only; s8000000 is never touched in stage 1.
+     - F1-F3 as written.
+  All passing hands go to stage 2, with no cap and no choice.
