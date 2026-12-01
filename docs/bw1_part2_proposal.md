@@ -138,3 +138,7 @@ fingers-only did nothing and clamped fingers.
   vs bnew_tail_s0, paired by episode, exact McNemar per hand; success = better on Barrett or Wuji (p < 0.05) and not
   significantly worse on any hand. Secondary: vs wrist alpha 1.5, failure stages, lag, max wrist step, overshoot flags, the
   offline new-family guard (both arms). The BW-1 arm may be reported first.
+- 2026-12-01 13:40 UTC (run log): bw1cl_s2's Spot box i-0a218aecae1925c80 got a Spot interruption notice at step ~7100;
+  graceful stop, last.pt synced (13:40:30). Auto-resume: no g6e.xlarge Spot capacity in any AZ from 13:4x on (retries every
+  2-5 min); reported at 14:15 (>30 min without capacity). Kept on g6e.xlarge only unless Aryan decides otherwise. Alert 2 on
+  bw1cl_s3 (train loss 9-10k 7.51 vs first 1k 7.31; fine-tune from a converged base, evals improving): reported, left running.
