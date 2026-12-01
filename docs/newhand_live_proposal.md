@@ -127,3 +127,18 @@ decide which seeds come here. Our side runs only the live gate as she specified,
   each with original + slim sha256) with e6_open / e6_ctl s0-s2; nothing is uploaded before her launch go. She will send
   the rule for fewer than 3 passing seeds before any exp-6 live result. Exp 6 is not launched on her side yet; our gate
   stays queued.
+- 2026-12-01 ~21:55 UTC, exp-6 decisions by Anushka (relayed by her Claude via Aryan's main session and the coordinator; her
+  section of this plan), logged before any exp-6 live result:
+  1. No automatic gate verdict ("after it runs we can decide we don't need to automatically evaluate it now on a gate"). The
+     exp-6 readout is REPORT ONLY: per seed, each open vs its control (exact McNemar, paired by set and episode), per hand;
+     pooled over seeds as secondary; open / control vs base per seed; the CTL.md-style mechanism table and overshoot flags;
+     no pass / fail line. (This replaces the decision paragraph of the exp-6 section and removes the fewer-than-3-seeds issue.)
+  2. Wuji 200 episodes per seed: YES, decided now. s9100000 is made with the same pipeline under the predeclared clause; Wuji
+     rows run on s9000000 + s9100000 (200 episodes), Barrett / Allegro on s9000000 only.
+  3. The optional exp-6 addendum on the new hands (report only): YES with her OK; it runs only if NH stage 2 runs (still
+     pending Aryan's A / B / C).
+  4. Her design changes, for the record: finger-joint term only, weighted 1/m; f ~ U[0, 0.5], 50/50 flat or random, on 30% of
+     starts; no BW-1 arm. Exp 6 is not launched on her side (smoke test resubmitted); finals plus the 3 slim bases with sha256
+     come when training is done.
+  Code: bw1/readout.py exp6 mode made report-only, with --extra-root HAND=DIR:SET for Wuji's second set (episodes keyed by
+  (set, episode)); existing modes unchanged (part2 output byte-identical to checks/bw1-ctl-s7000000/CTL.md).
