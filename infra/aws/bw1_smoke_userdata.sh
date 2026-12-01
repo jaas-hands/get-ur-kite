@@ -63,7 +63,7 @@ out_of() { echo "${1%%:*}"; }
 cfg_of() { case "$1" in *:*) local x=${1#*:}; echo "${x%%:*}";; *) echo "$1";; esac; }
 NEED=$( (for r in $RUNS; do grep -o '\${GETKITE_RUNS}/[^/"]*' "gk/configs/decoder/scratch/$(cfg_of "$r").json"; done | sed 's#.*}/##'
         for r in $RUNS; do out_of "$r"; done) | sort -u)
-NEED="set_bridge_zworld_c3_20k_b cf2_long_hf cf2_long_hf_s1 cf2_long_hf_s2 cf3s_wide_hf cf3s_wide_hf_s1 cf3s_wide_hf_s2 bnew_tail_s0"  # smoke: references, no own run dirs
+NEED="set_bridge_zworld_c3_20k_b cf3s_wide_hf cf3s_wide_hf_s1 cf3s_wide_hf_s2 bnew_tail_s0"  # smoke: references, no own run dirs
 for d in $NEED; do aws s3 sync --quiet "$S3/runs/$d" "$GETKITE_RUNS/$d"; done
 # Stage-2 prim_x data (dataset repo prim-x branch) is kept apart from data/dataset; only configs that use it pull it
 if grep -qs 'GETKITE_DATASET}/prim_x' $(for r in $RUNS; do echo "gk/configs/decoder/scratch/$(cfg_of "$r").json"; done); then

@@ -397,9 +397,10 @@ def main():
                              {"params": model.contacts.parameters(), "lr": cfg["contacts_lr"], "weight_decay": cfg["contacts_weight_decay"]}])
     W, Tt = cfg["warmup_steps"], cfg["total_steps"]
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1.0, (s + 1) / W) * 0.5 * (1 + math.cos(math.pi * min(1.0, s / Tt))))
-    step, best = 0, None
+    step, best, rng_ck = 0, None, None
     if (out / "last.pt").exists():
         ck = torch.load(out / "last.pt", map_location=dev, weights_only=False)
+        rng_ck = ck.get("rng")  # BW-1 auto-resume: RNG streams, present only in checkpoints written by this code
         model.load_state_dict(ck["model"]); opt.load_state_dict(ck["opt"]); sched.load_state_dict(ck["sched"])
         step, best = ck["step"], ck.get("best")
         print(f"resumed from step {step}")
@@ -492,12 +493,22 @@ def main():
             print("distill_groups: teacher patterns over robots", pat, "over training records", rpat, flush=True)
     log = open(out / "log.jsonl", "a")
     sgen = torch.Generator().manual_seed(cfg["seed"] + 1000 + step)
+    if rng_ck is not None:  # resume the exact RNG streams (sampler, start draws, torch / numpy global) where they stopped
+        sampler.gen.set_state(rng_ck["sampler"]); sgen.set_state(rng_ck["sgen"]); torch.set_rng_state(rng_ck["torch"])
+        np.random.set_state(rng_ck["numpy"])
+        if dev.type == "cuda" and rng_ck.get("cuda") is not None:
+            torch.cuda.set_rng_state_all(rng_ck["cuda"])
+        print(f"resumed RNG state at step {step}", flush=True)
+
+    def rng_state():
+        return {"sampler": sampler.gen.get_state(), "sgen": sgen.get_state(), "torch": torch.get_rng_state(),
+                "numpy": np.random.get_state(), "cuda": torch.cuda.get_rng_state_all() if dev.type == "cuda" else None}
 
     def save(path, extra_=None):
         tmp = Path(str(path) + ".tmp")
         torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(), "step": step, "best": best,
                     "config": cfg, "model_config": mc.to_dict(), "set_config": scfg.to_dict(), "kind": "joint_contact_get"}
-                   | ({"ema": ema.state_dict(), "ema_best": ema_best} if ema is not None else {}) | (extra_ or {}), tmp)
+                   | ({"ema": ema.state_dict(), "ema_best": ema_best} if ema is not None else {}) | {"rng": rng_state()} | (extra_ or {}), tmp)
         os.replace(tmp, path)
 
     t_last, n_last = time.time(), 0

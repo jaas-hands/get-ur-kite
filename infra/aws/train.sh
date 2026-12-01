@@ -39,9 +39,11 @@ cmd_launch() {
   local ud; ud=$(sed -e "s|__BUCKET__|$B|" -e "s|__JOB__|$job|" -e "s|__RUNS__|$runs|" -e "s|__COMMIT__|$c|" \
                      -e "s|__MAX_HOURS__|$hours|" "$HERE/train_userdata.sh")
   local img; img=$(ami)
-  for t in $TYPES; do
-    echo "trying Spot $t ..."
-    if out=$(aws ec2 run-instances --image-id "$img" --instance-type "$t" --count 1 \
+  # every default-VPC subnet (one per AZ) is tried for each type: Spot capacity for L40S is often in one AZ only
+  local subnets; subnets=$(aws ec2 describe-subnets --filters Name=default-for-az,Values=true --query 'Subnets[].SubnetId' --output text)
+  for t in $TYPES; do for sn in $subnets; do
+    echo "trying Spot $t in $sn ..."
+    if out=$(aws ec2 run-instances --image-id "$img" --instance-type "$t" --count 1 --subnet-id "$sn" \
         --instance-market-options 'MarketType=spot,SpotOptions={SpotInstanceType=one-time,InstanceInterruptionBehavior=terminate}' \
         --instance-initiated-shutdown-behavior terminate --iam-instance-profile Name="$ROLE" \
         --metadata-options HttpTokens=required,HttpEndpoint=enabled \
@@ -51,7 +53,7 @@ cmd_launch() {
       echo "launched $job: $out"; return 0
     fi
     echo "  failed: $(echo "$out" | tail -1)"
-  done
+  done; done
   echo "no Spot capacity/quota for: $TYPES" >&2; return 1
 }
 

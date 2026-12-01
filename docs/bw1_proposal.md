@@ -1,69 +1,106 @@
-# BW-1: B-new size, ground truth only, wide starts (proposal, fixed before launch)
+# BW-1: B-new-size decoder with wide training starts, no teachers (predeclared, 2026-12-01)
 
-Approved by Aryan (2026-12-01, relayed). Written and committed before any BW-1 training step. Branch `bw1-train`, from
-Anushka's db0677e (getting-kite-universal). Nothing below changes after launch; deviations are reported, not absorbed.
+Approved by Aryan on 2026-12-01 (~03:50 UTC). Written before any BW-1 training step. Amendments are appended at the end
+with time and reason; nothing above the amendment log is edited after launch.
 
-## Recipe
-Source config: `configs/decoder/scratch/s2_bnew_x3200_hf.json` at db0677e (B-new). `scripts/decoder/dlevels/make_bw1.py` writes
-`bw1_hf{,_s1,_s2,_s3}.json` and asserts that only these keys differ from the source:
+## Why
 
-| key | B-new (source) | BW-1 |
-|---|---|---|
-| distill_teachers, distill_alpha | s1_x3200 x3 + cf2_long x3, 0.5 | removed (ground-truth targets only) |
-| start_wide_frac, start_wide_scale | absent (0, 1) | 0.5, 3.0 (half the starts at x3 KITE start noise: 15 mm / 15 deg / 15 % joint range) |
-| snapshot_steps | absent | [60000, 80000, 100000], raw and EMA weights kept |
-| monitor_wide | absent | true (evaluation-only logging, below) |
-| out_dir | s2_bnew_x3200_hf | `${GETKITE_RUNS}/bw1_hf{,_s1,_s2,_s3}` |
-| seed (the code's `seed` key; absent = 0) | 0 | 0, 1, 2, 3 |
+The evidence up to 2026-12-01 (live sim, Janice's Oracle-Intent rollout, 1 decoder call per control step):
 
-Everything else is B-new's: 256 d_model x 6 layers x 8 heads; the same robots (3354) and train (3252: 800 prim + 2400 prim_x
-x 25 records + 48 LEAP + multifamily), val (64) and extra_eval pools; lr 3e-4, warmup 500, batch 256, wd 1e-4, 100k steps,
-eval_every 2500, ema_decay 0.999, canonical_frame, set_config_from set_bridge_zworld_c3_20k_b, hand_frame surface sampling,
-no init_ckpt (from scratch). Without teachers every example, near or wide, has the ground-truth target.
+1. Closed-loop failure was mostly lag from hedging: decoders trained from near-goal starts take partial steps. Far-start
+   training fixes it. CF-3S wide (CF-3e recipe from scratch, 50 % of starts at 3x KITE noise, ground truth on those) goes
+   from CF-3e's 1-5 to 46-64 / 100 on Barrett (fresh s2000000) and beats B-new + tail s0 on Wuji in all 3 seeds
+   (34-46 vs 22).
+2. Near-goal single-call accuracy ranks models in the wrong order for the closed loop. CF-3S wide failed that gate by
+   1.6-4.2 mm (and much more on some new families, e.g. MetaHand 20.8 vs 10.4 mm) yet matches or beats B-new + tail live.
+3. Capacity plus body variety removes the near-goal cost of far-start training. B-new (256x6) passed Stage 2 where the
+   small S-new failed; the tail fine-tune cost nothing near the goal at B-new's size.
+4. Teachers add nothing measurable live: they are weaker than the students on Wuji (8.2-8.7 vs 7.3-7.8 mm), and with wide
+   starts they would only touch near-goal examples.
 
-Code additions (`src/getkite/decoder/train_joint.py`), all default off, so every existing config trains as before:
-- `snapshot_steps`: at each listed step writes `snap_<step>_raw.pt` (the `last.pt` format) and `snap_<step>_ema.pt`
-  (the `ema_best.pt` format).
-- `monitor_wide`: at every eval, the val and extra_eval pools re-scored with the same records and start seed but the start
-  noise x start_wide_scale (raw and EMA), logged as `eval_wide` / `eval_ema_wide`; each logged training row adds
-  `train/motion_near_ex`, `train/motion_wide_ex` (mean per-example motion loss of the near / wide starts in the batch) and
-  `train/wide_frac`. It reads only; no training input, loss or RNG changes (smoke (a') and (b)).
-- `infra/aws/train.sh`, `train_userdata.sh`, `aws.sh`: our Spot launcher (copied unchanged from infra/aws-spot 6371d70).
+Bet: at B-new's size and data, wide starts give CF-3S wide's live strength without its near-goal / new-family cost.
 
-## Smoke (all must pass before launch)
-(a') Her unmodified db0677e and bw1-train, same config with distillation off and wide off: the first 200 steps of logged
-losses identical within float tolerance (the original (a), equality with her s2_bnew_x3200 log, cannot be run: the s1_x3200
-teachers and her log are not available). Also logged: the loss with only the 3 CF2 teachers (sanity).
-(b) Wide on: wide examples get exactly the GT targets; wide fraction about 0.5; wide start noise x3 KITE's.
-(c) Snapshot files written (tiny snapshot_steps), raw and EMA.
-(d) Every data path in the BW-1 configs resolves from our S3 (prim_x, prim, LEAP, multifamily, set bridge, robots).
+## Recipe (fixed)
 
-## Launch
-4 seeds, one g6e.xlarge (L40S) Spot machine each, from the pushed bw1-train commit, self-terminating after DONE and upload
-(hard cap 14 h). Run dirs (snapshots, logs, DONE) in `s3://.../runs/bw1_hf*`.
+- Code: branch `bw1-train`, created from Anushka's pushed `db0677e` (origin/getting-kite-universal; has
+  start_wide_frac / start_wide_scale and ema_decay). Additions, all default off: `snapshot_steps`,
+  `scripts/decoder/dlevels/make_bw1.py`, the AWS launcher, auto-resume.
+- Config: `s2_bnew_x3200_hf.json` with exactly these changes (make_bw1.py asserts no other key differs):
+  1. distillation OFF: no `distill_teachers` (ground truth only). No teachers are used anywhere in BW-1 or its tests.
+  2. `start_wide_frac` 0.5, `start_wide_scale` 3.0 (CF-3S wide's starts; ground-truth targets on all examples).
+  3. snapshots kept at 60k / 80k / 100k, raw and EMA.
+  4. `out_dir` runs/bw1_hf{,_s1,_s2,_s3}; seeds 0-3.
+- Unchanged from B-new: J1, 256x6, 8 heads; data = 800 prim + 2400 prim_x x 25 records + 48 LEAP + multifamily
+  pilot/10x; lr 3e-4, warmup 500, batch 256, weight decay 1e-4, 100k steps, ema_decay 0.999, canonical frame,
+  set_config_from as in her config.
+- Deliberately left out: teachers, src10x, the tail's log-uniform 1-8x with 1/m^2 weighting, the finger / step-gain
+  fine-tune (part B: stage 2 on the winner if probe A supports it), inference-time multi-call or alpha.
 
-## Monitoring and alerts
-Every 2.5k steps (the training eval): near-goal val (x1), x3-noise val, held-out bodies (prim_heldout, primx_heldout,
-leap_heldout, new_hands_fresh), near vs wide training loss.
-Alerts, checked at 10k / 25k / 50k, any of:
-- NaN or divergence: a non-finite logged loss, or val all/model/contact_mm more than 50 % above its best so far;
-- x3 val worse than CF-3S wide's; near-goal val more than 1 mm worse than CF-3S wide's.
-Comparison basis (there is no CF-3S training log): CF-3S wide s0-s2 FINAL checkpoints (runs/cf3s_wide_hf*/best.pt, the
-checkpoints read in checks/cf3s-wide-readout), scored once with this same evaluator on BW-1's val pool at x1 and x3 (same
-records, val_start_seed), mean over the 3 seeds, on all/model/contact_mm. This is a final-vs-in-progress comparison, so it is
-stricter than same-step, and early alerts (10k, 25k) are likely; every alert is reported with the step and both numbers.
-An alert = a message to the coordinator. No automatic change, stop or restart.
+## Smoke gate (all must pass before launch; any failure = stop and report, no launch)
 
-## After training (fixed now)
-Offline guards (reported per seed): held-out bodies (training-log pools) and the 7 external (new-family) hands near-goal,
-median corr_mm <= +2.0 mm vs B-new. B-new reference = bnew_tail_s0 (B-new + tail, seed 0), because s2_bnew_x3200_hf is not
-available; scored with the same evaluator and records.
-Selection on s4000000: Barrett + Wuji, 1 call, 6 candidates per seed (60k / 80k / 100k x raw / EMA). Per seed the most
-successes (Barrett + Wuji) wins; ties -> later step, then raw. Of the 4 chosen, the seed with the most successes is the
-candidate (same tie rule, then lower seed).
-Report on s5000000 (not inspected by anyone before this readout): Barrett / Wuji / Allegro, 100 episodes each. Systems:
-4 BW-1 seeds (chosen snapshots), B-new + tail s0, CF-3S wide s0-s2, CF-3e s0, KITE. Exact McNemar, Wilson intervals, failure
-stages, lag, finger closing.
-SUCCESS = the candidate is better than B-new + tail s0 on Wuji or Barrett (exact McNemar p < 0.05), not significantly worse on
-either, and Allegro success not below B-new + tail s0's.
-No reruns or exclusions after results; crashes are reported as crashes.
+- (a') Unmodified `db0677e` vs `bw1-train` on the same config (distillation off, wide off): identical first 200-step
+  losses within float tolerance. (Substitute for matching B-new's own log, which we don't have.)
+- (b) Wide on: wide fraction ~0.5, start noise x3 on wrist and fingers, ground-truth targets on wide examples.
+- (c) Snapshot files written (tiny snapshot_steps in the smoke).
+- (d) All data paths resolve from our S3 (prim_x, prim, LEAP, multifamily, set bridge).
+- (e) Auto-resume: an interrupted tiny run resumes with step, optimizer, LR schedule, EMA and RNG state carried over.
+
+## Launch and operations
+
+- 4 seeds, one GPU Spot box each (g6e.xlarge or similar), launched only from the pushed `bw1-train` commit.
+  Self-terminate after DONE and upload of snapshots, logs and DONE to S3.
+- Auto-resume: on reclaim or death, relaunch from the same commit, config and seed, from the latest last.pt
+  (checkpoint every 1000 steps). Each resume is logged (time, step, instance, sha16). Message Aryan if no capacity for
+  30 min or 3 interruptions of one seed.
+- Budget: total AWS spend stays under the $300 cap (about $125 at launch). Message Aryan if the projection crosses ~$250.
+- Concurrency: at most 6 training runs; probe A keeps priority on local CPU.
+
+## Monitoring (alerts = message Aryan; never automatic changes or restarts)
+
+Alerts, breakage only:
+1. NaN, or loss blowing up (>10x its 1k-step running median).
+2. Training loss not decreasing by 10k steps vs the first 1k steps.
+3. 3x-noise validation not improving between 10k and 25k steps.
+4. A machine stalled or dead: no new log line for 20 min.
+
+Information only, every 2.5k steps and at 10k / 25k / 50k: near-goal val, 3x val, held-out bodies, wide vs near loss.
+
+## Selection and readout (fixed before launch)
+
+1. Episode sets: new placing sets s4000000 (selection) and s5000000 (report), same pipeline and checks as s3000000.
+   Nobody inspects s5000000 before the final readout.
+2. Offline guards (safety, reported; never a reason to discard; a failed guard means delivery needs Anushka's OK):
+   held-out generated bodies; 7 new families near-goal median no more than +2.0 mm vs the B-new-size reference
+   (bnew_tail_s0 if B-new itself is unavailable; state which).
+3. Selection on s4000000, Barrett + Wuji, 1 call per step: 6 candidates per seed (60k / 80k / 100k x raw / EMA). Per seed
+   pick the most successes (tie: later step, then raw). The best seed overall is the candidate.
+4. Report on s5000000, Barrett / Wuji / Allegro, 100 episodes each: 4 BW-1 seeds at their chosen snapshot,
+   B-new + tail s0, CF-3S wide s0-s2, CF-3e s0, KITE. Exact McNemar (paired, same episodes), Wilson intervals, failure
+   stages, lag, finger closing after touch.
+5. Success: the candidate is better than B-new + tail s0 on Wuji or Barrett (McNemar p < 0.05), not significantly worse
+   on either, and Allegro not below.
+6. Reading:
+   - wins live and passes guards: new delivery candidate (Anushka decides);
+   - wins live but fails the new-family guard: wide starts still cost new-hand precision at this size; next try the
+     gentler log-uniform 1-8x with 1/m^2 weighting;
+   - does not beat B-new + tail: the fine-tune route is better at this size; continue with stage-2 fine-tunes of
+     B-new + tail.
+7. No reruns, exclusions or changes after results; crashes are reported, not dropped.
+
+## Stop points (Aryan is told; items marked * need his decision)
+
+- * smoke gate fails;
+- * a training alert fires;
+- * GitHub push fails persistently (launch only from a pushed commit);
+- * no Spot capacity for 30 min, or 3 interruptions of one seed;
+- * spend projection above ~$250;
+- * anything that would change the recipe, the episode sets or these rules;
+- informational: launch, probe A results, training done + guards, selection, final report.
+
+## Amendment log
+
+- 2026-12-01 ~04:20 UTC: smoke (a) replaced by (a') (no B-new log or S1 teachers available to us). The CF2-teachers
+  sanity run was dropped: no teachers anywhere. (Aryan.)
+- 2026-12-01 ~04:25 UTC: alerts comparing against CF-3S wide / CF-3e curves replaced by the 4 breakage alerts above.
+  (Aryan.)
+- 2026-12-01 ~04:30 UTC: auto-resume added, with smoke check (e). (Aryan; (e) proposed by the subsession.)

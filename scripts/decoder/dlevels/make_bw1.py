@@ -39,6 +39,7 @@ def make(src, seed, sfx):
     diff = {k for k in set(src) | set(c) if src.get(k) != c.get(k)}
     assert diff <= ALLOWED, diff - ALLOWED
     assert c.get("seed", 0) == seed
+    assert not any(k.startswith("distill") for k in c), "no teachers anywhere in BW-1"
     return c
 
 

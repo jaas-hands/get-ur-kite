@@ -76,6 +76,11 @@ for spec in $RUNS; do
   r=$(out_of "$spec"); c=$(cfg_of "$spec"); extra=()
   case "$spec" in *:*) extra=(--set "total_steps=${spec##*:}" "out_dir=$GETKITE_RUNS/$r");; esac
   if aws s3 ls "$S3/runs/$r/DONE" >/dev/null 2>&1; then status "$r already DONE, skipped"; continue; fi
+  if [ -f "$GETKITE_RUNS/$r/last.pt" ]; then   # auto-resume record (BW-1): time, step, instance, sha16 of the checkpoint resumed
+    rs=$(python -c "import torch,sys; print(torch.load(sys.argv[1], map_location='cpu', weights_only=False)['step'])" "$GETKITE_RUNS/$r/last.pt")
+    echo "$(date -u +%FT%TZ) resume step=$rs instance=$IID type=$ITYPE last_pt_sha16=$(sha256sum "$GETKITE_RUNS/$r/last.pt" | cut -c1-16) commit=$COMMIT" >> "$GETKITE_RUNS/$r/RESUMES.txt"
+    aws s3 cp --quiet "$GETKITE_RUNS/$r/RESUMES.txt" "$S3/runs/$r/RESUMES.txt"; status "$r resuming from step $rs"
+  fi
   python -m getkite.decoder.train_joint --config "configs/decoder/scratch/$c.json" "${extra[@]}" > "$W/$r.log" 2>&1 &
   PID[$r]=$!; status "started $r (config $c ${extra[*]}; pid ${PID[$r]})"
 done
