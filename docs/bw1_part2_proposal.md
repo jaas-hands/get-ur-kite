@@ -153,3 +153,10 @@ fingers-only did nothing and clamped fingers.
 - 2026-12-01 14:23:52 UTC (run log): bw1cl_s2 resumed at step 7130 on i-031488320524e88ae (g6e.xlarge Spot, us-east-1d),
   last.pt sha16 4f140faf47c06d41, commit 121db54 (relaunch 1 of the run; recorded in runs/bw1cl_s2/RESUMES.txt). Same
   instance type, so no fallback was needed.
+- 2026-12-01 ~16:35 UTC: control arm added (borderline Wuji p .065), Aryan's decision, predeclared before any control
+  result. Runs bw1ctl_s2 / bw1ctl_s3 = bw1cl_s2 / _s3 with the unroll off (cl_unroll_k 1; make_bw1_ctl.py asserts only
+  cl_unroll_k and out_dir differ; the 5-test suite's test 1 showed K=1 is bit-identical to a plain fine-tune). Launched from a
+  pushed bw1-train commit when part 3's PF boxes free the 2 GPU slots, one g6e.xlarge each; same watcher, auto-resume, budget.
+  Readout on s7000000 (BW1_JOB=part2), Barrett / Wuji / Allegro x 100, reusing the base, reference and CL rows (same
+  episodes, no reruns). PRIMARY: CL vs control, paired by episode and seed, pooled over s2 + s3, exact McNemar per hand.
+  Secondary: control vs base (extra training alone); Wuji finger closing (never-close count, touch->close); max wrist step.
