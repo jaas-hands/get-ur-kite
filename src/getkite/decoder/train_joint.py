@@ -34,7 +34,8 @@ from .train_scratch import (FrozenPsi, RawContacts, build_bank, evaluate, git_st
 J1_DEFAULTS = dict(contact_weight=1.0, contacts_lr=1e-3, contacts_grad_clip=1.0, contacts_weight_decay=1e-4,
                    base_frame_aug=None, canonical_frame=False, canonical_jitter=None, canonical_origin=False,
                    distill_teachers=None, distill_alpha=0.5, distill_matched=False, distill_groups=None, distill_default=None,
-                   distill_record_groups=None, start_wide_frac=0.0, start_wide_scale=1.0, ema_decay=None)
+                   distill_record_groups=None, start_wide_frac=0.0, start_wide_scale=1.0, ema_decay=None,
+                   snapshot_steps=None, monitor_wide=False)
 
 
 def load_teacher(path, dev):
@@ -380,6 +381,18 @@ def main():
     for k, v in extra.items():
         g = fixed_start(bank, v, cfg["val_start_seed"], **noise)
         extra_sg[k] = type(g)(**{f: getattr(g, f).to(dev) for f in g.__dataclass_fields__})
+    # BW-1 monitoring (docs/bw1_proposal.md; default off): the same fixed evaluation records with the start noise x
+    # start_wide_scale (x3 if unset), own seeded generator as fixed_start, so no training RNG is touched.
+    mon = bool(cfg.get("monitor_wide"))
+    if mon:
+        wscale = float(cfg["start_wide_scale"]) if float(cfg["start_wide_scale"]) > 1 else 3.0
+        wnoise = {k_: v_ * wscale for k_, v_ in noise.items()}
+        mon_sg = {}
+        for k, v in [("val", val)] + list(extra.items()):
+            g = fixed_start(bank, v, cfg["val_start_seed"], **wnoise)
+            mon_sg[k] = type(g)(**{f: getattr(g, f).to(dev) for f in g.__dataclass_fields__})
+        print(f"monitor_wide: x{wscale} start-noise evaluation of val + {len(extra)} extra pools at every eval", flush=True)
+    snaps = sorted(int(x) for x in (cfg.get("snapshot_steps") or []))
     opt = torch.optim.AdamW([{"params": model.decoder.parameters(), "lr": cfg["lr"], "weight_decay": cfg["weight_decay"]},
                              {"params": model.contacts.parameters(), "lr": cfg["contacts_lr"], "weight_decay": cfg["contacts_weight_decay"]}])
     W, Tt = cfg["warmup_steps"], cfg["total_steps"]
@@ -556,7 +569,9 @@ def main():
         if log_now:
             v = out_m["contact_valid"]
             row = {"step": step, "lr": sched.get_last_lr()[0], "lr_contacts": sched.get_last_lr()[1], "train/loss": loss.item(),
-                   "train/motion": lm.item(), **({"train/motion_gt": lm_gt.item(), "train/motion_teacher": lm_t.item()} if lm_t is not None else {}), "train/root": lr_.mean().item(), "train/joint": lj_.mean().item(),
+                   "train/motion": lm.item(), **({"train/motion_near_ex": float((lr_ + lj_)[~wide].mean()) if (~wide).any() else float("nan"),
+                                                  "train/motion_wide_ex": float((lr_ + lj_)[wide].mean()) if wide.any() else float("nan"),
+                                                  "train/wide_frac": float(wide.float().mean())} if mon and wide is not None else {}), **({"train/motion_gt": lm_gt.item(), "train/motion_teacher": lm_t.item()} if lm_t is not None else {}), "train/root": lr_.mean().item(), "train/joint": lj_.mean().item(),
                    "train/contact": CL["total"].item(), "train/contact_pos": CL["pos"].item(), "train/contact_normal": CL["normal"].item(),
                    "train/contact_exist": CL["exist"].item(), "train/contact_weighted": cfg["contact_weight"] * CL["total"].item(),
                    "grad/decoder": float(gn_d), "grad/contacts": float(gn_c), "grad/contacts_from_motion": g_motion_contacts,
@@ -595,6 +610,21 @@ def main():
                                 "set_config": scfg.to_dict(), "kind": "joint_contact_get", "weights": "ema",
                                 "selected_on": "val macro success, then macro contact_mm (EMA weights)"}, tmp)
                     os.replace(tmp, out / "ema_best.pt")
+            if mon:  # evaluation only: x3 start noise on the same records (raw, and EMA if tracked)
+                for who, m_ in [("eval_wide", evm)] + ([("eval_ema_wide", evm_ema)] if ema is not None else []):
+                    res_w = {}
+                    for k, v_ in [("val", val)] + list(extra.items()):
+                        r_ = evaluate(m_, psi, bank, v_, mon_sg[k], cfg, families)
+                        res_w |= r_ if k == "val" else {f"{k}:{m}": x for m, x in r_.items()}
+                    log.write(json.dumps({"step": step, who: res_w}) + "\n"); log.flush()
+                    print(json.dumps({"step": step, f"{who}/all/model/contact_mm": round(res_w["all/model/contact_mm"], 3)}), flush=True)
+        if step in snaps:  # BW-1 snapshots (default off): raw and EMA weights at the listed steps, kept
+            save(out / f"snap_{step}_raw.pt", {"weights": "raw"})
+            if ema is not None:
+                tmp = out / f"snap_{step}_ema.pt.tmp"
+                torch.save({"model": ema.state_dict(), "step": step, "config": cfg, "model_config": mc.to_dict(),
+                            "set_config": scfg.to_dict(), "kind": "joint_contact_get", "weights": "ema"}, tmp)
+                os.replace(tmp, out / f"snap_{step}_ema.pt")
         if step % cfg["ckpt_every"] == 0:
             save(out / "last.pt")
     save(out / "last.pt")
