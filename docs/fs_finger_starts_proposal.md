@@ -1,0 +1,113 @@
+# FS: from-scratch BW-1 with finger starts (predeclared, 2026-12-02)
+
+Written before any FS code, test or run exists. Anushka gave her go for the port, the tests and the runs; Aryan approved
+the plan ("send the from-scratch reply as drafted"). NO training run is launched until BOTH (i) Aryan's own OK for the
+compute and (ii) the wide-share decision from the NH stage-2 readout (below). Until then: port and tests only.
+Amendments are appended at the end with time and reason.
+
+## Question
+
+BW-1 (docs/bw1_proposal.md) trains wide wrist + finger starts around the goal. Exp 6 (Anushka) and the CTL mechanism
+readouts point at finger starts that are far from the goal (open hand, or more closed than the goal) as a separate
+ingredient. FS asks whether BW-1 trained from scratch with such finger starts closes better live, at no cost elsewhere.
+
+## Base (unchanged)
+
+BW-1 at bw1-train `23a5b00`: `src/getkite/decoder/train_joint.py` and `configs/decoder/scratch/bw1_hf{,_s1,_s2,_s3}.json`
+(made by `scripts/decoder/dlevels/make_bw1.py`): B-new size and data, from scratch, distillation off,
+`start_wide_frac` 0.5, `start_wide_scale` 3.0, `ema_decay` 0.999, `monitor_wide` true, 100k steps, batch 256, lr 3e-4,
+warmup 500. Every FS config = the BW-1 config of the same seed, changed only by the keys below.
+
+## Finger starts (the only change)
+
+On a fraction of training examples the start's FINGER coordinates `qc1` are replaced; the wrist start (`R1`, `t1`) and the
+goal (`qcg`, `Rg`, `tg`) are unchanged. As in Anushka's implementation the finger start is applied AFTER the tail / wide
+blocks, from the start as drawn so far, with its own draws: a finger start can sit on top of a wide (3x) wrist start
+("independent of the wide starts" means exactly that).
+
+- One finger-start mask at 30 % (`start_open_frac` 0.30, her key: her `open_fingers` draws it), split 50 / 50 by a
+  further per-example draw (`start_open_sym_share` 0.5): one half keeps her opened start, the other half gets the
+  symmetric start instead. Never both on one example.
+- Her rule (`open_fingers`, Anushka's commit `4f74016`, ported verbatim with her keys and defaults: `start_open_frac`,
+  `start_open_max` 0.5, `start_open_flat_prob` 0.5, `start_open_weight` "inv_mult"): per example opened ~ U < frac,
+  f ~ U[0, `start_open_max`], flat ~ U < `start_open_flat_prob`; target = the flat hand (q = 0 clamped to the limits) if
+  flat, else a uniform-random configuration within the limits; q1 <- clamp(q1 + f (target - q1)) on the active joints
+  (`rec.active` & valid coordinates) of opened examples; everything else unchanged.
+- Symmetric rule (ours), on the other half of the mask: per active joint j, independently, d_j ~ U[`start_open_sym_lo`,
+  `start_open_sym_hi`] = U[-0.10, +0.25]; s_j = sign(q_flat_j - q1_j), q_flat = 0 clamped to [lower_j, upper_j]
+  (s_j = 0 when |q_flat_j - q1_j| < 1e-6: that joint is not displaced); q1_j <- clamp(q1_j + s_j d_j (upper_j - lower_j)).
+  d > 0 moves toward the flat (open) hand, d < 0 away from it (the closed side, up to 10 % of the range). q1 = the start
+  as drawn before the finger start, as in her rule.
+- m = HER definition, for both halves (main session, 2026-12-01): the RMS over the active joints of the start offset from
+  the goal in units of KITE's joint noise x range, m = max(1, sqrt(mean_j ((q1_j - qg_j) / (joint_frac x range_j))^2)),
+  computed on the final finger start (opened or symmetric). The exact expression is copied from `4f74016`
+  (`dj`, `mj` in her loop) and logged in the Amendment log before any run.
+- Weight 1/m (her "inv_mult") on the finger-joint term only, for finger-start examples (her `weight_j` argument of
+  `residual_loss`: per = lr + lj x weight_j, times the tail weight if any); the root term keeps weight 1; examples without
+  a finger start have weight 1.
+- Random draws: her function and the split / symmetric draws use their own CPU generator, seeded seed + 3000 + step,
+  instead of her `sgen` (so arm F keeps exactly the wrist / wide draw sequence of its BW-1 control, which helps the
+  pairing). Her function itself is unchanged; test (b) checks it draw for draw against `4f74016` on a fixed generator.
+- Default off: `start_open_frac` 0 -> no draw at all, so flag-off training is bit-identical to `23a5b00` (test a).
+- Her setup assert uses the key `unroll_k`; ours is `cl_unroll_k` (BW-1 part 2): adapted to `cl_unroll_k == 1`.
+- As in her loop, opened examples are added to the `wide` mask that selects ground-truth targets in the teacher term
+  (no effect here: no teachers) and that splits the `monitor_wide` near / wide training-loss logs (logging only).
+- Logging: the finger-start examples' weighted loss is logged separately (`train/fs`, `train/fs_n`, `train/fs_open_n`).
+
+## Arms, seeds, wide share
+
+- Arm F: finger starts as above + BW-1's wide share (50 % at 3x). Seeds s0-s3; seed k paired with BW-1 seed k.
+- Wide-share rule (fixed now): if the NH stage-2 primary P1 (docs/newhand_live_proposal.md, extender) shows BW-1
+  significantly WORSE than bnew_tail_s0 on the new hands (Holm-adjusted p < 0.05, BW-1 lower), a third arm F30 is added:
+  finger starts + 30 % of starts at 3x (`start_wide_frac` 0.3), same seeds s0-s3. Otherwise only arm F runs.
+- Controls: the existing BW-1 100k raw checkpoints (`runs/bw1_hf{,_s1,_s2,_s3}/snap_100000_raw.pt`) IF test (f) passes;
+  otherwise fresh controls (flag-off configs, same seeds) are trained with the arms.
+- Checkpoint fixed in advance: final 100k raw. 25k / 50k / 60k / 80k raw and EMA are report-only
+  (`snapshot_steps` [25000, 50000, 60000, 80000, 100000]).
+- Configs: `configs/decoder/scratch/fs_hf{,_s1,_s2,_s3}.json` (`start_open_frac` 0.30, `start_open_sym_share` 0.5;
+  `fs30_hf*` for F30), made by
+  `scripts/decoder/dlevels/make_fs.py` from the BW-1 configs; `out_dir` `${GETKITE_RUNS}/fs_hf{,_s1,...}`.
+- Compute: 4 (or 8) runs on g6e.xlarge only (as BW-1); cost estimated and sent with the launch request.
+
+## Tests (CPU box unless stated; any failure = stop and report, nothing tuned to pass)
+
+- (a) Flag-off: training losses equal to `23a5b00` over 200 steps (same config, same seed, CPU).
+- (b) Her rule: opened-start draws equal to `4f74016` on a fixed generator; reference = her function as given in the diff,
+  copied into the test file.
+- (c) The weight applies to the finger-joint term only: root term and examples without a finger start unchanged; joint term
+  scaled by 1/m per example.
+- (d) Resume equality: N steps straight = N/2 steps, save, resume, N/2 steps (checkpoints and losses identical).
+- (e) Symmetric rule: displacements within [-0.10, +0.25] x range, sign convention (toward / away from flat), clamping at
+  the limits, joints at the flat value and inactive joints untouched, wrist and goal untouched, finger-start share ~0.30
+  split ~0.15 / 0.15 on 100k draws, never both rules on one example, m as specified.
+- (f) Control validity: flag-off port, first 1k steps vs BW-1's own logged losses (`runs/bw1_hf*/log.jsonl`, steps
+  100-1000: train/loss, train/root, train/joint): max relative difference <= 1e-3. BW-1 trained on L40S, so (f) runs on
+  one g6e.xlarge (a test, not a training run; ~10 min). Pass -> the BW-1 100k raw checkpoints are the controls;
+  fail -> fresh controls (reported).
+
+## Readout (REPORT ONLY: no pass / fail line; Anushka decides)
+
+- Fresh episode sets, unseen by both projects, made with the fresh-set pipeline after the FS finals exist, validated and
+  uploaded uninspected:
+  s12000000 (100 placing episodes; Barrett, Wuji, Allegro) and s12100000 (Wuji's second 100: Wuji 200 per seed).
+  Never touched before the FS readout; runner guard `BW1_JOB=fs` -> s12000000 (B / W / A) and s12100000 (Wuji) only.
+  s10000000 / s10100000 are not FS sets (s10000000 is reserved for the exp-6 confirmation set). The final-claim set
+  (Anushka's rule) is not part of FS: unnamed and ungenerated here.
+- Each arm vs its paired control: exact McNemar, paired by (set, episode); pooled over seeds as the main view, per seed
+  alongside. Wilson intervals. CTL.md mechanism table (touch -> close, never-close, max flex after touch, failure stages,
+  overshoot flags); Allegro broken down by failure stage.
+- Reference rows: bnew_tail_s0, bnew_tail_s0_wrist15 (wrist-only alpha 1.5), KITE, CF-3e s0.
+- Finals (100k raw) of every arm on the NH stage-2 hands (s8000000), report only.
+- Offline, report only: Anushka's exp-5 close-from-open and hold-at-goal evaluations at 25k / 50k / final (her code, as
+  forwarded); a closed-side check (starts more closed than the goal: does the prediction open back toward the goal?);
+  the finger-start loss curve (`train/fs`).
+- Finals to Anushka as before: weights + config + sha256 (slim copies with original and slim sha256).
+
+## Operations
+
+- Order: plan doc (this file) pushed first; then port + tests; report the tests and a launch-ready config set; WAIT for
+  Aryan's compute OK and the NH stage-2 wide-share decision. Lower priority than NH stages 1 / 2 / 2b and s9100000.
+- Rules as for BW-1: launch only from pushed commits; g6e.xlarge only; watcher with credentials checked; auto-resume;
+  no reruns / exclusions after results; crashes reported.
+
+## Amendment log
