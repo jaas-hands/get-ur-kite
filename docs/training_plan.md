@@ -250,7 +250,16 @@ Allegro fallback skips gates G1–G4 and starts at the baselines.
     16k: 10.4–10.9 mm). Trained per hand, the machines agree: B4 within 0.1 mm (7.14 / 6.51 / 6.52 / 6.76), G4 6.86.
     Zero-shot transfer of a KITE head is fragile, down to its surface template; **the report uses the cluster's
     numbers throughout** and states this.
-  - Still open: CF-3e (the delivered GET decoder) scored with the same metrics on the same test files.
+  - **CF-3e (the delivered GET decoder, seed 0) on the same test files** (Dec 1, laptop; team `main` @ `0c43467`,
+    `scripts/decoder/predict_j1.py` from the stored start poses, checkpoint SHA256 verified; predictions in
+    `outputs/cf3e_s0_kite_code/`): finger_subset **8.60 mm / 36.7 %**, joint_count **8.41 / 38.6 %**, geometry
+    **8.33 / 39.8 %**, combined **8.54 / 37.1 %**; val 8.62 / 35.7 % (the team's benchmark: 8.61). Scored with our
+    `contact_metrics` the predictions give the same numbers (at most 0.002 mm per hand; no movement identical), so
+    the columns are comparable. The checkpoint stores KITE paths of Anushka's machine; a wrapper maps them to
+    `$KITE_ROOT` without touching the checkpoint. Per hand on the 12 B3 hands, CF-3e zero-shot beats B3 at 16k on 11
+    and ties on I3-M3-R2-T2_g0 (8.40 vs 8.41); B4 beats CF-3e by 1.1–3.5 mm on its 4 hands (worst: combined
+    I0-M0-R2-T2_g1, 10.23 vs 6.72). CF-3e is multi-family (48 LEAP hands in training); the earlier LEAP-only GET
+    reached ~7.5 mm. Seeds 1 and 2 not scored yet.
 - **Scale:** KITE's budget is 1M examples per hand; its buffer is ~18 GB in RAM (369 MB per 20k), so the
   full run is a cluster job. Generation runs at ~380 examples/s (1M ≈ 45 min).
 
