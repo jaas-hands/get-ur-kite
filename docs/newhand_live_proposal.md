@@ -328,3 +328,17 @@ decide which seeds come here. Our side runs only the live gate as she specified,
   - Guard: exp6 -> s8000000 on barrett / wuji / allegro ONLY (s9000000 and s9100000 removed); newhand -> s8000000 on the 7
     external hands + the 3 recorded LEAP bodies only. The exp6 readout runs without --extra-root (the option stays, unused).
   - With gen-s91 cancelled, nhs1 is launched straight after gen-s8-s9 (s8000000 complete, above).
+
+- 2026-12-01 ~23:50 UTC, DECISION by Aryan (relayed by the coordinator), logged before any exp-6 result. Aryan's words:
+  "yes generate it" - this REVERSES the s9100000 stop (entry ~23:10 above), at Anushka's request, before any exp-6 live
+  result.
+  - s9100000 is generated with the same fresh-set pipeline and the fixed gen script (waits for the generation PIDs only),
+    one CPU box, validated and uploaded uninspected (sha256 + validator verdict only). NH stage 1 has priority on the quota.
+  - Exp 6 = Barrett / Allegro on s8000000 x 100; Wuji on s8000000 + s9100000 = 200 per seed, paired by set and episode
+    (readout --extra-root wuji=<dir>:9100000). Report only, as logged.
+  - Guard: exp6 -> s8000000 on barrett / wuji / allegro, s9100000 on wuji only; newhand unchanged (s8000000, 7 external
+    hands + 3 LEAP bodies). s9000000 stays unused.
+  - Checked from primary sources at ~23:52 UTC: nothing has been run on s8000000 on any hand. S3 holds only the set itself
+    (data/getkite_data/kite_fresh_s8000000/) and its generation logs (checks/gen-s8-s9/s8000000/logs); no runs / scores.
+    Locally only sha256 / structure checks were done on it; the only local NH runs are 3 smoke tests on KITE's shipped set
+    (object_suite_main_paper_contacts_v1_test.pt, episode 5).
