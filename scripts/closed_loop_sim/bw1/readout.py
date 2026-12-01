@@ -6,6 +6,8 @@ episode as the lag reference. Crashes are listed and left out of every test, nev
       rows bw1_s<k>_<60k|80k|100k>_<raw|ema>, Barrett + Wuji. Per seed: most successes (Barrett + Wuji summed); tie -> later
       step, then raw. Candidate: the seed whose chosen snapshot has the most successes (same ties, then lower seed).
       Writes SELECT.md and selection.json.
+  part2 (s7000000):     python readout.py part2 --out-root OUT --report P2.md --pairs CL1:BASE1 CL2:BASE2 --title ...
+      pooled CL vs base exact McNemar per hand (primary), each CL vs its base / wrist-only alpha 1.5 / bnew_tail_s0.
   report (s5000000):    python readout.py report --out-root OUT --report REPORT.md --rows ROW ... --ref bnew_tail_s0
                           --candidate ROW
       per hand: success, Wilson 95 %, exact McNemar of every row vs the reference (paired, same episodes), failure stages,
@@ -114,14 +116,52 @@ def report(a):
     print("\n".join(md))
 
 
+def part2(a):
+    """Part 2 (docs/bw1_part2_proposal.md, s7000000): PRIMARY = CL vs its base, paired by episode and base, pooled over the 2
+    runs (--pairs CL:BASE CL:BASE), exact McNemar per hand. Better on Barrett or Wuji (p < 0.05) and not significantly worse on
+    any hand. Secondary: each CL run vs the wrist-only alpha 1.5 reference row (--ref2), plus the per-row table."""
+    R = a.out_root / "runs"; md = [f"# {a.title}", ""]; crashed = []; res = {}; per_run = []
+    pairs = [x.split(":") for x in a.pairs]
+    rows = list(dict.fromkeys([r for p in pairs for r in p] + a.rows + [a.ref, a.ref2, "kite"]))
+    for h in a.hands:
+        G = {}
+        for row in rows:
+            G[row], c = load(R, h, row); crashed += [f"{h} {x}" for x in c]
+            per_run += [{"hand": h, "row": row, "episode": e, **{k: v for k, v in m.items() if k != "cb"}} for e, m in G[row].items()]
+        md += table(h, G, rows)
+        n10 = n01 = n = ka = kb = 0
+        for cl, base in pairs:
+            nn, x, y, b10, b01, _ = paired(G[cl], G[base]); n += nn; ka += x; kb += y; n10 += b10; n01 += b01
+        p = PA.mcnemar(n10, n01); res.setdefault(h, {})["primary"] = {"pairs": n, "cl_ok": ka, "base_ok": kb, "n10": n10, "n01": n01, "p": p}
+        md += ["", f"PRIMARY (pooled CL vs base, {n} pairs): CL ok {ka}, base ok {kb}, n10 {n10}, n01 {n01}, exact McNemar p = {p:.4g}", "",
+               "Per run and secondary (exact McNemar, paired episodes):", "", "| comparison | n | a ok | b ok | n10 | n01 | p |", "|---|---|---|---|---|---|---|"]
+        for cl, base in pairs:
+            for other in (base, a.ref2, a.ref):
+                nn, x, y, b10, b01, pp = paired(G[cl], G[other]); res[h][f"{cl}_vs_{other}"] = {"n": nn, "a_ok": x, "b_ok": y, "n10": b10, "n01": b01, "p": pp}
+                md.append(f"| {cl} vs {other} | {nn} | {x} | {y} | {b10} | {b01} | {pp:.4g} |")
+        md.append("")
+    P = {h: res[h]["primary"] for h in res}
+    better = any(P[h]["p"] < 0.05 and P[h]["cl_ok"] > P[h]["base_ok"] for h in ("barrett", "wuji") if h in P)
+    worse = any(P[h]["p"] < 0.05 and P[h]["cl_ok"] < P[h]["base_ok"] for h in P)
+    md += ["## Primary decision (CL vs base, pooled)", "", f"- better on Barrett or Wuji (p < 0.05): {better}",
+           f"- significantly worse on any hand: {worse}", f"- PRIMARY PASS: {better and not worse}", "", "## Crashes", ""] + ([f"- {x}" for x in crashed] or ["- none"])
+    res["decision"] = {"better": better, "worse_any": worse, "pass": better and not worse}
+    a.report.write_text("\n".join(md) + "\n"); json.dump(res | {"crashed": crashed}, open(a.report.with_suffix(".json"), "w"), indent=1, default=float)
+    with open(a.report.parent / "per_run.csv", "w", newline="") as f:
+        if per_run:
+            w = csv.DictWriter(f, fieldnames=list(per_run[0].keys())); w.writeheader(); w.writerows(per_run)
+    print("\n".join(md))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=["select", "report"]); ap.add_argument("--out-root", type=Path, required=True)
+    ap.add_argument("mode", choices=["select", "report", "part2"]); ap.add_argument("--out-root", type=Path, required=True)
     ap.add_argument("--report", type=Path, required=True); ap.add_argument("--rows", nargs="*", default=[])
     ap.add_argument("--ref", default="bnew_tail_s0"); ap.add_argument("--candidate", default=None)
     ap.add_argument("--hands", nargs="+", default=["barrett", "wuji", "allegro"]); ap.add_argument("--title", default="BW-1 report (s5000000)")
+    ap.add_argument("--pairs", nargs="*", default=[]); ap.add_argument("--ref2", default="bnew_tail_s0_wrist15")
     a = ap.parse_args()
-    (select if a.mode == "select" else report)(a)
+    {"select": select, "report": report, "part2": part2}[a.mode](a)
 
 
 if __name__ == "__main__":
