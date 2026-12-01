@@ -136,3 +136,10 @@ Information only, every 2.5k steps and at 10k / 25k / 50k: near-goal val, 3x val
   s5000000 only for the final BW-1 report; s6000000 / s7000000 only for the part-2 readout; loader or adapter checks only
   on s3000000 or the shipped episodes. Enforced by the sim runner guard (scripts/closed_loop_sim/bw1/one.sh, BW1_JOB).
   Prompted by a one-episode s6000000 exposure (part-2 Amendment log).
+- 2026-12-01 ~13:03 UTC: Aryan's decision: 100k raw for every seed, replacing snapshot selection; made after the s4000000
+  selection results, before any s5000000 BW-1 result was seen; previously chosen snapshots kept as report-only rows if run.
+  The s5000000 report gets BW-1 s0-s3 at 100k raw (Barrett / Wuji / Allegro x 100); primary candidate = the best seed at
+  100k raw by s4000000 selection success (Barrett + Wuji): seed 2 (106; s3 102, s0 96, s1 94); the primary test and
+  success rule are unchanged. The chosen-snapshot rows (s0 100k EMA, s1 60k EMA, s2 80k raw, s3 80k raw) were in flight
+  on the report box (~230 of 300 per row synced at 13:03) and finish as report-only rows. Part 2: the base rule stays,
+  within 100k raw; the BW-1 branch bases are seeds 2 and 3 at 100k raw (supersedes the seed 1 / seed 3 tie-break).

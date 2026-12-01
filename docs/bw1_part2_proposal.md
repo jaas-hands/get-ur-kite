@@ -107,3 +107,23 @@ fingers-only did nothing and clamped fingers.
   checks only on s3000000 or the shipped episodes. Enforced by the sim runner guard (bw1/one.sh: BW1_JOB).
 - 2026-12-01 ~10:15 UTC: tests rerun from 345a6d2 (after Spot reclaims at 08:5x and a second relaunch): all five PASS
   (checks/bw1cl-tests/345a6d2.../). The fine-tune waits for Aryan's explicit go (test 3 failed once).
+- 2026-12-01 ~12:56 UTC (Aryan's decision): (1) GO for the part-2 fine-tune (tests from 345a6d2 all pass). (2) The readout
+  set is s7000000; s6000000 is retired (its EXPOSURE.md kept). s7000000 was generated 09:41-11:37 UTC with the same
+  pipeline, validated and uploaded uninspected; the sim runner guard is narrowed to part2 -> s7000000 only. (3) Base model
+  by the plan's fixed rule, applied right after BW-1's s5000000 readout (not overridden). If the BW-1 branch applies, the
+  between-seed tie for the second seed (s2 and s3, 107 each on s4000000) is broken by a rule to be relayed by Aryan's main
+  session before launch.
+- 2026-12-01 ~12:57 UTC: between-seed tie-break, Aryan's decision, fixed before any s5000000/s7000000 result: if the BW-1
+  branch applies, the second base is the tied seed with the higher Wuji success on s4000000, i.e. seed 3 (45 vs 36). Bases
+  would then be seed 1 (60k EMA) and seed 3 (80k raw).
+- 2026-12-01 ~13:03 UTC: Aryan's decision: 100k raw for every seed, replacing snapshot selection; made after the s4000000
+  selection results, before any s5000000 BW-1 result was seen; previously chosen snapshots kept as report-only rows if run.
+  The s5000000 report gets BW-1 s0-s3 at 100k raw (Barrett / Wuji / Allegro x 100); primary candidate = the best seed at
+  100k raw by s4000000 selection success (Barrett + Wuji): seed 2 (106; s3 102, s0 96, s1 94); the primary test and
+  success rule are unchanged. The chosen-snapshot rows (s0 100k EMA, s1 60k EMA, s2 80k raw, s3 80k raw) were in flight
+  on the report box (~230 of 300 per row synced at 13:03) and finish as report-only rows. Part 2: the base rule stays,
+  within 100k raw; the BW-1 branch bases are seeds 2 and 3 at 100k raw (supersedes the seed 1 / seed 3 tie-break).
+- 2026-12-01 ~13:25 UTC: fine-tune configs for both branches written before the s5000000 readout (make_bw1_cl.py):
+  BW-1 branch bw1cl_s2 / bw1cl_s3 (init bw1_hf_s2 / _s3 snap_100000_raw, fine-tune seed = base seed 2 / 3); B-new branch
+  bnewcl_ft0 / bnewcl_ft1 (init bnew_tail_s0/best.pt, fine-tune seeds 0 / 1). Only the branch the rule picks is launched.
+  Gap-fill (not a plan change): in the BW-1 branch the fine-tune seed is the base's seed.
