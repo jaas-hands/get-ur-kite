@@ -8,6 +8,8 @@ episode as the lag reference. Crashes are listed and left out of every test, nev
       Writes SELECT.md and selection.json.
   part2 (s7000000):     python readout.py part2 --out-root OUT --report P2.md --pairs CL1:BASE1 CL2:BASE2 --title ...
       pooled CL vs base exact McNemar per hand (primary), each CL vs its base / wrist-only alpha 1.5 / bnew_tail_s0.
+  part3 (s7000000):     same as part2 with --pairs PF:BASE ...; decision = REACH KEPT (pooled PF not significantly worse
+      than its base on any hand); the precision criterion is the offline guard (bw1_guards.py).
   report (s5000000):    python readout.py report --out-root OUT --report REPORT.md --rows ROW ... --ref bnew_tail_s0
                           --candidate ROW
       per hand: success, Wilson 95 %, exact McNemar of every row vs the reference (paired, same episodes), failure stages,
@@ -143,9 +145,15 @@ def part2(a):
     P = {h: res[h]["primary"] for h in res}
     better = any(P[h]["p"] < 0.05 and P[h]["cl_ok"] > P[h]["base_ok"] for h in ("barrett", "wuji") if h in P)
     worse = any(P[h]["p"] < 0.05 and P[h]["cl_ok"] < P[h]["base_ok"] for h in P)
-    md += ["## Primary decision (CL vs base, pooled)", "", f"- better on Barrett or Wuji (p < 0.05): {better}",
-           f"- significantly worse on any hand: {worse}", f"- PRIMARY PASS: {better and not worse}", "", "## Crashes", ""] + ([f"- {x}" for x in crashed] or ["- none"])
-    res["decision"] = {"better": better, "worse_any": worse, "pass": better and not worse}
+    if a.mode == "part3":  # docs/bw1_part3_proposal.md: REACH KEPT = PF pooled not significantly worse than its base on any hand
+        md += ["## Live criterion (PF vs base, pooled): REACH KEPT", "", f"- significantly worse on any hand: {worse}",
+               f"- REACH KEPT: {not worse}", "- (PRECISION: the offline new-family guard, reported separately)", "", "## Crashes", ""]
+        res["decision"] = {"worse_any": worse, "reach_kept": not worse}
+    else:
+        md += ["## Primary decision (CL vs base, pooled)", "", f"- better on Barrett or Wuji (p < 0.05): {better}",
+               f"- significantly worse on any hand: {worse}", f"- PRIMARY PASS: {better and not worse}", "", "## Crashes", ""]
+        res["decision"] = {"better": better, "worse_any": worse, "pass": better and not worse}
+    md += [f"- {x}" for x in crashed] or ["- none"]
     a.report.write_text("\n".join(md) + "\n"); json.dump(res | {"crashed": crashed}, open(a.report.with_suffix(".json"), "w"), indent=1, default=float)
     with open(a.report.parent / "per_run.csv", "w", newline="") as f:
         if per_run:
@@ -155,13 +163,13 @@ def part2(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=["select", "report", "part2"]); ap.add_argument("--out-root", type=Path, required=True)
+    ap.add_argument("mode", choices=["select", "report", "part2", "part3"]); ap.add_argument("--out-root", type=Path, required=True)
     ap.add_argument("--report", type=Path, required=True); ap.add_argument("--rows", nargs="*", default=[])
     ap.add_argument("--ref", default="bnew_tail_s0"); ap.add_argument("--candidate", default=None)
     ap.add_argument("--hands", nargs="+", default=["barrett", "wuji", "allegro"]); ap.add_argument("--title", default="BW-1 report (s5000000)")
     ap.add_argument("--pairs", nargs="*", default=[]); ap.add_argument("--ref2", default="bnew_tail_s0_wrist15")
     a = ap.parse_args()
-    {"select": select, "report": report, "part2": part2}[a.mode](a)
+    {"select": select, "report": report, "part2": part2, "part3": part2}[a.mode](a)
 
 
 if __name__ == "__main__":
