@@ -39,7 +39,35 @@ J1_DEFAULTS = dict(contact_weight=1.0, contacts_lr=1e-3, contacts_grad_clip=1.0,
                    # BW-1 part 2 CL-FT (docs/bw1_part2_proposal.md), all inert by default (cl_unroll_k=1, init_ckpt=None)
                    init_ckpt=None, cl_unroll_k=1, cl_unroll_frac=0.5, cl_ctrl_pos=(0.50, 0.75), cl_ctrl_rot=(0.15, 0.35),
                    cl_rot_cap_deg=5.0, cl_ctrl_fingers=(0.20, 0.45), cl_goal_xyz_mm=9.0, cl_goal_rot_deg=3.0,
-                   cl_phase_probs=(0.3, 0.2, 0.5), cl_weight=1.0)
+                   cl_phase_probs=(0.3, 0.2, 0.5), cl_weight=1.0,
+                   # BW-1 part 3 PF (docs/bw1_part3_proposal.md): CF-3h tail starts ported from extender (ba7bafe, 07952d5)
+                   start_tail_frac=None, start_tail_max_mult=8.0, start_tail_weight="inv_mult2")
+
+
+# Ported verbatim from extender-getting-kite-universal (373f97e; introduced in ba7bafe) for BW-1 part 3.
+def draw_start_tail(bank, rb, gen, noise, frac, max_mult):
+    """Tail-start fine-tune (docs/cf3h_tail_finetune.md): per TRAINING example the start is drawn with KITE's noise (prob
+    1 - frac) or with every noise scale multiplied by m ~ log-uniform[1, max_mult] (prob frac), one m per example. Same draw
+    order as multifamily.draw_start, so frac=0 reproduces draw_start exactly for the same generator; the tail mask and the
+    scales use further draws of the same generator. -> (StartGoal, per-example mult (B,), 1 = KITE noise)."""
+    from .multifamily import J_MAX, StartGoal, euler_xyz_to_matrix
+    rec = rb
+    dev, N = rec.t2.device, len(rec)
+    rnd = lambda *s: torch.randn(*s, generator=gen, device="cpu").to(dev)  # noqa: E731
+    n_t, n_e, n_q = rnd(N, 3), rnd(N, 3), rnd(N, J_MAX)
+    tail = torch.rand(N, generator=gen) < frac
+    m = torch.where(tail, torch.exp(torch.rand(N, generator=gen) * math.log(max_mult)), torch.ones(N)).to(dev)
+    t1 = rec.t2 + n_t * noise["xyz_std"] * m[:, None]
+    e = rec.e2 + n_e * math.radians(noise["rot_std_deg"]) * m[:, None]
+    e = torch.remainder(e + math.pi, 2 * math.pi) - math.pi
+    R1 = euler_xyz_to_matrix(e)
+    r = rec.r
+    cl, cu = bank.coords_of(r, bank.lower[r]), bank.coords_of(r, bank.upper[r])
+    cv = bank.coord_valid[r]
+    q1 = rec.qc2 + n_q * noise["joint_frac"] * (cu - cl) * m[:, None]
+    q1 = torch.where(cv, torch.minimum(torch.maximum(q1, cl), cu), 0.0)
+    qg = torch.where(rec.active & cv, rec.qc2, q1)
+    return StartGoal(q1, t1, R1, qg, rec.t2, rec.R2), m
 
 
 def load_teacher(path, dev):
@@ -534,10 +562,20 @@ def main():
 
     t_last, n_last = time.time(), 0
     model.train()
+    tail_frac = float(cfg.get("start_tail_frac") or 0.0)  # BW-1 part 3; 0 / None = off (draw_start as before)
+    if tail_frac:
+        assert cfg["start_wide_frac"] == 0 and K_cl == 1 and teachers is None, "PF: tail starts only (no wide mix, unroll or teachers)"
+        assert 0 < tail_frac < 1 and float(cfg["start_tail_max_mult"]) > 1 and cfg["start_tail_weight"] in ("inv_mult2", "inv_mult", "none")
+        print(f"tail starts: frac {tail_frac} at log-uniform [1, {cfg['start_tail_max_mult']}]x KITE noise {noise}; loss weight "
+              f"{cfg['start_tail_weight']}", flush=True)
     while step < Tt and not stop["flag"]:
         idx = sampler.sample(cfg["batch_size"]).to(dev)
         rb = train.index(idx)
-        sg = draw_start(bank, rb, sgen, **noise)
+        mult = None
+        if tail_frac:  # BW-1 part 3 (ported CF-3h tail): KITE-noise starts, a fraction at log-uniform [1, max]x (one m per example)
+            sg, mult = draw_start_tail(bank, rb, sgen, noise, tail_frac, float(cfg["start_tail_max_mult"]))
+        else:
+            sg = draw_start(bank, rb, sgen, **noise)
         wide = None
         if cfg["start_wide_frac"] > 0:  # lag robustness (docs/lag_robustness_proposal.md): a fraction of starts drawn wider
             sgw = draw_start(bank, rb, sgen, **{k_: v_ * cfg["start_wide_scale"] for k_, v_ in noise.items()})
@@ -566,7 +604,12 @@ def main():
             sg = type(sg)(**{**{k: getattr(sg, k) for k in sg.__dataclass_fields__}, **upd})
         out_m = model(bank_tr, r_tr, sg.qc1, sg.R1, sg.t1, z)
         tr_root, tr_j = target_residuals(bank_tr, r_tr, sg.qc1, sg.R1, sg.t1, sg.qcg, sg.Rg, sg.tg, mc)
-        lm, lr_, lj_ = residual_loss(out_m, tr_root, tr_j, bank_tr.coord_valid[r_tr], fam_tr[r_tr], len(families))
+        w_ex = None
+        if tail_frac and cfg["start_tail_weight"] == "inv_mult2":  # as extender: 1/m^2 (squared residuals in KITE units)
+            w_ex = 1.0 / mult ** 2
+        elif tail_frac and cfg["start_tail_weight"] == "inv_mult":
+            w_ex = 1.0 / mult
+        lm, lr_, lj_ = residual_loss(out_m, tr_root, tr_j, bank_tr.coord_valid[r_tr], fam_tr[r_tr], len(families), w_ex)
         lm_gt = lm_t = None
         if teachers is not None:
             td_root, td_j = distill_targets(teachers, bank, bank_tr, rb.r, r_tr, sg_nat, sg, Qb if canon else None, z, mc, tmatch, tassign,
@@ -625,7 +668,8 @@ def main():
         if log_now:
             v = out_m["contact_valid"]
             row = {"step": step, "lr": sched.get_last_lr()[0], "lr_contacts": sched.get_last_lr()[1], "train/loss": loss.item(),
-                   "train/motion": lm.item(), **cl_log, **({"train/motion_near_ex": float((lr_ + lj_)[~wide].mean()) if (~wide).any() else float("nan"),
+                   "train/motion": lm.item(), **cl_log, **({"train/tail_frac": float((mult > 1).float().mean()), "train/tail_mult_mean": float(mult.mean()),
+                                                            "train/tail_weight_mean": float(w_ex.mean()) if w_ex is not None else 1.0} if mult is not None else {}), **({"train/motion_near_ex": float((lr_ + lj_)[~wide].mean()) if (~wide).any() else float("nan"),
                                                   "train/motion_wide_ex": float((lr_ + lj_)[wide].mean()) if wide.any() else float("nan"),
                                                   "train/wide_frac": float(wide.float().mean())} if mon and wide is not None else {}), **({"train/motion_gt": lm_gt.item(), "train/motion_teacher": lm_t.item()} if lm_t is not None else {}), "train/root": lr_.mean().item(), "train/joint": lj_.mean().item(),
                    "train/contact": CL["total"].item(), "train/contact_pos": CL["pos"].item(), "train/contact_normal": CL["normal"].item(),
