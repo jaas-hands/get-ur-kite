@@ -127,3 +127,7 @@ fingers-only did nothing and clamped fingers.
   BW-1 branch bw1cl_s2 / bw1cl_s3 (init bw1_hf_s2 / _s3 snap_100000_raw, fine-tune seed = base seed 2 / 3); B-new branch
   bnewcl_ft0 / bnewcl_ft1 (init bnew_tail_s0/best.pt, fine-tune seeds 0 / 1). Only the branch the rule picks is launched.
   Gap-fill (not a plan change): in the BW-1 branch the fine-tune seed is the base's seed.
+- 2026-12-01 ~13:08 UTC: Aryan's decision: always BW-1 base; the base rule removed; made before any s5000000 BW-1 result
+  was seen. Bases: bw1_hf_s2 and bw1_hf_s3 at snap_100000_raw (configs bw1cl_s2 / bw1cl_s3, fine-tune seed = base seed);
+  the bnewcl_ft0/ft1 branch is dropped. Launched ~13:10 UTC from pushed 121db54: bw1cl_s2 on i-0a218aecae1925c80, bw1cl_s3
+  on i-00d639e3fa94416d6 (g6e.xlarge Spot, one run each).
