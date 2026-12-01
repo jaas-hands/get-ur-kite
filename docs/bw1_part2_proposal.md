@@ -142,3 +142,7 @@ fingers-only did nothing and clamped fingers.
   graceful stop, last.pt synced (13:40:30). Auto-resume: no g6e.xlarge Spot capacity in any AZ from 13:4x on (retries every
   2-5 min); reported at 14:15 (>30 min without capacity). Kept on g6e.xlarge only unless Aryan decides otherwise. Alert 2 on
   bw1cl_s3 (train loss 9-10k 7.51 vs first 1k 7.31; fine-tune from a converged base, evals improving): reported, left running.
+- 2026-12-01 ~14:17 UTC: B-new + tail arm on hold pending Anushka's OK (her checkpoint was shared for evaluation). Its
+  queued launch was cancelled before anything started (no bnewcl instance or job ever existed). GPU queue: finish bw1cl_s2 /
+  bw1cl_s3, then part 3 (bw1pf_s2 / _s3) once its tests pass and the bundles are pushed, then bnewcl only after the relayed
+  OK. (Aryan.)
