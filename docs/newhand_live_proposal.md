@@ -213,3 +213,23 @@ decide which seeds come here. Our side runs only the live gate as she specified,
        has never been used live.
      - Order: stage 2b runs AFTER the external-hand stage 2 and never delays it. Report its F0-F4 per body as for the hands.
      - Budget: about $5 extra.
+
+- 2026-12-01 22:35 UTC — stage 2b LEAP bodies, chosen by the fixed rule before anything was built (no sim, run or
+  result for any LEAP body exists).
+  - Pool: the 105 val-split hands of the dataset's splits.json (= extra_eval.leap_heldout of
+    c3_psi50k_10x_wrist_leapval105.json), files from s3 .../data/dataset/hands/<id>/.
+  - Size measure: the bounding-box diagonal (m) of the 4,096-point template.npz at q = 0 (locked joints at 0), palm
+    frame, FK by getkite.leap.hands.HandBank. The pool has no single scale parameter (hand.json geometry.length_scales is
+    a per-segment dict), so the bbox diagonal is used. Ties by id; median = rank 53 of 105.
+    Code and full table: scripts/closed_loop_sim/newhand/leap/leap_sizes.{py,json} (json sha256 6b057a583d271998…).
+  - Picks:
+
+    | pick | id | size (m) | fingers | movable joints (locked) |
+    |---|---|---|---|---|
+    | smallest | I0-M2-R0-T4_g3 | 0.32920 | middle, thumb | 6 (2) |
+    | median | I4-M2-R4-T4_g2 | 0.34393 | index, middle, ring, thumb | 14 (2) |
+    | largest | I0-M4-R3-T2_g4 | 0.36684 | middle, ring, thumb | 9 (3) |
+
+  - Found while recording (not yet acted on; sent to the coordinator as a stop point): no body in the pool has
+    Menagerie leap_hand's 16 joints (movable counts 6-15), so the drop rule read literally ("a different joint count")
+    drops all three and every substitute. Nothing is built until this is decided.
