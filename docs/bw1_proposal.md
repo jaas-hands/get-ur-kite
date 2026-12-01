@@ -132,3 +132,7 @@ Information only, every 2.5k steps and at 10k / 25k / 50k: near-goal val, 3x val
 - 2026-12-01 ~05:40 UTC: smoke rerun from 6fccbb8 (checks/bw1-smoke/6fccbb8/): all five checks PASS. (e): stopped at step 32,
   resumed to 60; losses after resume equal the uninterrupted run's to 6.1e-5 abs (rel 6e-8; GPU floor from (a'): her code
   vs itself 3.1e-5), LR identical, final raw weights 1.3e-5 and EMA 8.3e-7 max abs apart. Launch per the auto-launch rule.
+- 2026-12-01 ~09:45 UTC: episode-set rules (Aryan): BW-1 snapshots only on s4000000 before the report (selection);
+  s5000000 only for the final BW-1 report; s6000000 / s7000000 only for the part-2 readout; loader or adapter checks only
+  on s3000000 or the shipped episodes. Enforced by the sim runner guard (scripts/closed_loop_sim/bw1/one.sh, BW1_JOB).
+  Prompted by a one-episode s6000000 exposure (part-2 Amendment log).

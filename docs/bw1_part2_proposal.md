@@ -96,3 +96,14 @@ fingers-only did nothing and clamped fingers.
   min(a_r x commanded, 5 deg) by up to 0.031 deg (threshold 0.001 deg) and tiny commands measured a fraction of 0, from
   float32 acos precision near angle 0 in so3_log (used by the controller and the test). Fix: so3_log angle via
   atan2(|w|/2, (tr-1)/2) (max error 1e-5 deg); thresholds unchanged; all five tests rerun. No run until they pass.
+- 2026-12-01 ~09:40 UTC: deviation (subsession error): one s6000000 episode was run before the readout, by mistake, as a
+  loader check (Wuji ep 0, BW-1 seed 0 snap_60000_raw, not a readout row; its one-line result was seen: no success, staged
+  score 23.4 %); output deleted, nothing else in s6000000 read. Whether to keep s6000000 or regenerate a readout set is
+  Aryan's decision.
+- 2026-12-01 ~09:45 UTC: hedge for the s6000000 exposure: s7000000 generated with the same pipeline (no inspection); s6000000
+  kept untouched, exposure recorded in data/getkite_data/kite_fresh_s6000000/EXPOSURE.md; (a) keep s6000000 or (b) use
+  s7000000 is Aryan's choice on return. Episode-set rules (Aryan): BW-1 snapshots only on s4000000 before the report
+  (selection); s5000000 only for the final BW-1 report; s6000000 / s7000000 only for the part-2 readout; loader or adapter
+  checks only on s3000000 or the shipped episodes. Enforced by the sim runner guard (bw1/one.sh: BW1_JOB).
+- 2026-12-01 ~10:15 UTC: tests rerun from 345a6d2 (after Spot reclaims at 08:5x and a second relaunch): all five PASS
+  (checks/bw1cl-tests/345a6d2.../). The fine-tune waits for Aryan's explicit go (test 3 failed once).
