@@ -342,3 +342,18 @@ decide which seeds come here. Our side runs only the live gate as she specified,
     (data/getkite_data/kite_fresh_s8000000/) and its generation logs (checks/gen-s8-s9/s8000000/logs); no runs / scores.
     Locally only sha256 / structure checks were done on it; the only local NH runs are 3 smoke tests on KITE's shipped set
     (object_suite_main_paper_contacts_v1_test.pt, episode 5).
+
+- 2026-12-02 ~00:00 UTC, run log (stage 1, infrastructure; no check or rollout had run):
+  - The first nhs1 box (i-0b1e5b7b2691c5190, c6i.8xlarge, from pushed 3082f2f) failed at 23:19:49 UTC while building KITE's
+    surface artifact for Ability (SIGKILL); it shut itself down. No F1-F4 step ran.
+  - Diagnosed on a debug box (i-0eb81951ec15efe97, c7i.8xlarge, code = pushed a2303f7, driven over SSM): without an
+    address-space limit the build's memory grows ~0.3 GB/s until it is OOM-killed (52 GB); under `ulimit -v` it completes
+    (~12 GB; Inspire / Schunk ~19 GB at a 20 GB limit). The limit does not change the output: Ability, XHand, MetaHand and
+    Aero built there are byte-identical to the local builds.
+  - Sharpa's KITE artifact is NOT reproducible across machines: 21 / 4096 template points (and the expansion bank derived
+    from them) differ between the local and the box build. This file is KITE's own surface for its robot model; the J1
+    decoder, F2 and F3 use our adapter template and are unaffected. One set is used everywhere: the 7 box-built files,
+    sha256 in newhand/kite_artifacts.json, staged at checks/nh-stage1/env/nh_artifacts/ (sha-checked).
+  - Change (sim_userdata.sh): nhs1 copies the artifacts like newhand (sha256 against kite_artifacts.json) instead of
+    building them; NH jobs run at most one sim per 2.5 GB of RAM (one NH sim peaks at ~1.8 GB, measured). Nothing else in
+    stage 1 changes. nhs1 is relaunched from the pushed commit carrying this.

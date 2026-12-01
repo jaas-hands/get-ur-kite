@@ -4,11 +4,11 @@
 # episode set and the checkpoints listed in $P/env/ckpts.txt ("<name> <s3 key>"), runs its share of $P/env/list_<SHARE>.txt
 # ("<set> <hand> <row> <ep>") with bw1/one.sh, syncs outputs every 5 min, then terminates itself.
 # NH (docs/newhand_live_proposal.md): BW1_JOB=nhs1 / newhand also fetch $P/env/nh_inputs.tar.gz (sha256 = newhand/nh_inputs.sha256)
-# and apply the KITE patch + hand files (newhand/apply_kite_patch.sh). nhs1 (stage 1, SET=shipped: KITE's shipped episodes)
-# builds KITE's surface artifacts here and uploads them to $P/artifacts/, runs F1 (check_f1.py -> $P/f1.json), runs the whole
+# and apply the KITE patch + hand files (newhand/apply_kite_patch.sh). Both copy KITE's surface artifacts from $P/env/nh_artifacts/
+# and check them against newhand/kite_artifacts.json (built off-box: a box build was killed at 32 vCPU, 2026-12-01 23:19).
+# nhs1 (stage 1, SET=shipped: KITE's shipped episodes) then runs F1 (check_f1.py -> $P/f1.json), runs the whole
 # list without the preflight stop (a hand that crashes is a stage-1 result, not a box failure), then F2/F3 (check_j1_adapter.py)
-# on each hand's recorded run <hand>/bnew_tail_s0/5 -> $P/f3.txt. newhand copies the artifacts from $P/env/nh_artifacts/ and
-# checks them against newhand/kite_artifacts.json.
+# on each hand's recorded run <hand>/bnew_tail_s0/5 -> $P/f3.txt.
 # Filled in by bw1/launch_sims.sh: __BUCKET__ __TASK__ __SHARE__ __HOURS__ __COMMIT__ __SET__ __JOB__
 set -uo pipefail
 BUCKET="__BUCKET__"; TASK="__TASK__"; SHARE="__SHARE__"; HOURS="__HOURS__"; COMMIT="__COMMIT__"; SET="__SET__"; export BW1_JOB="__JOB__"
@@ -37,15 +37,11 @@ if [ "$BW1_JOB" = nhs1 ] || [ "$BW1_JOB" = newhand ]; then
   aws s3 cp --quiet "$P/env/nh_inputs.tar.gz" /root/nh_inputs.tar.gz || { st "FAILED nh inputs"; bye; }
   echo "$(cat $NHB/nh_inputs.sha256)  /root/nh_inputs.tar.gz" | sha256sum -c --quiet || { st "FAILED nh inputs sha"; bye; }
   mkdir -p $S/nh_in && tar -xzf /root/nh_inputs.tar.gz -C $S/nh_in || { st "FAILED nh inputs untar"; bye; }
-  if [ "$BW1_JOB" = nhs1 ]; then ART=BUILD:/root/kite_artifacts.json; st "nh: building KITE artifacts"
-  else aws s3 cp --quiet --recursive "$P/env/nh_artifacts" $S/nh_in/art || { st "FAILED nh artifacts"; bye; }; ART=$S/nh_in/art; fi
+  aws s3 cp --quiet --recursive "$P/env/nh_artifacts" $S/nh_in/art || { st "FAILED nh artifacts"; bye; }; ART=$S/nh_in/art
   bash $NHB/apply_kite_patch.sh $E $NHI/external $NHI/spider $NHI/menagerie $ART > /root/nh_patch.log 2>&1; rc=$?
   aws s3 cp --quiet /root/nh_patch.log "$P/boxes/$SHARE/nh_patch.log"
   [ $rc = 0 ] || { st "FAILED nh patch rc=$rc: $(tail -1 /root/nh_patch.log)"; bye; }
   if [ "$BW1_JOB" = nhs1 ]; then
-    python3 -c "import json; [print(e['path']) for e in json.load(open('/root/kite_artifacts.json')).values()]" | while read -r a; do
-      aws s3 cp --quiet "$E/kite/$a" "$P/artifacts/$(basename $a)"; done
-    aws s3 cp --quiet /root/kite_artifacts.json "$P/artifacts/kite_artifacts.json"; st "nh: artifacts uploaded"
     ( cd $E/kite && . $E/env.sh && PYTHONPATH=$S/wt_bundle/src:$PYTHONPATH GETKITE_EXTERNAL=$NHI/external \
         python $NHB/check_f1.py /root/f1.json > /root/f1.log 2>&1 ); aws s3 cp --quiet /root/f1.json "$P/f1.json"
     aws s3 cp --quiet /root/f1.log "$P/f1.log"; st "nh: F1 $(grep -c ' PASS' /root/f1.log) pass / $(grep -c ' FAIL' /root/f1.log) fail"
@@ -65,7 +61,10 @@ head -1 /root/list.txt | xargs -L 1 bash "$S/wt_bundle/scripts/closed_loop_sim/b
 grep -q "rc=0" "$OUT/runs/$first/done" || { aws s3 sync --quiet "$OUT/runs" "$P/preflight_fail_$SHARE"; st "FAILED preflight run $first: $(tail -2 $OUT/runs/$first/run.log | tr '\n' ' ')"; bye; }
 st "preflight run ok: $first"
 fi
-xargs -P "$(nproc)" -L 1 bash "$S/wt_bundle/scripts/closed_loop_sim/bw1/one.sh" < /root/list.txt
+NP=$(nproc)
+if [ "$BW1_JOB" = nhs1 ] || [ "$BW1_JOB" = newhand ]; then  # NH sims peak ~1.8 GB each (measured): 1 per 2.5 GB of RAM
+  M=$(awk '/MemTotal/{print int($2 / 1048576 / 2.5)}' /proc/meminfo); [ "$M" -lt "$NP" ] && NP=$M; st "nh: $NP parallel sims"; fi
+xargs -P "$NP" -L 1 bash "$S/wt_bundle/scripts/closed_loop_sim/bw1/one.sh" < /root/list.txt
 if [ "$BW1_JOB" = nhs1 ]; then
   for d in "$OUT"/runs/*/bnew_tail_s0/5; do h=$(basename $(dirname $(dirname $d)))
     ( cd $S/wt_bundle && . $E/env.sh && PYTHONPATH=$S/wt_bundle/src:$PYTHONPATH GETKITE_EXTERNAL=$NHI/external \
