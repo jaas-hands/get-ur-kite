@@ -31,7 +31,13 @@ while [ $# -gt 0 ]; do case "$1" in
 set -- "${pos[@]}"
 ROOT=${1:?usage: run_episode.sh <ROOT> <episode> <out_dir> [ckpt|kite] [--video] [--hand H]}; EP=${2:?episode}; OUT=${3:?out_dir}
 DECODER=${4:-kite}; SIZE=320x240; [ "${5:-}" = --video ] && SIZE=960x640
-case "$HAND" in barrett|wuji|allegro) ;; *) echo "--hand must be barrett, wuji or allegro" >&2; exit 2;; esac
+# NH (docs/newhand_live_proposal.md): the 7 external hands, registered in the sim root's KITE by newhand/apply_kite_patch.sh;
+# run as KITE config object_suite_nh_<h> through our adapter only (KITE's released decoder has no head for them)
+NH=0; case "$HAND" in barrett|wuji|allegro) ;; ability|inspire|xhand|schunk|metahand|sharpa|aero) NH=1;;
+  *) echo "--hand must be barrett, wuji, allegro or an NH hand (ability inspire xhand schunk metahand sharpa aero)" >&2; exit 2;; esac
+[ "$NH" = 0 ] || [ "$DECODER" != kite ] || { echo "KITE's released decoder has no head for NH hand $HAND (per-manipulator heads)" >&2; exit 2; }
+[ "$NH" = 0 ] || [ -z "$ADAPTER" ] || [ "$ADAPTER" = ours ] || { echo "NH hands use our adapter" >&2; exit 2; }
+DEMOHAND=$HAND; [ "$NH" = 0 ] || DEMOHAND=nh_$HAND
 case "$CALLS" in 1|2|3) ;; *) echo "--calls must be 1, 2 or 3" >&2; exit 2;; esac
 [ "$CALLS" = 1 ] || [ "$DECODER" != kite ] || { echo "--calls needs a J1 checkpoint" >&2; exit 2; }
 GAIN=0; [ "$AW" = 1 ] && [ "$AF" = 1 ] || GAIN=1
@@ -57,13 +63,13 @@ if [ "$ADAPTER" = janice ]; then
 else
   export PYTHONPATH="$REPO/src:$ROOT/gkd" CLOSED_LOOP_SIM_ROOT="$ROOT"
   cd "$REPO"
-  args=(--hand "$HAND" --indices "$EP" --record --trace --video-size "$SIZE" --out "$OUT")
+  args=(--hand "$DEMOHAND" --indices "$EP" --record --trace --video-size "$SIZE" --out "$OUT")
   [ -z "$CKPT" ] || args+=(--decoder j1 --decoder-checkpoint "$CKPT" --calls "$CALLS" --alpha-wrist "$AW" --alpha-fingers "$AF")
   python scripts/closed_loop_sim/demo_task_j1.py "${args[@]}" -- online_rollout.device=cpu online_rollout.backend=raw \
     env.backend=raw "${SET[@]}" > "$OUT/demo_stdout.log" 2>&1
   python scripts/closed_loop_sim/contact_lag.py --run "$OUT" > "$OUT/contact_lag.log" 2>&1
 fi
-python - "$OUT/scores_placing_$HAND.json" <<'EOF'
+python - "$OUT/scores_placing_$DEMOHAND.json" <<'EOF'
 import json, sys
 e = json.load(open(sys.argv[1]))["episodes"][0]
 print(f"success {e['success']}  staged score {100 * e['score']:.2f}%  steps {e.get('steps')}  final {e.get('progress_final')}")

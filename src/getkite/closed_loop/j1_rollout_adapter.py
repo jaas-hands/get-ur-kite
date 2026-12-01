@@ -57,27 +57,61 @@ def nearby_euler(matrix, previous):
     return choices[np.arange(len(a)), best]
 
 
+def nh_entry(kite_root, manip):
+    """NH (docs/newhand_live_proposal.md, option A): an added hand from the sim root's KITE registry (make_kite_hands.py), or None."""
+    p = Path(kite_root) / "experiment" / "conf" / "nh_hands_registry.json"
+    return json.loads(p.read_text()).get(str(manip)) if p.exists() else None
+
+
 def hand_bank(runtime, kite_root, device="cpu"):
-    """RobotBank with the one hand KITE's runtime drives, in KITE's action order. Returns (bank, desc, joint names)."""
+    """RobotBank with the one hand KITE's runtime drives, in KITE's action order. Returns (bank, desc, joint names, expand):
+    expand is None for Barrett / Wuji / Allegro (unchanged path); for an NH hand it maps the bank's independent coordinates
+    (the offline guard's, mimic parsed) to KITE's action vector (every joint, mimic children included)."""
     from getkite.decoder.robots import RobotBank, urdf_desc
 
     manip = str(runtime.low_level_manipulator)
-    if manip not in HANDS:
+    nh = nh_entry(kite_root, manip)
+    if manip not in HANDS and nh is None:
         raise ValueError(f"No J1 hand description for KITE manipulator {manip!r}; known: {sorted(HANDS)}")
     root = Path(kite_root).resolve()
-    urdf, template = (root / p for p in HANDS[manip])
+    if nh is not None:
+        urdf, template = root / f"assets/spider_robots/nh_{nh['hand']}/{nh['hand']}_right_extended.urdf", root / nh["template"]
+    else:
+        urdf, template = (root / p for p in HANDS[manip])
     rm = runtime.robot_model
-    if Path(rm.robot_path).resolve() != urdf or Path(rm.surface_artifact_path).resolve() != template:
+    if nh is not None:  # NH: KITE's robot model on our URDF; the bank on our adapter template (KITE's own artifact unused by J1)
+        if Path(rm.robot_path).resolve() != urdf or not template.exists():
+            raise ValueError(f"KITE loads {rm.robot_path} for {manip}, expected {urdf} (template {template})")
+    elif Path(rm.robot_path).resolve() != urdf or Path(rm.surface_artifact_path).resolve() != template:
         raise ValueError(f"KITE loads {rm.robot_path} / {rm.surface_artifact_path} for {manip}, expected {urdf} / {template}")
     if len(list(getattr(rm, "fixed_zero_joint_indices", None) or [])):
         raise ValueError(f"{manip}: KITE fixes joints {rm.fixed_zero_joint_indices}; not handled")
     names = rm.pk_chain.get_joint_parameter_names()
     if names[:6] != VIRTUAL or len(names) != runtime.local_dof:
         raise ValueError(f"Unexpected KITE action order: {names}")
+    if nh is not None:  # NH: independent coordinates; KITE's runtime keeps every joint (it never parses <mimic>)
+        desc = urdf_desc(urdf, template, manip, manip, ignore_mimic=False)
+        full = list(names[6:])
+        if not set(desc.coords) <= set(full) or len(full) != len(set(full)):
+            raise ValueError(f"{manip}: bank coordinates {desc.coords} do not map onto KITE's joints {full}")
+        cpl = [(full.index(j.name), full.index(j.mimic[0]), float(j.mimic[1]), float(j.mimic[2])) for j in desc.joints if j.mimic is not None]
+        if any(p not in [full.index(c) for c in desc.coords] for _, p, _, _ in cpl):
+            raise ValueError(f"{manip}: a coupling's source is not an independent coordinate")
+        expand = {"idx": [full.index(c) for c in desc.coords], "couplings": cpl, "n_full": len(full), "bank_template": str(template)}
+        return RobotBank([desc], device=device, surface_sampling="hand_frame"), desc, names, expand
     desc = urdf_desc(urdf, template, manip, manip, coords=names[6:], ignore_mimic=True)
     if any(j.mimic is not None for j in desc.joints):
         raise ValueError("mimic joints must be ignored, as in KITE's robot model")
-    return RobotBank([desc], device=device, surface_sampling="hand_frame"), desc, names
+    return RobotBank([desc], device=device, surface_sampling="hand_frame"), desc, names, None
+
+
+def expand_fingers(fingers, expand):
+    """NH: independent finger coordinates (N, n) -> KITE's full finger vector (N, n_full): child = offset + multiplier x parent."""
+    full = np.zeros((len(fingers), expand["n_full"]), dtype=np.float64)
+    full[:, expand["idx"]] = np.asarray(fingers, dtype=np.float64)
+    for c, s, mult, off in expand["couplings"]:
+        full[:, c] = off + mult * full[:, s]
+    return full
 
 
 class J1RolloutAdapter:
@@ -101,27 +135,36 @@ class J1RolloutAdapter:
         self.model.eval().requires_grad_(False)
         if ck["config"].get("canonical_frame"):
             self.model = CanonicalFrame(self.model, origin=bool(ck["config"].get("canonical_origin"))).eval()
-        self.bank, desc, names = hand_bank(runtime, kite_root, self.device)
+        self.bank, desc, names, self.expand = hand_bank(runtime, kite_root, self.device)
         self.width, self.nj = J_MAX, len(desc.coords)
         self.rows = []
         self.meta = {
             "decoder": "J1", "manipulator": str(runtime.low_level_manipulator),
             "urdf": str(runtime.robot_model.robot_path), "surface_template": str(runtime.robot_model.surface_artifact_path),
             "checkpoint": str(checkpoint), "checkpoint_sha256": hashlib.sha256(Path(checkpoint).read_bytes()).hexdigest(),
-            "checkpoint_step": ck.get("step"), "joint_order": names, "mimic": "ignored (KITE's robot model never parses <mimic>)",
+            "checkpoint_step": ck.get("step"), "joint_order": names,
+            "mimic": ("ignored (KITE's robot model never parses <mimic>)" if self.expand is None else
+                      f"NH: decoder in independent coordinates; couplings expanded for the sim (child = offset + multiplier x parent): "
+                      f"{[(names[6 + c], names[6 + s], m, o) for c, s, m, o in self.expand['couplings']]}"),
             "intent": "KITE saved oracle latent, unmodified",
             "frame": "KITE dataset-shifted frame; rollout restores world translation",
             "canonical_frame": bool(ck["config"].get("canonical_frame")),
             "finger_clamping": "none in adapter; existing KITE controller unchanged",
             "fk_check": self.check_fk(runtime.robot_model),
         }
+        if self.expand is not None:  # NH: what check_j1_adapter.py needs to rebuild the offline bank and map KITE's joints
+            self.meta["nh_expand"] = self.expand
 
     def inputs(self, q):
         q = np.asarray(q, dtype=np.float32)
-        if q.ndim != 2 or q.shape[1] != 6 + self.nj or not np.isfinite(q).all():
+        n_all = self.nj if self.expand is None else self.expand["n_full"]
+        if q.ndim != 2 or q.shape[1] != 6 + n_all or not np.isfinite(q).all():
             raise ValueError(f"Invalid robot state: shape {q.shape}")
         qc = torch.zeros((len(q), self.width), device=self.device)
-        qc[:, :self.nj] = torch.as_tensor(q[:, 6:], device=self.device)
+        if self.expand is None:
+            qc[:, :self.nj] = torch.as_tensor(q[:, 6:], device=self.device)
+        else:  # NH: the state's independent coordinates (coupling sources read as parents)
+            qc[:, :self.nj] = torch.as_tensor(q[:, 6:][:, self.expand["idx"]], device=self.device)
         r = torch.zeros(len(q), dtype=torch.long, device=self.device)
         R = torch.as_tensor(wrist_matrix(q), dtype=torch.float32, device=self.device)
         t = torch.as_tensor(q[:, :3], device=self.device)
@@ -135,6 +178,8 @@ class J1RolloutAdapter:
         q = rng.uniform(lo, hi, size=(8, len(lo))).astype(np.float32)
         q[:, :3] = rng.uniform(-0.3, 0.3, size=(8, 3))
         q[:, 3:6] = rng.uniform(-2.8, 2.8, size=(8, 3))
+        if self.expand is not None and self.expand["couplings"]:  # NH: coupled poses (KITE's FK takes every joint)
+            q[:, 6:] = expand_fingers(q[:, 6:][:, self.expand["idx"]], self.expand).astype(np.float32)
         r, qc, R, t = self.inputs(q)
         RR, tt = self.bank.fk(r, self.bank.expand(r, qc), R, t)
         desc = self.bank.descs[0]
@@ -167,6 +212,8 @@ class J1RolloutAdapter:
         rot = out["R"].cpu().numpy()
         result = np.concatenate((out["t"].cpu().numpy(), nearby_euler(rot, q[:, 3:6]),
                                  out["qc"][:, :self.nj].cpu().numpy()), axis=1).astype(np.float32)
+        if self.expand is not None:  # NH: KITE's full joint vector (couplings expanded; identity order for uncoupled hands)
+            result = np.concatenate((result[:, :6], expand_fingers(result[:, 6:], self.expand)), axis=1).astype(np.float32)
         if not np.isfinite(result).all():
             raise ValueError("J1 decoder returned a non-finite action")
         err = float(np.abs(wrist_matrix(result) - rot).max())
@@ -357,5 +404,5 @@ def run_j1_rollout(args, checkpoint, out, calls_per_step=1, alpha_wrist=1.0, alp
         rollout._predict_low_level_q_batch = original_cloud
         if adapter is not None:
             if gain is not None:
-                adapter.meta["step_gain"] = gain.save(out, adapter.nj)
+                adapter.meta["step_gain"] = gain.save(out, adapter.nj if adapter.expand is None else adapter.expand["n_full"])
             adapter.save(out, calls_per_step, step_ms)

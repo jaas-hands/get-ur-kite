@@ -52,7 +52,15 @@ def main() -> None:
     if j1:  # her parser knows kite|cf3e; parse as cf3e, run as j1
         argv[argv.index("--decoder") + 1] = "cf3e"
     sys.argv = [sys.argv[0], *argv]
+    # NH (docs/newhand_live_proposal.md, option A): the sim root's added hands (KITE registry) join her hand table here, in
+    # this process only (her file is unchanged); --hand nh_<h> -> KITE config rollout_gt_contacts/object_suite_nh_<h>
+    reg = Path(os.environ.get("CLOSED_LOOP_SIM_ROOT", "")) / "kite" / "experiment" / "conf" / "nh_hands_registry.json"
+    if reg.exists():
+        for e in json.loads(reg.read_text()).values():
+            D.HANDS.setdefault(f"nh_{e['hand']}", f"{e['hand']} (floating, NH)")
     args, extra = D.parse_args()
+    if args.hand.startswith("nh_") and not j1:
+        raise SystemExit("KITE's released decoder has no head for an NH hand (per-manipulator heads); use --decoder j1")
     decoder = "j1" if j1 else args.decoder
     if decoder == "cf3e":
         raise SystemExit("use --decoder j1 here (her Barrett-only 'cf3e' adapter is run by her demo_task.py)")

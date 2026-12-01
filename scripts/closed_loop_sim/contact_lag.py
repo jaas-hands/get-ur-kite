@@ -55,15 +55,17 @@ def main():
     assert str(built["proprio_source"]) == "executed"
     n = int(built["completed_steps"][0])
     cfg = json.loads((run / next(p.name for p in run.glob("scores_*.json"))).read_text())
-    manip = next(x.split("=", 1)[1] for x in cfg["args"] if x.startswith("--config-name=")).rsplit("_", 1)[-1]
-    manip = {"barrett": "barrett", "wuji": "wujihand_right", "allegro": "allegro_right"}[manip]
+    cfg_name = next(x.split("=", 1)[1] for x in cfg["args"] if x.startswith("--config-name="))
+    nh = cfg_name.split("object_suite_", 1)[-1]  # NH hands: object_suite_nh_<h> -> manipulator nh_<h>_right
+    manip = cfg_name.rsplit("_", 1)[-1]
+    manip = f"{nh}_right" if nh.startswith("nh_") else {"barrett": "barrett", "wuji": "wujihand_right", "allegro": "allegro_right"}[manip]
     old = Path.cwd(); os.chdir(root)
     try:
         runtime = rollout._load_online_low_level_runtime(
             low_level_config_path=Path(str(built["low_level_config_path"])),
             low_level_checkpoint_path=Path(str(built["low_level_checkpoint_path"])),
             low_level_manipulator=manip, low_level_use_ema=True, device="cpu")
-        bank, desc, _ = hand_bank(runtime, root)
+        bank, desc, _, expand = hand_bank(runtime, root)
     finally:
         os.chdir(old)
     source = torch.load(str(built["contact_source_pt_path"]), map_location="cpu", weights_only=False)
@@ -74,8 +76,10 @@ def main():
     valid = data["contact_action_valid_mask"][sl].numpy().astype(bool)
     assert len(cloud_world) == n, (len(cloud_world), n)
     nj = len(desc.coords)
-    before = contact_distance(bank, nj, built["low_level_q_input_world"], cloud_world, valid)
-    pred = contact_distance(bank, nj, built["low_level_q_target_world"], cloud_world, valid)
+    sel = (lambda q: q) if expand is None else (  # NH: the bank's independent coordinates of KITE's full joint vector
+        lambda q: np.concatenate((np.asarray(q)[:, :6], np.asarray(q)[:, 6:][:, expand["idx"]]), axis=1))
+    before = contact_distance(bank, nj, sel(built["low_level_q_input_world"]), cloud_world, valid)
+    pred = contact_distance(bank, nj, sel(built["low_level_q_target_world"]), cloud_world, valid)
     contacts = np.full(n, -1)
     if (run / "execution_trace.npz").exists():
         sensed = load_npz(run / "execution_trace.npz")

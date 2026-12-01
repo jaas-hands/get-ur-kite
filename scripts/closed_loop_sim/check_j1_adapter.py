@@ -31,6 +31,9 @@ from getkite.decoder.train_scratch import FrozenPsi, build_bank  # noqa: E402
 
 
 def benchmark_spec(manip):
+    if manip.startswith("nh_") and manip.endswith("_right"):  # NH: the offline guard's spec (external_hands_eval.spec; $GETKITE_EXTERNAL)
+        from external_hands_eval import spec
+        return spec(manip[3:-6])
     if manip == "wujihand_right":
         from crossbody_heldout_eval import WUJI
         return dict(WUJI)
@@ -66,6 +69,8 @@ def main():
 
     manip = meta["manipulator"]
     spec = benchmark_spec(manip)
+    if "nh_expand" in meta:
+        return check_nh(run, meta, trace, result, spec, saved, z, load_system)
     coords_bench = json.loads(str(np.load(spec["coords_npz"])["meta"]))["coords"] if spec.get("coords_npz") else spec["coords"]
     order_ok = coords_bench == meta["joint_order"][6:]
     if not order_ok:
@@ -94,6 +99,46 @@ def main():
               "success": bool(result["success"][0])}
     (run / "j1_check.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
+
+
+def check_nh(run, meta, trace, result, spec, saved, z, load_system):
+    """NH (docs/newhand_live_proposal.md F3): the offline guard's bank (independent coordinates, mimic parsed) on the hand's adapter
+    files (sha256-equal to the files KITE loaded / the adapter's bank used); KITE's full joint vector mapped through the
+    adapter's recorded expansion; tolerances as written: t <= 1e-5 m, R <= 1e-4, qc <= 1e-4; coupled children = expansion."""
+    import hashlib
+    sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
+    ex = meta["nh_expand"]; idx = ex["idx"]; full = meta["joint_order"][6:]
+    same_files = sha(spec["urdf"]) == sha(meta["urdf"]) and sha(spec["template"]) == sha(ex["bank_template"])
+    if not same_files:
+        raise SystemExit(f"offline hand files differ from the live ones: {spec['urdf']} / {spec['template']} vs {meta['urdf']} / {ex['bank_template']}")
+    bank = build_bank({"surface_sampling": "hand_frame", "robots": [spec]}, torch.device("cpu"))
+    coords = list(bank.descs[0].coords); order_ok = coords == [full[i] for i in idx]
+    if not order_ok:
+        raise SystemExit(f"offline coordinates {coords} do not map onto KITE's joints via the adapter: {[full[i] for i in idx]}")
+    nj = len(coords)
+    system, _ = load_system("j1", {"kind": "j1", "ckpt": meta["checkpoint"]}, torch.device("cpu"), "hand_frame")
+    q = trace["q_before"]; qp = trace["q_pred"]
+    qc = torch.zeros(len(q), bank.coord_valid.shape[1]); qc[:, :nj] = torch.from_numpy(q[:, 6:][:, idx])
+    g = SimpleNamespace(qc1=qc, R1=torch.from_numpy(wrist_matrix(q)).float(), t1=torch.from_numpy(q[:, :3]))
+    with torch.no_grad():
+        predicted = system.predict(bank, torch.zeros(len(q), dtype=torch.long), g, torch.from_numpy(saved))
+    tol = {"t": 1e-5, "R": 1e-4, "qc": 1e-4}; errors = {}
+    for key, expected in (("t", qp[:, :3]), ("R", wrist_matrix(qp)), ("qc", qp[:, 6:][:, idx])):
+        actual = predicted[key].numpy()
+        if key == "qc":
+            actual = actual[:, :nj]
+        errors[key] = float(np.abs(actual - expected).max())
+    cpl_err = max([float(np.abs(qp[:, 6 + c] - (off + mult * qp[:, 6 + s])).max()) for c, s, mult, off in ex["couplings"]] or [0.0])
+    passed = all(errors[k] <= tol[k] for k in tol) and cpl_err <= 1e-6
+    report = {"passed": passed, "manipulator": meta["manipulator"], "control_steps": len(q), "saved_intents_match_exactly": True,
+              "reencoded_latent_max_error": float(np.abs(z - saved).max()), "offline_files_sha256_equal": same_files,
+              "offline_coords_map_onto_kite_joints": order_ok, "tolerances": tol, "benchmark_J1_inference_max_errors": errors,
+              "couplings": ex["couplings"], "coupling_expansion_max_error": cpl_err, "geometry": meta["fk_check"],
+              "success": bool(result["success"][0])}
+    (run / "j1_check.json").write_text(json.dumps(report, indent=2) + "\n")
+    print(json.dumps(report, indent=2))
+    if not passed:
+        raise SystemExit("F3 FAILED")
 
 
 if __name__ == "__main__":
