@@ -22,12 +22,13 @@ PHASE_STILL, PHASE_MOVE_STILL, PHASE_MOVE = 0, 1, 2
 
 
 def so3_log(R):
-    """Rotation vector of R (B,3,3), angle in [0, pi]."""
+    """Rotation vector of R (B,3,3), angle in [0, pi]. angle = atan2(|w| / 2, (tr - 1) / 2): accurate at small angles in
+    float32 (acos of the trace loses ~0.02 deg there)."""
     cos = ((R.diagonal(dim1=-2, dim2=-1).sum(-1) - 1) / 2).clamp(-1, 1)
-    ang = torch.acos(cos)
     w = torch.stack([R[:, 2, 1] - R[:, 1, 2], R[:, 0, 2] - R[:, 2, 0], R[:, 1, 0] - R[:, 0, 1]], -1)
-    s = torch.sin(ang)
-    small = s.abs() < 1e-6
+    s = w.norm(dim=-1) / 2                                   # sin(angle)
+    ang = torch.atan2(s, cos)
+    small = s < 1e-7
     axis = torch.where(small[:, None], torch.zeros_like(w), w / (2 * s.clamp_min(1e-12))[:, None])
     near_pi = small & (ang > 1.0)  # angle ~pi: axis from the symmetric part
     if near_pi.any():

@@ -90,3 +90,9 @@ fingers-only did nothing and clamped fingers.
   (iii) goal rotation = a rotation vector with N(0, 3 deg) per axis, applied about the goal wrist position; (iv) the
   fine-tune configs start from bw1_hf.json (BW-1's call-1 recipe) whichever base is chosen. Tests 1-5 run on a CPU Spot
   box (the GPU quota is held by BW-1; tests only, no training). (Subsession; no plan change.)
+- 2026-12-01 ~05:50 UTC: (i) contacts_lr 1e-4 and (ii) calls 2-3 GT motion-residual loss only (contact-set loss on call 1
+  only) accepted by Aryan's main session: gap-fill, not a plan change.
+- 2026-12-01 ~08:10 UTC: tests run 1 (6a662ef): 1, 2, 4, 5 PASS; 3 FAILED: executed wrist rotation differed from
+  min(a_r x commanded, 5 deg) by up to 0.031 deg (threshold 0.001 deg) and tiny commands measured a fraction of 0, from
+  float32 acos precision near angle 0 in so3_log (used by the controller and the test). Fix: so3_log angle via
+  atan2(|w|/2, (tr-1)/2) (max error 1e-5 deg); thresholds unchanged; all five tests rerun. No run until they pass.
