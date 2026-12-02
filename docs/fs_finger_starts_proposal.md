@@ -394,3 +394,13 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
   the s91 On-Demand box is DONE and gone, no more Spot for s8: with no Spot s8 box running, s8 moves to On-Demand at once; a
   running Spot s8 box continues and any further loss goes On-Demand. Never two boxes on the s8 task; done files kept,
   unsynced runs redone as a crash resume, sha check first.
+- 2026-12-02 ~20:15 UTC, FS v2 LIVE READOUT RESULT (report only; extender 30639d7 checks/fs2-live-readout/). All 5700 new runs
+  done (s8000000 4900, s9100000 800); fs2_assemble.py: 0 errors, 9400 runs, one checkpoint sha256 per row = expected for all 9
+  rows; readout.py fs2 at 437608e. MAIN, FS v2 vs BW-1 100k raw, seed-paired, pooled s0-s2 (exact McNemar; FS ok / BW-1 ok /
+  FS only / BW-1 only / p): Barrett 167/209/31/73/4.7e-05; Wuji 184/187/104/107/0.89 (599 pairs); Allegro 35/30/27/22/0.57;
+  Inspire 82/158/45/121/3.1e-09; Aero 46/74/35/63/0.0061; Sharpa 43/74/17/48/1.5e-04; MetaHand 34/39/28/33/0.61; Schunk
+  42/104/17/79/9.9e-11; pooled B/W/A 386/426/162/202/0.041; pooled 5 NH 247/449/142/344/2.2e-20; pooled all 8
+  633/875/304/546/8.6e-17. Crashes (listed by the readout, left out, nothing rerun): (1) Wuji fs2_s0 s8000000 ep57 "no
+  score file": infra loss, not a sim crash - Spot box i-04caa2b7294dbf727 was reclaimed (15:50:20) mid-sync, only 5 files
+  incl. done (rc=0) reached S3, later boxes restored that done file and skipped the run; it is NOT rerun unless Aryan asks.
+  (2) MetaHand bnew_tail_s0_wrist15 ep15 (reused NH stage-2 run, already a crash in the NH stage-2 readout; reference only).
