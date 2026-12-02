@@ -1,0 +1,89 @@
+# Shadow, a hand family new to both KITE and our decoders: offline plan (predeclared, 2026-12-02)
+
+Owner: Simon (evals). Branch `eval/new-models`. Written and pushed before any Shadow result in this plan exists; changes go in
+the Amendment log only.
+
+## Why Shadow
+
+| hand | new for KITE's decoder? | new for KITE's encoder ψ? | new for our decoders? |
+|---|---|---|---|
+| LEAP variants (test splits) | yes (no released LEAP head) | yes | no: LEAP variants are 25 % of training (held-out variants only) |
+| Wuji | no: KITE ships a trained Wuji head | no | yes |
+| **Shadow (E3M5)** | **yes** | **yes** | **yes** |
+
+Shadow is the only one of these where both sides start from nothing, so it tests the project's claim directly: a new hand's
+URDF should be enough, with no per-hand data or training. KITE's decoder cannot run on a hand it has no head for, so on Shadow
+the honest comparison is **GET zero-shot vs the cost of giving KITE a head** (data + training), as B0-B4 did for LEAP.
+
+**Status of Shadow (caveat for the report).** Shadow has been the team's "reserved final target" since Nov 19 and was never
+trained on, but its 500 evaluation records were scored many times and used in recipe decisions (CF vs D1 primaries,
+docs/HANDOVER_decoder_project.md §57-§63; docs/cf3e_delivery.md: "new-family validation, not untouched test data"). So the
+existing records are **validation**. Stage 2 adds a fresh, never-inspected Shadow record set for the reported number.
+
+## Assets (stage 0, no results)
+
+- Menagerie `shadow_hand/right_hand.xml` at 370c439 (`scripts/decoder/external_hands/fetch_assets.sh`), adapter URDF by
+  `scripts/decoder/shadow/make_shadow_urdf.py`, template + 500 records by `scripts/decoder/shadow/make_shadow_records.py`
+  (kite_code regime: KITE's mixture sampler, J1 = J2 coupling, self-collision rejection; 18 independent coordinates).
+- Identity: the rebuilt files must match the SHA256s recorded in `checkpoints/cf3e/benchmark/transfer_benchmark_v1_cf3e/manifest.json`:
+  URDF 68601abd…, template 02b40c19…, `shadow_eval.npz` 28851a06…. A mismatch is a stop point.
+- The 7 external hands (Ability, Inspire, XHand, Schunk, MetaHand, Sharpa Wave, Tetheria Aero) are built the same way
+  (`slurm/external_hands.sbatch` steps) as a secondary pool; same validation status as Shadow.
+
+## Stage 1: all candidate decoders on the existing Shadow records (validation)
+
+- Rows: CF-3e s0-s2, B-new + tail s0-s2, BW-1 s0-s3 (sha256 as in docs/new_models_eval_plan.md), plus no movement.
+- Evaluator: `scripts/eval_new_models/new_family_eval.py`, the team's transfer-benchmark protocol for pool 4
+  (`fixed_start` with `val_start_seed`, KITE start noise, near goal = x1; secondary x3), `external_hands_eval` loading and
+  scoring (corr_mm, corr success 10 mm / 15°, wrist error). Same code path for every row, one run.
+- Identity check before reading new rows: CF-3e s0 must reproduce the benchmark's Shadow corr_mm 7.92 (s1 8.35, s2 8.74) to
+  < 0.01 mm.
+- Readout: per row corr_mm / success on Shadow (x1, x3) and on each external hand; paired bootstrap over records vs CF-3e s0
+  and vs B-new + tail s0. Exploratory (validation data, no selection).
+
+## Stage 2: fresh Shadow test records (the reported number)
+
+- 2,000 new Shadow records from the same generator, seed 20261202 (the existing set uses 20261120), written to `shadow_test_s20261202_n2000.npz`. Only the generator's own check file (rejection rate, FK,
+  contact reproduction) is read before scoring.
+- Scored once, after stage 1 is complete, with every row of stage 1 and the stage-3 KITE rows that exist by then; no row is
+  added, dropped or changed after this readout. Report: corr_mm / success per row, x1 primary.
+
+## Stage 3: KITE on Shadow (feasibility first)
+
+KITE's robot registry already lists `shadowhand_right` (DRO-Grasp files `dro/shadowhand/shadow_hand_right_extended`, not
+shipped), exactly as it listed LEAP. Our LEAP pipeline (`scripts/install_kite_leap.py`, `getkite/kite_head.py`,
+`scripts/train_kite_head_dataset.py`) installed DRO-Grasp's LEAP and trained KITE heads on it. The same path for Shadow:
+
+- **3a feasibility (no result):** fetch DRO-Grasp's shadowhand files (MIT); check KITE's FK and our Menagerie adapter agree
+  after a fixed joint-name map (both are expected to use Shadow's FFJ1-4 / MFJ / RFJ / LFJ1-5 / THJ1-5 names, to be checked; base offset
+  fitted once on the zero pose). Gate: per-link agreement <= 3 mm (the LEAP template difference we accepted) and the coupled
+  J1 / J2 handled identically. If it fails, KITE heads are trained and scored on the DRO model's own records only, and the
+  report says the two Shadow models differ.
+- **3b "KITE, head trained for Shadow" (B4-Shadow):** KITE's loss, ψ frozen, trunk trained (as B4), on 200k Shadow records
+  from the same generator with a disjoint seed (20261203). One run, cluster (~30-40 A6000-min as B4 on LEAP). Upper bound:
+  what per-hand data and training buy.
+- **3c "KITE, fine-tuned on Shadow" (B3-Shadow), 1k / 4k / 16k records:** the data-efficiency curve, as Fig. 2 for LEAP.
+- **3d "KITE zero-shot with a borrowed head" (B1-Shadow), optional:** KITE's Wuji head (5 fingers, 20 joints) with rows
+  mapped by finger and joint role (Wuji index/middle/ring/little/thumb -> Shadow FF/MF/RF/LF/TH; abduction, MCP, PIP, DIP
+  in order; Shadow's coupled J1 takes the DIP row; LFJ5 and THJ5 get no row and stay at the start). Rule fixed here, before
+  any result. Only if KITE's runtime accepts a foreign head on the DRO Shadow model without code changes beyond the row map.
+
+## What could come after (not part of this plan)
+
+- **Live Shadow:** closed-loop Objects Placing on Shadow needs the KITE runtime patch and generic hand builder from Aryan's
+  side's new-hand study (stage 1 there builds Menagerie hands with fixed rules). Shadow is not on their list; it could be
+  added with the same rules. Rows: our candidates; a KITE row only if 3b exists and KITE's runtime can drive it.
+- **One untouched family:** a hand nobody has evaluated (chosen from Menagerie before looking), records generated once,
+  scored once, for the final claim.
+
+## Order, budget, stop points
+
+1. Push this plan. 2. Stage 0 on the laptop (CPU; asset fetch + builds, ~1-2 h for the records). 3. Stage 1 (GPU, minutes).
+4. Stage 2 generation (CPU), then the single readout. 5. Stage 3a on the laptop; 3b/3c on the cluster when 3a passes.
+
+Stop and ask Simon if: a rebuilt asset's SHA256 differs from the recorded one; the CF-3e identity check fails; stage 3a's gate
+fails; anything would require looking at stage-2 records before the readout.
+
+## Amendment log
+
+(none)
