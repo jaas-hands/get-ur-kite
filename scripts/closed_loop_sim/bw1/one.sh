@@ -6,7 +6,7 @@
 #          | shipped (KITE's shipped placing episodes; NH stage-1 checks only);  <row>  kite | <name> with checkpoint $PA_ROOT/ckpt/<name>.pt
 #          | bnew_tail_s0_wrist15
 # Env: PA_ROOT (closed-loop-sim root: env.sh, kite/, ckpt/), PA_OUT (output root), PA_DATA (dir with the fresh set files),
-#      BW1_JOB (selection | report | part2 | part3 | check | newhand | nhs1 | exp6 | fs; see the guard below)
+#      BW1_JOB (selection | report | part2 | part3 | check | newhand | nhs1 | exp6 | fs | probe_b; see the guard below)
 set -u
 set_=$1 h=$2 row=$3 ep=$4
 # Episode-set guard (Aryan, 2026-12-01): BW1_JOB must name the job, and each job may use only its set:
@@ -19,8 +19,13 @@ set_=$1 h=$2 row=$3 ep=$4
 #   nhs1 -> shipped episodes 0-5 with an external hand only (NH stage 1: F4 on eps 0-4, the F2/F3 recorded run on ep 5).
 #   (bw1-train docs/fs_finger_starts_proposal.md) fs -> s12000000 with barrett / wuji / allegro, s12100000 with wuji only.
 #   (Aryan, 2026-12-01 ~22:22 / ~22:42) newhand and nhs1 also take the 3 recorded stage-2b LEAP bodies, and no other LEAP body.
+#   (docs/press_probe_proposal.md, Aryan 2026-12-02) probe_b -> s3000000 with wuji / barrett and ONLY the 6 press rows
+#   <m>_p000 / _p002 / _p004 for m = bnew_tail_s0, bw1_s2_100k_raw (checkpoint <m>, --press-frac 0 / 0.02 / 0.04); the press
+#   rows exist for probe_b only. check -> s3000000 is unchanged (and cannot use the press rows).
 case "${BW1_JOB:-}:$set_" in
   selection:4000000|report:5000000|part2:7000000|part3:7000000|check:3000000) ;;
+  probe_b:3000000) case $h:$row in wuji:bnew_tail_s0_p00[024]|barrett:bnew_tail_s0_p00[024]|wuji:bw1_s2_100k_raw_p00[024]|barrett:bw1_s2_100k_raw_p00[024]) ;;
+                     *) echo "REFUSED: BW1_JOB=probe_b: s3000000 with wuji / barrett and the 6 press rows only, not '$h' '$row'" >&2; exit 3;; esac;;
   newhand:8000000) case $h in ability|inspire|xhand|schunk|metahand|sharpa|aero|leap_i0m2r0t4g3|leap_i4m2r4t4g2|leap_i0m4r3t2g4) ;;
                      *) echo "REFUSED: BW1_JOB=newhand: s8000000 is for the external hands and the 3 stage-2b LEAP bodies only, not '$h'" >&2; exit 3;; esac;;
   nhs1:shipped) case $h:$ep in ability:[0-5]|inspire:[0-5]|xhand:[0-5]|schunk:[0-5]|metahand:[0-5]|sharpa:[0-5]|aero:[0-5]|leap_i0m2r0t4g3:[0-5]|leap_i4m2r4t4g2:[0-5]|leap_i0m4r3t2g4:[0-5]) ;;
@@ -40,6 +45,9 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 C=$PA_DATA/object_suite_main_paper_contacts_v1_fresh_s$set_.pt; R=$PA_DATA/100_franka_robotiq_object_suite_pick_place_high_level_fresh_s$set_.pt
 unset J1_STEP_GAIN_FORCE; extra=(); setargs=(--contacts $C --reset $R); [ "$set_" = shipped ] && setargs=()
 case $row in
+  *_p000|*_p002|*_p004) [ "${BW1_JOB:-}" = probe_b ] || { echo "REFUSED: press row '$row' is for BW1_JOB=probe_b only" >&2; exit 3; }
+    dec=$PA_ROOT/ckpt/${row%_p00?}.pt; [ -f "$dec" ] || { echo "no checkpoint $dec" >&2; exit 2; }
+    p=${row##*_p}; extra=(--press-frac "0.${p:1:2}");;
   kite) dec=kite;;
   bnew_tail_s0_wrist15) dec=$PA_ROOT/ckpt/bnew_tail_s0.pt; extra=(--alpha-wrist 1.5 --alpha-fingers 1);;
   *) dec=$PA_ROOT/ckpt/$row.pt; [ -f "$dec" ] || { echo "no checkpoint $dec" >&2; exit 2; };;

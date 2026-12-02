@@ -339,6 +339,112 @@ class StepGain:
                 "limits": "KITE robot_model.pk_chain joint limits, widened to include q_pred (see StepGain)"}
 
 
+# Press probe (probe B; docs/press_probe_proposal.md): probe A's flexion joints (q index incl. the 6 wrist coords; closing =
+# increasing angle on every one) and how a joint name maps to its finger, per KITE manipulator.
+PRESS_FLEX = {"barrett": [6, 7, 9, 10, 12, 13], "wujihand_right": [10, 12, 13, 14, 16, 17, 18, 20, 21, 22, 24, 25, 8, 9]}
+PRESS_FINGER_RE = {"barrett": r"^bh_j(\d)\d_joint$", "wujihand_right": r"^right_finger(\d)_joint\d$"}
+
+
+class Press:
+    """Run-time post-contact finger press (probe B; evaluation only; default off).
+
+    Contact is read from the simulator state BEFORE the command: after every env.step, the fingers with a MuJoCo contact
+    of dist <= 0 between one of their link geoms (any body below the finger's first joint, fingertip pads included) and
+    the object (the same contact test as execution_trace.object_contacts_at_step_end) are stored; the next command (the
+    next control step's prediction) is pressed for those fingers only. So the first command that can be pressed is the
+    one right after the first step that ENDED in finger-object contact (t0, the touch-to-close metric's first touch).
+    For each probe-A flexion joint j of a touching finger: q_cmd[j] = min(q_pred[j] + P * (hi_j - lo_j), max(hi_j, q_pred[j]))
+    with lo / hi = the MuJoCo joint range: closing direction, never above the limit (a command already above it is left
+    as is, never lowered). Wrist, other joints, non-touching fingers and commands before any finger contact are copied
+    unchanged. Rows in j1_press.npz; summary in j1_adapter.json["press"]."""
+
+    def __init__(self, frac, manip, coord_names):
+        if manip not in PRESS_FLEX:
+            raise ValueError(f"--press-frac supports {sorted(PRESS_FLEX)}, not {manip!r}")
+        import re
+        self.frac, self.manip, self.coord_names = float(frac), manip, list(coord_names)
+        self.flex = np.asarray(PRESS_FLEX[manip])
+        self.finger_of = {int(j): int(re.match(PRESS_FINGER_RE[manip], self.coord_names[j]).group(1)) for j in self.flex}
+        self.fingers = sorted(set(self.finger_of.values()))
+        self.bound = False; self.touch = frozenset(); self.n_steps = 0; self.t0_step = None; self.rows = []
+        self.lo = self.hi = None
+
+    def bind(self, env):
+        import re
+        import mujoco
+        m = env.model; side = env.robot.side("right")
+        qids = np.concatenate((side.arm_qpos_indices, side.hand_qpos_indices))
+        joints = [int(np.flatnonzero(m.jnt_qposadr == adr)[0]) for adr in qids]
+        names = [mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, j) for j in joints]
+        if names[6:] != self.coord_names[6:]:
+            raise ValueError(f"press: simulator joints {names[6:]} != decoder coordinates {self.coord_names[6:]}")
+        rng = m.jnt_range[joints].astype(np.float64); self.lo, self.hi = rng[:, 0], rng[:, 1]
+        root_of = {}  # finger -> its first joint's body (the shallowest joint body of that finger)
+        depth = lambda b: 0 if b == 0 else 1 + depth(int(m.body_parentid[b]))  # noqa: E731
+        for j in range(6, len(joints)):
+            mt = re.match(PRESS_FINGER_RE[self.manip], names[j])
+            if mt:
+                f, b = int(mt.group(1)), int(m.jnt_bodyid[joints[j]])
+                if f not in root_of or depth(b) < depth(root_of[f]):
+                    root_of[f] = b
+        self.body_finger = {}
+        for b in range(m.nbody):
+            x = b
+            while x != 0 and x not in root_of.values():
+                x = int(m.body_parentid[x])
+            if x != 0:
+                self.body_finger[b] = next(f for f, r in root_of.items() if r == x)
+        self.robot_roots = set(m.body_rootid[m.jnt_bodyid[joints]].tolist())
+        self.object_root = int(m.body_rootid[m.body("task_object").id])
+        self.bound = True
+
+    def after_step(self, env):
+        if not self.bound:
+            self.bind(env)
+        m, d = env.model, env.data; touch = set()
+        for c in d.contact[:d.ncon]:
+            if c.dist > 0:
+                continue
+            b1, b2 = int(m.geom_bodyid[c.geom1]), int(m.geom_bodyid[c.geom2])
+            for b, o in ((b1, b2), (b2, b1)):
+                if int(m.body_rootid[o]) == self.object_root and int(m.body_rootid[b]) in self.robot_roots and b in self.body_finger:
+                    touch.add(self.body_finger[b])
+        self.touch = frozenset(touch)
+        if touch and self.t0_step is None:
+            self.t0_step = self.n_steps
+        self.n_steps += 1
+
+    def __call__(self, q_pred):
+        q_pred = np.asarray(q_pred, np.float32)
+        if len(self.rows) != self.n_steps:
+            raise RuntimeError(f"press: {len(self.rows)} commands vs {self.n_steps} simulator steps (expects 1 command per step)")
+        out = q_pred.copy(); pressed = np.zeros(len(PRESS_FLEX[self.manip]), bool); clamped = 0
+        if self.touch:
+            for k, j in enumerate(self.flex):
+                if self.finger_of[j] in self.touch:
+                    b = float(q_pred[0, j]); v = b + self.frac * (self.hi[j] - self.lo[j]); cap = max(self.hi[j], b)
+                    clamped += int(v > cap); out[0, j] = min(v, cap); pressed[k] = True
+        self.rows.append((q_pred.copy(), out.copy(), pressed, np.array([f in self.touch for f in self.fingers]), clamped))
+        return out
+
+    def save(self, out):
+        fing = self.fingers
+        s = {"press_frac": self.frac, "flex_q_indices": [int(x) for x in PRESS_FLEX[self.manip]], "fingers": fing,
+             "contact_rule": "finger link geom - object MuJoCo contacts with dist <= 0 at the end of the PREVIOUS control step "
+                             "(state before the command); the first pressable command follows the first step that ended in finger contact",
+             "limits": "MuJoCo joint range; q_cmd = min(q_pred + P * range, max(hi, q_pred))",
+             "first_finger_contact_step": self.t0_step, "commands": len(self.rows),
+             "commands_pressed": int(sum(r[2].any() for r in self.rows)), "joint_presses": int(sum(r[2].sum() for r in self.rows)),
+             "clamped_presses": int(sum(r[4] for r in self.rows))}
+        if self.rows:
+            np.savez_compressed(Path(out) / "j1_press.npz", q_pred=np.concatenate([r[0] for r in self.rows]),
+                                q_cmd=np.concatenate([r[1] for r in self.rows]), pressed=np.stack([r[2] for r in self.rows]),
+                                finger_touch=np.stack([r[3] for r in self.rows]), fingers=np.asarray(fing),
+                                flex_q_indices=np.asarray(PRESS_FLEX[self.manip]), clamped=np.array([r[4] for r in self.rows]),
+                                lo=self.lo if self.lo is not None else np.zeros(0), hi=self.hi if self.hi is not None else np.zeros(0))
+        return s
+
+
 def refine_prediction(adapter, calls_per_step, **kwargs):
     """Janice's refine_prediction (cf3e-evaluation 1baedf7, src/getkite/cf3e_rollout.py), restated: the same intent
     for every inner call, each inner call starts from the previous prediction, only the last prediction is returned
@@ -352,11 +458,13 @@ def refine_prediction(adapter, calls_per_step, **kwargs):
     return result
 
 
-def run_j1_rollout(args, checkpoint, out, calls_per_step=1, alpha_wrist=1.0, alpha_fingers=1.0):
+def run_j1_rollout(args, checkpoint, out, calls_per_step=1, alpha_wrist=1.0, alpha_fingers=1.0, press_frac=None):
     """Janice's run_cf3e_rollout with J1RolloutAdapter: KITE's Hydra entry point with a scoped prediction swap.
     calls_per_step (1, default / 2 / 3): refine_prediction above; the wall time of each control step's decoder calls
     is saved (j1_step_ms.npy, j1_adapter.json). alpha_wrist / alpha_fingers: StepGain on the command sent to the
-    simulator (default 1 = off; j1_gain.npz and meta["step_gain"] whenever a wrapper is requested)."""
+    simulator (default 1 = off; j1_gain.npz and meta["step_gain"] whenever a wrapper is requested).
+    press_frac (probe B; None = not requested, the code path of before; 0 = off, recorded as meta["press_frac"] 0;
+    > 0: Press above, applied to the command after any step gain; j1_press.npz and meta["press"])."""
     if calls_per_step not in (1, 2, 3):
         raise ValueError("Supported diagnostic call counts are 1, 2 and 3")
     import time
@@ -372,14 +480,20 @@ def run_j1_rollout(args, checkpoint, out, calls_per_step=1, alpha_wrist=1.0, alp
     gain = None
     # J1_STEP_GAIN_FORCE=1 routes alpha = 1 through the wrapper too (check_step_gain_identity.py)
     use_gain = os.environ.get("J1_STEP_GAIN_FORCE") == "1" or alpha_wrist != 1.0 or alpha_fingers != 1.0
+    if press_frac is not None and not (0.0 <= float(press_frac) < 1.0):
+        raise ValueError("press_frac must be in [0, 1)")
+    use_press = press_frac is not None and float(press_frac) > 0.0
+    press = None
 
     def load(**kwargs):
-        nonlocal adapter, gain
+        nonlocal adapter, gain, press
         runtime = original_load(**kwargs)
         adapter = J1RolloutAdapter(runtime, checkpoint, root)
         if use_gain:
             lo, hi = map(np.asarray, runtime.robot_model.pk_chain.get_joint_limits())
             gain = StepGain(alpha_wrist, alpha_fingers, lo[6:], hi[6:])
+        if use_press:
+            press = Press(press_frac, str(runtime.low_level_manipulator), runtime.robot_model.pk_chain.get_joint_parameter_names())
         return runtime
 
     def predict(**kwargs):
@@ -389,6 +503,8 @@ def run_j1_rollout(args, checkpoint, out, calls_per_step=1, alpha_wrist=1.0, alp
         result = refine_prediction(adapter, calls_per_step, **kwargs)
         if gain is not None:
             result = gain(kwargs["q_prev_shifted"], result)
+        if press is not None:
+            result = press(result)
         step_ms.append((time.perf_counter() - t0) * 1000.0)
         return result
 
@@ -396,6 +512,17 @@ def run_j1_rollout(args, checkpoint, out, calls_per_step=1, alpha_wrist=1.0, alp
         raise ValueError("Use online_rollout.contact_input=latent for this J1 adapter")
 
     config_name = next(a.split("=", 1)[1] for a in args if a.startswith("--config-name="))
+    env_cls = env_step = None
+    if use_press:  # the simulator state after each control step, for the next command (wraps any ExecutionTrace patch)
+        from experiment.tabletop_sim.env import TabletopManipulationEnv as env_cls
+        env_step = env_cls.step
+
+        def stepped(env, action, *a, **k):
+            result = env_step(env, action, *a, **k)
+            if press is not None:
+                press.after_step(env)
+            return result
+        env_cls.step = stepped
     old_cwd, old_argv = Path.cwd(), sys.argv
     rollout._load_online_low_level_runtime = load
     rollout._predict_low_level_q_from_saved_latent = predict
@@ -417,7 +544,13 @@ def run_j1_rollout(args, checkpoint, out, calls_per_step=1, alpha_wrist=1.0, alp
         rollout._load_online_low_level_runtime = original_load
         rollout._predict_low_level_q_from_saved_latent = original_predict
         rollout._predict_low_level_q_batch = original_cloud
+        if env_cls is not None:
+            env_cls.step = env_step
         if adapter is not None:
+            if press_frac is not None:
+                adapter.meta["press_frac"] = float(press_frac)
+            if press is not None:
+                adapter.meta["press"] = press.save(out)
             if gain is not None:
                 adapter.meta["step_gain"] = gain.save(out, adapter.nj if adapter.expand is None else adapter.expand["n_full"])
             adapter.save(out, calls_per_step, step_ms)

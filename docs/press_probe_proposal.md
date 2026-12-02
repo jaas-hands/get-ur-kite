@@ -1,4 +1,4 @@
-# Press probe (probe B): run-time post-contact finger press (DRAFT, not yet approved)
+# Press probe (probe B): run-time post-contact finger press (approved by Aryan; pending Anushka's side)
 
 Draft 2026-12-02 ~03:45 UTC for Aryan's approval. Nothing runs until it is approved and pushed. Amendments are appended at
 the end with time and reason.
@@ -52,3 +52,40 @@ A run-time option in getkite.closed_loop.j1_rollout_adapter, `--press-frac P` (d
 - Launch only from a pushed commit. Results go to Aryan, then to Anushka's side.
 
 ## Amendment log
+
+- 2026-12-02 ~03:45 UTC, APPROVAL by Aryan (relayed by the coordinator), logged before any probe-B run. Aryan's words: "yes
+  approve the press probe". Gate: it runs only after Anushka's side also OKs the plan (her side: "in principle, plan first",
+  reviewing). Header changed from DRAFT to "approved by Aryan; pending Anushka's side"; the plan body is unchanged.
+
+- 2026-12-02 ~04:00 UTC, implementation notes and tests (prep only; no s3000000 run; launch only after Anushka's OK is
+  relayed).
+  - Code: j1_rollout_adapter.py `Press` + run_j1_rollout(press_frac=...); demo_task_j1.py / run_episode.sh `--press-frac P`
+    (J1 only, implies our adapter; not given = the code path of before). Recorded: j1_adapter.json "press_frac" (also for
+    P = 0) and, for P > 0, "press" (summary) + j1_press.npz (per command: q_pred, q_cmd, pressed joints, touching fingers).
+  - "Touching at that step", as read at command time: after every env.step the adapter reads the simulator's contact list
+    at the end of that step (MuJoCo contacts with dist <= 0, the same test as execution_trace.object_contacts_at_step_end)
+    and keeps the fingers that have a link geom (any body below the finger's first joint; Barrett's fingertip pads included)
+    in contact with the object. The NEXT command is pressed for those fingers only. So contact always comes from the state
+    BEFORE the command (the previous step's end): no look-ahead. The first pressable command is the one right after the
+    first step that ended in finger-object contact (t0 of the touch-to-close metric when the first contact is a finger's;
+    a palm-only contact presses nothing).
+  - Joints: probe A's flex list (Wuji 14; Barrett j12/13/22/23/32/33); finger membership from the joint names (Wuji
+    right_finger<k>_joint*, Barrett bh_j<k>*). Closing = increasing angle on every one of them.
+  - Amount: q_cmd = min(q_pred + P x (hi - lo), max(hi, q_pred)), lo / hi = the MuJoCo joint range (= KITE's hand_q_range =
+    the ctrl range for both hands): closing direction, never above the limit, a command already above it left as is.
+  - Runner guard (bw1/one.sh): BW1_JOB=probe_b -> s3000000, wuji / barrett, rows bnew_tail_s0_p000 / _p002 / _p004 and
+    bw1_s2_100k_raw_p000 / _p002 / _p004 only (checkpoint = the name before _p00x, --press-frac 0 / 0.02 / 0.04); the press
+    rows are refused for every other job; check -> s3000000 is unchanged (tested: 10 guard cases).
+  - Tests (scripts/closed_loop_sim/check_press.py; local; shipped episodes 0-2 per hand, bnew_tail_s0; never s3000000;
+    checks/probe-b-tests/check_press.json):
+    (i) PASS: --press-frac 0 vs the pushed adapter (fce6231, no option): j1_actions, execution_trace, rollout_trace,
+        kite_results, lag/ byte-identical and score json equal on all 6 episodes; j1_adapter.json equal except the added
+        "press_frac": 0 (and decoder timing).
+    (ii) PASS (P = 0.04): the decoder's prediction is unchanged in j1_press; the simulator received q_cmd on every finger joint;
+        q_cmd - q_pred = 0 exactly on the wrist, non-flexion joints, non-touching fingers and every command up to the first
+        finger-contact step; on pressed joints it equals min(P x range, limit headroom) (max error 1e-7 rad); within limits;
+        every pressed command follows a step that ended in hand-object contact. Pressed commands per episode: Wuji 4 / 12 /
+        29, Barrett 31 / 77 / 75 (Barrett ep 2: 24 presses clamped at the limit).
+  - OPEN (reported, not changed): the plan says "P = 0.02 / 0.04 is about 1.5 / 3 deg on Wuji". With the joint range as
+    written, P x range is 2.3 / 4.6 deg on Wuji's flexion joints (ranges 98-117 deg; median 2.32 / 4.64 deg) and 1.9 / 3.8 deg
+    on Barrett's (140 / 48 deg). Either the P values or the stated degrees need a decision before launch.
