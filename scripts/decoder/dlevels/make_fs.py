@@ -9,6 +9,8 @@ seed (configs/decoder/scratch/bw1_hf{,_s1,_s2,_s3}.json, made by make_bw1.py at 
   (4) arm F30 only (added only if the NH stage-2 P1 shows BW-1 significantly worse): start_wide_frac 0.3;
   (5) --ctl: the fresh flag-off control of that arm (Aryan 2026-12-02 "go with fresh controls", after test f failed): the same
       config with start_open_frac 0.0 (no finger-start draw at all), out_dir fsctl_hf{...} / fs30ctl_hf{...}.
+      SUPERSEDED (Aryan 2026-12-02 ~02:32, "remove control runs"): no fresh controls; --ctl is unused and its configs removed.
+Seeds s0-s2 only (Aryan 2026-12-02 ~02:32, "make all training only 3 seeds"): bw1_hf, bw1_hf_s1, bw1_hf_s2.
 The script ASSERTS that only these keys differ from the BW-1 config.
 
     python scripts/decoder/dlevels/make_fs.py [--f30] [--ctl]
@@ -20,7 +22,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 SC = REPO / "configs/decoder/scratch"
-SEEDS = {0: "", 1: "_s1", 2: "_s2", 3: "_s3"}
+SEEDS = {0: "", 1: "_s1", 2: "_s2"}  # s3 dropped (Aryan 2026-12-02 ~02:32)
 FS = {"start_open_frac": 0.30, "start_open_max": 0.5, "start_open_flat_prob": 0.5, "start_open_weight": "inv_mult",
       "start_open_sym_share": 0.5, "start_open_sym_lo": -0.10, "start_open_sym_hi": 0.25}
 ALLOWED = set(FS) | {"snapshot_steps", "out_dir", "_note", "start_wide_frac"}

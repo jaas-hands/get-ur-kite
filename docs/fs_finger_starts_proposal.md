@@ -144,3 +144,23 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
   - Pairing: arm s_k vs fresh control s_k. The BW-1 100k raw checkpoints become report-only reference rows.
   - Still gated: tests (a)-(e) must pass; the wide-share decision from the NH stage-2 P1; then Aryan's explicit compute OK on
     the final run count. No FS training before all three.
+
+- 2026-12-02 ~02:32 UTC, DECISION by Aryan (relayed by the main session and the coordinator), logged before any FS training.
+  It REPLACES the fresh-controls decision of the ~02:20 entry above (kept as history, SUPERSEDED). Aryan's words:
+  "make all training only 3 seeds, remove control runs because we have everything". As relayed:
+  - Seeds: s0, s1, s2 only (arm F; and F30 if triggered). s3 is dropped everywhere.
+  - Controls: the EXISTING BW-1 100k raw checkpoints for s0-s2 (runs/bw1_hf, bw1_hf_s1, bw1_hf_s2, snap_100000_raw.pt),
+    paired by seed. No fresh controls, no fs30ctl runs.
+  - Rationale recorded: test (f) matched exactly at step 100 and diverged later, consistent with GPU nondeterminism, which
+    decorrelates any two GPU runs anyway, so fresh controls would not be more tightly paired.
+  - Conditions: test (a) (flag-off bit-identical to 23a5b00 on CPU over 200 steps) must PASS before any launch. Also, as
+    evidence for this log: the old-vs-old noise-floor test (a2d1998, bw1_hf_s2, twice on the same g6e.xlarge, first 1k
+    steps; scripts/decoder/dlevels/bw1_smoke/fs_noise_floor.sh), reported with the same max-relative-difference table as (f).
+  - F30, only if the NH stage-2 P1 shows BW-1 significantly worse: fs30_hf s0-s2 vs F s0-s2 (the wide-share question);
+    F30's finger effect is also read against BW-1, report only.
+  - Run count: 3 (F), or 6 with F30 (waves of 2 on g6e.xlarge: ~13-14 h, or ~20 h).
+  - Queue: FS CPU tests (a)-(e) right after NH stage 2, ahead of NH 2b and s9100000.
+  - Still no training launch until Aryan's explicit compute OK.
+  Changes: the fsctl_hf* / fs30ctl_hf* configs and fs_hf_s3 / fs30_hf_s3 are REMOVED from the tree (so they cannot be
+  launched); make_fs.py makes s0-s2 only (--ctl kept, marked unused); fs_hf{,_s1,_s2} and fs30_hf{,_s1,_s2} regenerate
+  byte-identical. The readout's pairing is arm s_k vs BW-1 s_k (k = 0-2), as in the plan's (f)-pass branch.
