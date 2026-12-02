@@ -14,15 +14,28 @@
 #   sbatch --array=0-9 slurm/task_policy.sbatch run TASK HAND DECODER SEED [CHUNK]
 #       one array task = CHUNK episodes (default 10) starting at TASK_ID*CHUNK; 0-9 covers all 100.
 #       DECODER=cf3e needs GETKITE_CF3E_CKPT. Add --gres=gpu:1 for Barrett placing (mjlab backend);
-#       all other configs use KITE's raw MuJoCo backend and run on CPU (the policy then runs on CPU too).
+#       all other configs use KITE's raw MuJoCo backend and run on CPU (the policy then runs on CPU too);
+#       CPU nodes render with OSMesa, which must be installed in the env (the render test says so if not).
 # Partition: fang by default (our priority partition); `sbatch -p <other>` overrides it.
 # Outputs: $GETKITE_RUNS/task_policy/<task>/<hand>/<decoder>/seed_<n>/chunk_<start>/{results.npz,run_manifest.json}
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-.}"; source slurm/env.sh
-export GETKITE_KITE_ROOT=$KITE_ROOT MUJOCO_GL=${MUJOCO_GL:-egl} WANDB_MODE=disabled
+# The policy sees rendered camera point clouds, so every episode needs an offscreen renderer: EGL on a node
+# with an allocated NVIDIA GPU, else OSMesa (software, CPU). Override with MUJOCO_GL=... if needed.
+if [ -z "${MUJOCO_GL:-}" ]; then
+  if nvidia-smi -L >/dev/null 2>&1; then MUJOCO_GL=egl; else MUJOCO_GL=osmesa; fi
+fi
+export MUJOCO_GL PYOPENGL_PLATFORM=${PYOPENGL_PLATFORM:-$MUJOCO_GL}
+export GETKITE_KITE_ROOT=$KITE_ROOT WANDB_MODE=disabled
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 STAGE=$1; shift
-echo "host=$(hostname -s) start=$(date -Is) stage=$STAGE args=$* kite=$KITE_ROOT"
+echo "host=$(hostname -s) start=$(date -Is) stage=$STAGE args=$* kite=$KITE_ROOT MUJOCO_GL=$MUJOCO_GL"
+# Fail in seconds (not after the policy load) if this node cannot render.
+"$GETKITE_PY" -c "
+import mujoco
+m = mujoco.MjModel.from_xml_string('<mujoco><worldbody><geom size=\'.1\'/></worldbody></mujoco>')
+r = mujoco.Renderer(m, 64, 64); d = mujoco.MjData(m); mujoco.mj_forward(m, d); r.update_scene(d); r.render(); r.close()
+print('render ok')" || { echo "No offscreen rendering with MUJOCO_GL=$MUJOCO_GL on $(hostname -s): use a GPU node (--gres=gpu:1) or install OSMesa (conda install -c conda-forge mesalib)"; exit 3; }
 DEVICE=$("$GETKITE_PY" -c "import torch; print('cuda' if torch.cuda.is_available() else 'cpu')")
 
 case $STAGE in
