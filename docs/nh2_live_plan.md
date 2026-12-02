@@ -93,4 +93,9 @@ own hands on the same episodes?
 - 2026-12-02 16:20 (record of facts): F1-F4 on the laptop sim root with NH2's 8 rows, shipped eps 0-5 only (job nhs1):
   all 5 hands pass (F2 max 5.1e-8 to 7.6e-8 m; F3 passed; F4 40 / 40 finished each). docs/nh2_checks.json. F2/F3 use
   Aryan's adapters (nh_inputs/external), as his handover says.
+- 2026-12-02 17:50 (record of facts; no s11000000 run yet): s11000000 generated on the cluster (collect + merge in job 466428,
+  preempted during encoding; encode / validate / sha resumed with the same commands in job 467895, snapshot da7d839).
+  Validator passed. SHA256: trajectories 88653381…, contacts e730e047… (full values in outputs/nh2_data/SHA256SUMS on the
+  laptop and getkite_runs/nh2/genset_s11000000/SHA256SUMS on the cluster). Only these were read. Launch: Part B, then Part A,
+  on the laptop (10 processes), from commit below.
 
