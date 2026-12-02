@@ -42,7 +42,18 @@ def _cf3e_factory(runtime, checkpoint, kite_root):
     return CF3eAdapter(runtime, checkpoint, kite_root)
 
 
-DECODERS: dict[str, Callable | None] = {"kite": None, "cf3e": _cf3e_factory}
+def _j1_factory(runtime, checkpoint, kite_root):
+    """Any J1 checkpoint (CF-3e, B-new + tail, BW-1, ...) on any hand J1RolloutAdapter knows (Barrett, Wuji, Allegro, NH
+    hands). The adapter comes unchanged from eval/new-models; it reads runtime.non_contact_enabled, which only the
+    Oracle-Intent runtime has. The task-policy runtime has no non-contact stream, so the field is False here."""
+    from getkite.closed_loop.j1_rollout_adapter import J1RolloutAdapter
+
+    if not hasattr(runtime, "non_contact_enabled"):
+        runtime.non_contact_enabled = False
+    return J1RolloutAdapter(runtime, checkpoint, kite_root)
+
+
+DECODERS: dict[str, Callable | None] = {"kite": None, "cf3e": _cf3e_factory, "j1": _j1_factory}
 
 
 class _SwappedDecoder:

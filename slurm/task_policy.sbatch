@@ -13,13 +13,14 @@
 #
 #   sbatch [--gres=gpu:1] slurm/task_policy.sbatch check        # env + assets + bundle, then 1 episode per decoder
 #       (GPU job: Barrett placing on mjlab; CPU job: Barrett keyboard; CF-3e too if GETKITE_CF3E_CKPT is set)
-#   sbatch --array=0-9 slurm/task_policy.sbatch run TASK HAND DECODER SEED [CHUNK]
+#   sbatch --array=0-9 slurm/task_policy.sbatch run TASK HAND DECODER SEED [CHUNK] [ROW]
 #       one array task = CHUNK episodes (default 10) starting at TASK_ID*CHUNK; 0-9 covers all 100.
-#       DECODER=cf3e needs GETKITE_CF3E_CKPT. Add --gres=gpu:1 for Barrett placing (mjlab backend);
+#       DECODER=cf3e|j1 needs a checkpoint: GETKITE_DECODER_CKPT (or GETKITE_CF3E_CKPT). ROW names the output
+#       folder (default DECODER), e.g. ROW=bnew_tail_s0 for DECODER=j1 with that checkpoint. Add --gres=gpu:1 for Barrett placing (mjlab backend);
 #       all other configs use KITE's raw MuJoCo backend and run on CPU (the policy then runs on CPU too);
 #       CPU nodes render with OSMesa, which must be installed in the env (the render test says so if not).
 # Partition: fang by default (our priority partition); `sbatch -p <other>` overrides it.
-# Outputs: $GETKITE_RUNS/task_policy/<task>/<hand>/<decoder>/seed_<n>/chunk_<start>_n<CHUNK>/{results.npz,run_manifest.json}
+# Outputs: $GETKITE_RUNS/task_policy/<task>/<hand>/<row>/seed_<n>/chunk_<start>_n<CHUNK>/{results.npz,run_manifest.json}
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-.}"; source slurm/env.sh
 export GETKITE_KITE_ROOT=$KITE_ROOT WANDB_MODE=disabled
@@ -117,15 +118,18 @@ case $STAGE in
     [ "$RC" = 0 ] || exit 1
     ;;
   run)
-    TASK=$1 HAND=$2 DECODER=$3 SEED=$4 CHUNK=${5:-10}
+    TASK=$1 HAND=$2 DECODER=$3 SEED=$4 CHUNK=${5:-10} ROW=${6:-$3}
     START=$(( ${SLURM_ARRAY_TASK_ID:-0} * CHUNK ))
-    OUT=$GETKITE_RUNS/task_policy/$TASK/$HAND/$DECODER/seed_$SEED/chunk_$(printf %03d $START)_n$CHUNK
+    OUT=$GETKITE_RUNS/task_policy/$TASK/$HAND/$ROW/seed_$SEED/chunk_$(printf %03d $START)_n$CHUNK
     if [ -f "$OUT/run_manifest.json" ] && grep -q '"status": "ok"' "$OUT/run_manifest.json"; then
       echo "done already: $OUT"; exit 0
     fi
-    CK=()
-    [ "$DECODER" != kite ] && CK=(--checkpoint "${GETKITE_CF3E_CKPT:?set GETKITE_CF3E_CKPT}")
-    [ "$DECODER" = kite ] || [ -f "$GETKITE_CF3E_CKPT" ] || { echo "GETKITE_CF3E_CKPT=$GETKITE_CF3E_CKPT does not exist"; exit 1; }
+    CK=(); CKPT=${GETKITE_DECODER_CKPT:-${GETKITE_CF3E_CKPT:-}}
+    if [ "$DECODER" != kite ]; then
+      [ -n "$CKPT" ] || { echo "DECODER=$DECODER needs GETKITE_DECODER_CKPT"; exit 1; }
+      [ -f "$CKPT" ] || { echo "checkpoint $CKPT does not exist"; exit 1; }
+      CK=(--checkpoint "$CKPT"); echo "row=$ROW checkpoint=$CKPT sha256=$(sha256sum "$CKPT" | cut -c1-16)"
+    fi
     "$GETKITE_PY" scripts/run_task_policy.py --task "$TASK" --hand "$HAND" --seed "$SEED" --decoder "$DECODER" \
       "${CK[@]}" --start-index "$START" --count "$CHUNK" --device "$DEVICE" --out "$OUT"
     ;;

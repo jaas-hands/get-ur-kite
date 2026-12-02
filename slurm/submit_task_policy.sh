@@ -3,6 +3,8 @@
 #   GETKITE_CF3E_CKPT=<cf3e best.pt> bash slurm/submit_task_policy.sh [main|refs|all]
 #     main  Barrett placing (GPU, mjlab) + Barrett keyboard (CPU), KITE and CF-3e, policy seeds 1-3
 #     refs  KITE decoder only: Allegro/Wuji placing, Allegro/Robotiq+Stick keyboard (CPU), seeds 1-3
+#     j1    J1 checkpoints through J1RolloutAdapter, placing only:
+#           GETKITE_J1_ROWS="row=/path/best.pt ..." GETKITE_J1_HANDS="barrett wuji" (Barrett on GPU, others CPU)
 # Partitions: GETKITE_PARTITION (default fang) for GPU jobs, GETKITE_CPU_PARTITION (default: same) for CPU jobs.
 # CPU jobs render with OSMesa; set GETKITE_CPU_GRES=gpu:1 to run them on GPU nodes instead.
 # Reruns skip chunks that already finished.
@@ -13,9 +15,9 @@ P=${GETKITE_PARTITION:-fang}
 PC=${GETKITE_CPU_PARTITION:-$P}
 CPU_GRES=${GETKITE_CPU_GRES:+--gres=$GETKITE_CPU_GRES}
 SEEDS=${GETKITE_POLICY_SEEDS:-1 2 3}
-sub() {  # sub <partition> <gres or ''> task hand decoder seed
+sub() {  # sub <partition> <gres or ''> task hand decoder seed [chunk row]
   local part=$1 gres=$2; shift 2
-  local id; id=$(sbatch --parsable -p "$part" $gres --array=0-9 -J "tp-$1-$2-$3-s$4" slurm/task_policy.sbatch run "$@")
+  local id; id=$(sbatch --parsable -p "$part" $gres --array=0-9 -J "tp-$1-$2-${6:-$3}-s$4" slurm/task_policy.sbatch run "$@")
   echo "$id  $*  (-p $part $gres)"
 }
 for s in $SEEDS; do
@@ -25,6 +27,16 @@ for s in $SEEDS; do
     for dec in kite cf3e; do
       sub "$P" --gres=gpu:1 placing barrett "$dec" "$s"
       sub "$PC" "$CPU_GRES" keyboard barrett "$dec" "$s"
+    done
+  fi
+  if [ "$WHAT" = j1 ]; then
+    for rc in ${GETKITE_J1_ROWS:?set GETKITE_J1_ROWS="row=/path/best.pt ..."}; do
+      row=${rc%%=*} ck=${rc#*=}
+      [ -f "$ck" ] || { echo "$row: checkpoint $ck does not exist"; exit 1; }
+      for h in ${GETKITE_J1_HANDS:-barrett wuji}; do
+        if [ "$h" = barrett ]; then part=$P gres=--gres=gpu:1; else part=$PC gres=$CPU_GRES; fi
+        GETKITE_DECODER_CKPT=$ck sub "$part" "$gres" placing "$h" j1 "$s" 10 "$row"
+      done
     done
   fi
   if [ "$WHAT" = refs ] || [ "$WHAT" = all ]; then

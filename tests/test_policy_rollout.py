@@ -36,3 +36,25 @@ def test_swapped_decoder_shapes_and_lazy_init():
         q = swap(runtime="rt", contact_feature=np.zeros(256, np.float32), q_prev=np.zeros(14), seed=5)
     assert q.shape == (14,) and np.all(q == 1)
     assert built == [("rt", "ck.pt", "/kite")] and swap.calls == 3
+
+
+def test_j1_factory_gives_policy_runtime_no_non_contact_stream(monkeypatch):
+    """The task-policy runtime lacks non_contact_enabled, which J1RolloutAdapter reads; the factory sets it to False."""
+    import types
+
+    import getkite.closed_loop.j1_rollout_adapter as j1
+    from getkite.policy_rollout import DECODERS
+
+    seen = {}
+
+    class Fake:
+        def __init__(self, runtime, checkpoint, kite_root):
+            seen.update(flag=runtime.non_contact_enabled, ck=checkpoint)
+
+    monkeypatch.setattr(j1, "J1RolloutAdapter", Fake)
+    runtime = types.SimpleNamespace()
+    DECODERS["j1"](runtime, "ck.pt", "kite")
+    assert seen == {"flag": False, "ck": "ck.pt"}
+    runtime = types.SimpleNamespace(non_contact_enabled=True)  # an Oracle-Intent runtime keeps its own value
+    DECODERS["j1"](runtime, "ck.pt", "kite")
+    assert seen["flag"] is True
