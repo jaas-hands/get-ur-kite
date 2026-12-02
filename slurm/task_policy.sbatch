@@ -1,5 +1,6 @@
 #!/bin/bash
 #SBATCH -J task-policy
+#SBATCH -p fang
 #SBATCH -N 1
 #SBATCH -c 4
 #SBATCH --mem=16G
@@ -14,6 +15,7 @@
 #       one array task = CHUNK episodes (default 10) starting at TASK_ID*CHUNK; 0-9 covers all 100.
 #       DECODER=cf3e needs GETKITE_CF3E_CKPT. Add --gres=gpu:1 for Barrett placing (mjlab backend);
 #       all other configs use KITE's raw MuJoCo backend and run on CPU (the policy then runs on CPU too).
+# Partition: fang by default (our priority partition); `sbatch -p <other>` overrides it.
 # Outputs: $GETKITE_RUNS/task_policy/<task>/<hand>/<decoder>/seed_<n>/chunk_<start>/{results.npz,run_manifest.json}
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-.}"; source slurm/env.sh
