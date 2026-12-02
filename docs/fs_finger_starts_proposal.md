@@ -375,3 +375,10 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
   counts (successes / completed episodes per row and hand, plus paired FS v2 s<k> / BW-1 s<k> counts on shared episodes; no
   p-values, no verdicts; labelled "INTERIM - not the readout") are reported to Aryan about every 1000 runs or 30 min, from
   synced S3 results, read-only. They do not affect the run or the readout: no stop, rerun, exclusion or plan change follows.
+- 2026-12-02 ~16:05 UTC, SPOT RECLAIMS / ON-DEMAND (coordinator decision ~15:58; infra only, no result looked at or changed):
+  the s8000000 Spot box was reclaimed by AWS twice (15:40 and 15:50, instance-terminated-no-capacity; 554 runs synced and
+  kept), then no Spot capacity on any type / AZ. s9100000 (800 Wuji runs, its own task) now runs on ONE On-Demand box
+  (m6i.4xlarge, 16 vCPU, same commit 437608e, env and sha check); this is s91's launch, not an s8 resume. s8000000 stays on
+  Spot (retry ~1 h; resume after the 3rd loss; the 4th loss stops Spot). If Spot stops, s8000000 continues On-Demand for the
+  remaining runs (done files kept, unsynced runs redone as a crash resume) once the s91 box is gone (16-vCPU On-Demand
+  quota). Never two boxes on one task. On-Demand launcher: a copy of bw1/launch_sims.sh without the Spot market option.
