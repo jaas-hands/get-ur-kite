@@ -76,4 +76,6 @@ dropped).
 
 ## Amendment log
 
-(none)
+- 2026-12-02 01:40 (Simon's Claude, no results read yet; only the CF-3e identity check, which passed: 8.6178 mm): Part A takes
+  ~17-20 min per row (1.34M test examples, 6.15M-parameter model), not minutes. Part B starts now, in parallel with Part A, on
+  the same GPU. Order only; no setting, row, episode or test changes.
