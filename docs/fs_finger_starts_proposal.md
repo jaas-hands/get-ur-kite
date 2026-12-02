@@ -164,3 +164,16 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
   Changes: the fsctl_hf* / fs30ctl_hf* configs and fs_hf_s3 / fs30_hf_s3 are REMOVED from the tree (so they cannot be
   launched); make_fs.py makes s0-s2 only (--ctl kept, marked unused); fs_hf{,_s1,_s2} and fs30_hf{,_s1,_s2} regenerate
   byte-identical. The readout's pairing is arm s_k vs BW-1 s_k (k = 0-2), as in the plan's (f)-pass branch.
+
+- 2026-12-02 ~02:35 UTC, COMPUTE OK by Aryan (relayed by the main session and the coordinator), logged before any FS
+  training. Aryan's words: "yes OK 3 runs". As relayed: arm F only (fs_hf, fs_hf_s1, fs_hf_s2; 3 runs) from a pushed commit,
+  2 g6e.xlarge boxes then 1, BW-1's watcher / auto-resume / budget rules; gate = CPU tests (a)-(e) all PASS (the noise floor
+  is evidence, not a gate); not waiting for the NH readout. F30 is NOT covered (if the NH P1 triggers it: report and wait).
+  After the finals: s12000000 / s12100000, offline checks, readout (guard BW1_JOB=fs), finals to Anushka.
+
+- 2026-12-02 ~02:36 UTC, HOLD (Anushka's request, relayed by the main session and the coordinator), logged before any FS
+  training. Do NOT launch any FS training run, even if tests (a)-(e) pass: Anushka asked to wait for her exp-6 offline checks
+  (tonight); she then decides whether the full-scale run goes ahead. Aryan's compute OK above stays recorded but is SUSPENDED
+  until her go AND Aryan's reconfirmation. Continuing (she said porting and tests are fine): the port tests (a)-(e) and the
+  noise-floor test. No chain or watcher is armed to launch FS training (checked: process list and chain scripts; the FS test
+  box runs only the test scripts).
