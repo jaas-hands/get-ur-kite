@@ -18,6 +18,7 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.ticker
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -136,8 +137,8 @@ def fig_adaptation():
 
 
 def fig_all_baselines():
-    """Every baseline per split. Rows on a subset of the split's hands carry a hollow orange ring:
-    CF-3e on exactly those hands (paired comparison)."""
+    """Every KITE baseline per split; CF-3e as one vertical line (mean over all hands of the split, 3 seeds).
+    Rows marked with a hand count cover only part of the split (clamped: hands with all links; B3/B4: chosen hands)."""
     base = json.loads((CLUSTER / "b0-ds.baselines.json").read_text())["results"]
     per_hand = defaultdict(dict)  # (split, mode) -> hand -> mm
     for line in (CLUSTER / "b0-ds.baselines.hands.jsonl").read_text().splitlines():
@@ -154,61 +155,46 @@ def fig_all_baselines():
         b4[d["split"]][d["hand"]] = d["test"]["contact_mm"]
     rows = [("No movement (start pose)", "ref"), ("Clamped: KITE head unchanged", "zs"),
             ("B1 sliced", "zs"), ("B2 rows reassigned", "zs"),
-            ("B3 fine-tuned, 16k examples", "ad"), ("B4 retrained, 200k examples", "ad"),
-            ("CF-3e (GET), zero-shot", "get")]
-    style = {"ref": (C_REF, "o"), "zs": (C_KITE, "o"), "ad": (C_B4, "D"), "get": (C_GET, "o")}
-    fig, axes = plt.subplots(1, 4, figsize=(10.4, 3.5), sharey=True, sharex=True)
+            ("B3 fine-tuned, 16k examples", "ad"), ("B4 retrained, 200k examples", "ad")]
+    style = {"ref": (C_REF, "o"), "zs": (C_KITE, "o"), "ad": (C_B4, "D")}
+    fig, axes = plt.subplots(1, 4, figsize=(10.4, 3.2), sharey=True, sharex=True)
     y = np.arange(len(rows))[::-1]
+
+    def mean_of(vals):
+        return (np.mean(list(vals.values())), len(vals)) if vals else None
+
     for ax, split in zip(axes, SPLITS):
         nh = base[split]["hands"]
-        cf_all = {}
-        for d in CF3E:
-            for r in json.loads((d / f"ours_{split}.json").read_text())["per_hand"]:
-                cf_all.setdefault(r["hand"], []).append(r["ours_mm"])
-        cf_mean = {h: np.mean(v) for h, v in cf_all.items()}
-
-        def subset(vals):  # value on a subset + CF-3e on the same hands
-            if not vals:
-                return None
-            return np.mean(list(vals.values())), np.mean([cf_mean[h] for h in vals]), len(vals)
-
-        clamp = per_hand[(split, "clamped")]
-        entries = [
-            (base[split]["no_movement"]["contact_mm"], None, nh),
-            subset(clamp) if clamp else None,
-            (base[split]["b1"]["contact_mm"], None, nh),
-            (base[split]["b2"]["contact_mm"], None, nh),
-            subset(b3[split]), subset(b4[split]),
-            (np.mean(cf3e_split(split)), None, nh),
-        ]
-        ax.axvline(6.63, color=INK2, lw=0.9, ls=(0, (4, 3)))
+        entries = [(base[split]["no_movement"]["contact_mm"], nh), mean_of(per_hand[(split, "clamped")]),
+                   (base[split]["b1"]["contact_mm"], nh), (base[split]["b2"]["contact_mm"], nh),
+                   mean_of(b3[split]), mean_of(b4[split])]
+        get = float(np.mean(cf3e_split(split)))
+        ax.axvline(get, color=C_GET, lw=2, zorder=2)
+        ax.text(get + 0.3, y[0] + 0.55, f"CF-3e {get:.1f}", ha="left", va="center", fontsize=7.5, color=INK, fontweight="bold")
         for yy, (label, kind), e in zip(y, rows, entries):
             color, marker = style[kind]
             if e is None:
-                ax.text(10.5, yy, "not defined: links missing", va="center", ha="center", fontsize=7, color=INK2, style="italic")
+                ax.text(12, yy, "not defined: links missing", va="center", ha="center", fontsize=7, color=INK2, style="italic", zorder=4,
+                        bbox=dict(boxstyle="square,pad=0.15", fc="white", ec="none"))
                 continue
-            v, paired, n = e
-            if paired is not None:
-                ax.plot([v, paired], [yy, yy], color=GRID, lw=2, zorder=1, solid_capstyle="round")
-                ax.plot(paired, yy, "o", ms=7, mfc="white", mec=C_GET, mew=1.6, zorder=2)
+            v, n = e
             ax.plot(v, yy, marker, ms=7 if marker == "o" else 6, color=color, mec="white", mew=0.8, zorder=3)
             txt = f"{v:.1f}" + (f" · {n} hand{'s' if n > 1 else ''}" if n != nh else "")
-            x0 = max(v, paired) if paired is not None else v
-            ax.text(x0 + 0.45, yy + 0.3, txt, ha="left", va="center", fontsize=6.8, color=INK)
+            ax.text(v + 0.45, yy + 0.3, txt, ha="left", va="center", fontsize=6.8, color=INK, zorder=4,
+                    bbox=dict(boxstyle="square,pad=0.1", fc="white", ec="none"))
         ax.set_title(f"{SPLIT_LABEL[split]} ({nh} hands)", loc="left")
         ax.set_xlim(5, 19)
         ax.grid(axis="y", visible=False)
         ax.grid(axis="x", visible=True)
         ax.tick_params(axis="y", length=0)
     axes[0].set_yticks(y, [r[0] for r in rows])
-    axes[0].set_ylim(-0.6, len(rows) - 0.4)
+    axes[0].set_ylim(-0.6, len(rows) - 0.1)
     fig.supxlabel("Matched contact error (mm), lower is better", fontsize=9, y=-0.02)
-    handles = [plt.Line2D([], [], lw=0, marker="o", ms=7, color=C_KITE, mec="white", label="KITE head, zero-shot"),
+    handles = [plt.Line2D([], [], color=C_GET, lw=2, label="CF-3e (GET), zero-shot: mean over all hands of the split, 3 seeds"),
+               plt.Line2D([], [], lw=0, marker="o", ms=7, color=C_KITE, mec="white", label="KITE head, zero-shot"),
                plt.Line2D([], [], lw=0, marker="D", ms=6, color=C_B4, mec="white", label="KITE head, trained on the test hand"),
-               plt.Line2D([], [], lw=0, marker="o", ms=7, color=C_GET, mec="white", label="CF-3e (GET), zero-shot, mean of 3 seeds"),
-               plt.Line2D([], [], lw=0, marker="o", ms=7, mfc="white", mec=C_GET, mew=1.6, label="CF-3e on the same hands as the row"),
-               plt.Line2D([], [], color=INK2, lw=0.9, ls=(0, (4, 3)), label="KITE head on its nominal hand (B0), 6.63 mm")]
-    fig.legend(handles=handles, loc="upper left", ncol=3, bbox_to_anchor=(0.14, 1.12))
+               plt.Line2D([], [], lw=0, marker="o", ms=7, color=C_REF, mec="white", label="No movement")]
+    fig.legend(handles=handles, loc="upper left", ncol=2, bbox_to_anchor=(0.14, 1.13))
     save(fig, "fig5_all_baselines")
 
 
@@ -259,7 +245,7 @@ def fig_rollout_detail(rows):
         return
     steps = read_csv(steps_path)
     # (a) contact distance over the episode
-    fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.1), gridspec_kw=dict(width_ratios=[1.35, 1]))
+    fig, axes = plt.subplots(1, 2, figsize=(10.0, 3.3), gridspec_kw=dict(width_ratios=[1.35, 1], wspace=0.42))
     ax = axes[0]
     by = defaultdict(lambda: defaultdict(list))
     phase = defaultdict(list)
@@ -273,18 +259,20 @@ def fig_rollout_detail(rows):
     if close.any():
         i0, i1 = np.where(close)[0][[0, -1]]
         ax.axvspan(t[i0], t[i1], color=GRID, alpha=0.6, lw=0)
-        ax.text((t[i0] + t[i1]) / 2, 0.97, "closing", transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=7.5, color=INK2)
+        ax.text((t[i0] + t[i1]) / 2, 0.03, "fingers\nclosing", transform=ax.get_xaxis_transform(), ha="center", va="bottom", fontsize=7, color=INK2)
     for d, color, label in (("kite", C_KITE, "KITE decoder"), ("cf3e", C_GET, "CF-3e (GET)")):
         a = np.array([by[d][i] for i in range(120)])
         q25, med, q75 = np.percentile(a, [25, 50, 75], axis=1)
         ax.fill_between(t, q25, q75, color=color, alpha=0.18, lw=0)
         ax.plot(t, med, color=color, lw=2, label=f"{label}, median and IQR")
     ax.set_yscale("log")
+    ax.set_yticks([3, 10, 30, 100, 300], ["3", "10", "30", "100", "300"])
+    ax.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
     ax.set_xlabel("Time in episode (s)")
     ax.set_ylabel("Recorded contacts to hand surface (mm)")
     ax.set_xlim(0, t[-1])
-    ax.legend(loc="upper left")
-    ax.set_title("(a) Distance from the recorded contacts to the hand", loc="left")
+    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.0), ncol=2, borderaxespad=0.2)
+    ax.set_title("(a) Distance from the recorded contacts to the hand", loc="left", pad=22)
     # (b) success per object
     ax = axes[1]
     objs = list(dict.fromkeys(r["object"] for r in rows))
@@ -305,7 +293,7 @@ def fig_rollout_detail(rows):
     ax.set_xlabel("Task success (%)")
     ax.grid(axis="y", visible=False)
     ax.grid(axis="x", visible=True)
-    ax.set_title("(b) Success per object", loc="left")
+    ax.set_title("(b) Success per object", loc="left", pad=22)
     save(fig, "fig4_rollout_tracking")
 
 
