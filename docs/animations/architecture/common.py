@@ -172,7 +172,8 @@ class HandGeom:
 
 
 def hand_mob(spec, origin=ORIGIN, rot=0.0, curl=0.0, scale=1.0, show_joints=True, show_root=True, show_surf=False,
-             show_graph=False, link_color=C_LINK, joint_r=0.055, stroke=6, opacity=1.0, palm_fill=C_PALM):
+             show_graph=False, link_color=C_LINK, joint_r=0.055, stroke=6, opacity=1.0, palm_fill=C_PALM,
+             joint_color=C_JOINT, root_color=C_ROOT, surf_color=C_SURF):
     g = HandGeom(spec, origin, rot, curl, scale)
     palm = Polygon(*g.palm, color=link_color, fill_color=palm_fill, fill_opacity=0.9 * opacity, stroke_width=3,
                    stroke_opacity=opacity)
@@ -184,18 +185,18 @@ def hand_mob(spec, origin=ORIGIN, rot=0.0, curl=0.0, scale=1.0, show_joints=True
         edges = VGroup()
         for j, p in enumerate(g.parent):
             a = g.root if p < 0 else g.joints[p]
-            edges.add(Line(a, g.joints[j], color=C_JOINT, stroke_width=2.5, stroke_opacity=0.8))
+            edges.add(Line(a, g.joints[j], color=joint_color, stroke_width=2.5, stroke_opacity=0.8))
         mob.add(edges)
         mob.edges = edges
     if show_surf:
-        mob.surf = VGroup(*[Dot(p, radius=0.035 * scale + 0.01, color=C_SURF) for p in g.surface_points()])
+        mob.surf = VGroup(*[Dot(p, radius=0.035 * scale + 0.01, color=surf_color) for p in g.surface_points()])
         mob.add(mob.surf)
     if show_joints:
-        mob.jdots = VGroup(*[Dot(p, radius=joint_r * max(scale, 0.6), color=C_JOINT, fill_opacity=opacity)
+        mob.jdots = VGroup(*[Dot(p, radius=joint_r * max(scale, 0.6), color=joint_color, fill_opacity=opacity)
                              for p in g.joints])
         mob.add(mob.jdots)
     if show_root:
-        mob.rdot = Dot(g.root, radius=joint_r * 1.6 * max(scale, 0.6), color=C_ROOT, fill_opacity=opacity)
+        mob.rdot = Dot(g.root, radius=joint_r * 1.6 * max(scale, 0.6), color=root_color, fill_opacity=opacity)
         mob.add(mob.rdot)
     return mob
 

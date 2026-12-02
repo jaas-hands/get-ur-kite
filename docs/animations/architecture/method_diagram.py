@@ -30,6 +30,15 @@ JOINT_C = "#3E8E33"
 SURF_C = "#8A63C9"
 
 
+# red / blue theme: KITE (encoder, intent) in blue, our decoder in red
+BLUE = "#1F5FA8"
+BLUE_L = "#8DB3DF"
+RED = "#C0392B"
+RED_D = "#7E1F17"
+RED_L = "#E9A29B"
+HAND_KW = dict(link_color="#8C95A3", palm_fill="#E6EAEF", joint_color=RED, root_color=RED_D, surf_color=BLUE_L)
+
+
 def tok(color, w=0.17, h=0.36, fill=0.85):
     return RoundedRectangle(corner_radius=0.04, width=w, height=h, color=color, fill_color=color, fill_opacity=fill,
                             stroke_width=1)
@@ -54,6 +63,10 @@ def trapezoid(x0, x1, h0, h1, color, y=0.0, fill=0.10, dashed=False):
     return t
 
 
+def hand_r(spec, pos, scale=0.42):
+    return hand_mob(spec, pos, 0.0, 0.15, scale=scale, joint_r=0.05, **HAND_KW)
+
+
 class MethodDiagram(Scene):
     """Encoder (KITE, frozen) -> intent z <- task policy -> our decoder -> wrist + joints for any hand."""
 
@@ -64,23 +77,23 @@ class MethodDiagram(Scene):
         # ------------------------------------------------------------------ 1. encode (KITE, frozen)
         oc = np.array([-6.2, Y, 0])
         obj = blob(oc, 0.42, color="#D8DEE6", seed=3).set_stroke("#8A93A6", 2)
-        cs = VGroup(*[contact_glyph_light(oc + 0.42 * d, d, length=0.28) for d in
+        cs = VGroup(*[contact_glyph_light(oc + 0.42 * d, d, length=0.28, color=RED) for d in
                       (np.array([-0.8, 0.6, 0]), np.array([0.8, 0.6, 0]), np.array([0.0, -1.0, 0]),
                        np.array([0.9, -0.45, 0]))])
-        cl = txt("demo contacts", 20, CONTACT_C).next_to(obj, DOWN, buff=0.45)
-        enc = trapezoid(-5.2, -3.3, 2.4, 0.9, KITE_C, Y)
-        encl = MathTex(r"\psi", font_size=64, color=KITE_C).move_to(enc).shift(LEFT * 0.15)
-        enct = txt("Encoder", 26, KITE_C).next_to(enc, DOWN, buff=0.3)
+        cl = txt("demo contacts", 20, RED).next_to(obj, DOWN, buff=0.45)
+        enc = trapezoid(-5.2, -3.3, 2.4, 0.9, BLUE, Y)
+        encl = MathTex(r"\psi", font_size=64, color=BLUE).move_to(enc).shift(LEFT * 0.15)
+        enct = txt("Encoder", 26, BLUE).next_to(enc, DOWN, buff=0.3)
         encs = txt("KITE, frozen", 18, MUTED).next_to(enct, DOWN, buff=0.06)
         a0 = arrow(np.array([-5.65, Y, 0]), enc.get_left() + RIGHT * 0.05, MUTED)
         self.play(FadeIn(obj), LaggedStart(*[GrowFromCenter(c) for c in cs], lag_ratio=0.1), FadeIn(cl), run_time=1.0)
         self.play(GrowArrow(a0), DrawBorderThenFill(enc), Write(encl), FadeIn(enct), FadeIn(encs), run_time=1.2)
 
         # ------------------------------------------------------------------ 2. the intent: oracle (ours) or task policy
-        z = zvec(6, color=KITE_C, w=0.17).move_to(np.array([-2.3, Y, 0]))
-        zl = txt("intent z", 22, KITE_C).next_to(z, DOWN, buff=0.3)
-        a1 = arrow(enc.get_right(), z.get_left(), KITE_C)
-        orc = txt("oracle", 17, KITE_C).next_to(a1, DOWN, buff=0.08).shift(RIGHT * 0.05)
+        z = zvec(6, color=BLUE, w=0.17).move_to(np.array([-2.3, Y, 0]))
+        zl = txt("intent z", 22, BLUE).next_to(z, DOWN, buff=0.3)
+        a1 = arrow(enc.get_right(), z.get_left(), BLUE)
+        orc = txt("oracle", 17, BLUE).next_to(a1, DOWN, buff=0.08).shift(RIGHT * 0.05)
         self.play(GrowArrow(a1), LaggedStart(*[FadeIn(c, scale=0.5) for c in z], lag_ratio=0.06), FadeIn(zl),
                   FadeIn(orc), run_time=1.1)
         pol = rbox("task policy", MUTED, 1.95, 0.6, 20, dashed=True, fill=0.0).move_to(np.array([-2.3, Y + 2.25, 0]))
@@ -108,31 +121,31 @@ class MethodDiagram(Scene):
         self.play(Create(pa), FadeIn(pal), run_time=0.8)
 
         # ------------------------------------------------------------------ 3. decode (ours)
-        dec = trapezoid(-1.45, 3.75, 1.4, 3.3, GET_C, Y)
-        dect = txt("Our decoder", 26, GET_C).move_to(np.array([1.15, Y + 2.05, 0]))
+        dec = trapezoid(-1.45, 3.75, 1.4, 3.3, RED, Y)
+        dect = txt("Our decoder", 26, RED).move_to(np.array([1.15, Y + 2.05, 0]))
         decs = txt("GET-Zero-style, one model for any robot", 18, MUTED).next_to(dect, DOWN, buff=0.06)
-        a2 = arrow(z.get_right(), dec.get_left() + RIGHT * 0.02, KITE_C)
+        a2 = arrow(z.get_right(), dec.get_left() + RIGHT * 0.02, BLUE)
         self.play(GrowArrow(a2), DrawBorderThenFill(dec), FadeIn(dect), FadeIn(decs), run_time=1.2)
         # inside: explicit contact set -> graph tokens
         cc = np.array([-0.55, Y, 0])
-        ring = DashedVMobject(Circle(radius=0.36, color="#9FB7A0", stroke_width=2).move_to(cc), num_dashes=20)
-        slots = VGroup(*[contact_glyph_light(cc + 0.36 * d, d, length=0.2) for d in
+        ring = DashedVMobject(Circle(radius=0.36, color="#B8C0CA", stroke_width=2).move_to(cc), num_dashes=20)
+        slots = VGroup(*[contact_glyph_light(cc + 0.36 * d, d, length=0.2, color=RED) for d in
                          [np.array([math.cos(math.radians(a)), math.sin(math.radians(a)), 0]) for a in (150, 40, -30, -140)]])
         n_c, n_j, n_s = 4, 7, 5
-        row = VGroup(*[tok(CONTACT_C, 0.13, 0.34) for _ in range(n_c)], tok(ROOT_C, 0.13, 0.34),
-                     *[tok(JOINT_C, 0.13, 0.34) for _ in range(n_j)],
-                     *[tok(SURF_C, 0.1, 0.34) for _ in range(n_s)]).arrange(RIGHT, buff=0.04)
+        row = VGroup(*[tok(RED_L, 0.13, 0.34) for _ in range(n_c)], tok(RED_D, 0.13, 0.34),
+                     *[tok(RED, 0.13, 0.34) for _ in range(n_j)],
+                     *[tok(BLUE_L, 0.1, 0.34) for _ in range(n_s)]).arrange(RIGHT, buff=0.04)
         row.move_to(np.array([1.95, Y + 0.35, 0]))
-        gt = txt("graph transformer", 19, GET_C).next_to(row, DOWN, buff=0.22)
-        ia = arrow(ring.get_right() + RIGHT * 0.05, row.get_left(), CONTACT_C, w=2.5)
-        rl = txt("contact set", 15, CONTACT_C).next_to(ring, DOWN, buff=0.2)
+        gt = txt("graph transformer", 19, RED).next_to(row, DOWN, buff=0.22)
+        ia = arrow(ring.get_right() + RIGHT * 0.05, row.get_left(), RED, w=2.5)
+        rl = txt("contact set", 15, RED).next_to(ring, DOWN, buff=0.2)
         self.play(Create(ring), LaggedStart(*[GrowFromCenter(g) for g in slots], lag_ratio=0.1), FadeIn(rl), run_time=0.9)
         self.play(GrowArrow(ia), LaggedStart(*[FadeIn(t, shift=DOWN * 0.08) for t in row], lag_ratio=0.03),
                   FadeIn(gt), run_time=1.2)
         gh = hand_mob(BARRETT, np.array([1.95, Y - 2.45, 0]), 0, 0.05, scale=0.36, show_graph=True, show_surf=True,
-                      link_color="#9AA4B1", joint_r=0.04, palm_fill="#E6EAEF")
-        gl = txt("robot URDF", 18, GET_C).next_to(gh, RIGHT, buff=0.15)
-        ua = Arrow(np.array([1.95, gh.get_top()[1] + 0.05, 0]), np.array([1.95, Y - 1.05, 0]), buff=0.02, color=GET_C,
+                      joint_r=0.04, **HAND_KW)
+        gl = txt("robot URDF", 18, RED).next_to(gh, RIGHT, buff=0.15)
+        ua = Arrow(np.array([1.95, gh.get_top()[1] + 0.05, 0]), np.array([1.95, Y - 1.05, 0]), buff=0.02, color=RED,
                    stroke_width=3, max_tip_length_to_length_ratio=0.3)
         self.play(FadeIn(gh), FadeIn(gl), GrowArrow(ua), run_time=0.9)
         trn = VGroup(txt("trained once, jointly, on", 16, INK),
@@ -143,10 +156,10 @@ class MethodDiagram(Scene):
 
         # ------------------------------------------------------------------ outputs: wrist + joints for any hand
         from common import ALLEGRO, WUJI
-        hands = VGroup(small_hand(ALLEGRO, np.array([5.0, Y + 0.95, 0]), 0.36),
-                       small_hand(BARRETT, np.array([5.0, Y - 0.45, 0]), 0.36),
-                       small_hand(WUJI, np.array([5.0, Y - 1.85, 0]), 0.36))
-        outs = VGroup(*[Arrow(np.array([3.8, Y + dy * 0.55, 0]), h.get_left() + UP * 0.25, buff=0.08, color=GET_C,
+        hands = VGroup(hand_r(ALLEGRO, np.array([5.0, Y + 0.95, 0]), 0.36),
+                       hand_r(BARRETT, np.array([5.0, Y - 0.45, 0]), 0.36),
+                       hand_r(WUJI, np.array([5.0, Y - 1.85, 0]), 0.36))
+        outs = VGroup(*[Arrow(np.array([3.8, Y + dy * 0.55, 0]), h.get_left() + UP * 0.25, buff=0.08, color=RED,
                               stroke_width=2.5, max_tip_length_to_length_ratio=0.2)
                         for dy, h in zip((1, 0, -1), hands)])
         ol = txt("wrist + joints", 20, INK).next_to(hands, DOWN, buff=0.25)
