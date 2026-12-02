@@ -5,6 +5,7 @@
 #SBATCH -c 4
 #SBATCH --mem=16G
 #SBATCH -t 08:00:00
+#SBATCH --requeue
 #SBATCH -o slurm/logs/%x-%A_%a.out
 # KITE task (interaction) policy rollouts with KITE's decoder or ours (scripts/run_task_policy.py).
 # The policy bundle is private: copy it to the cluster yourself (never into the repo) and point
@@ -35,6 +36,22 @@ fi
 ENV_LIB=$("$GETKITE_PY" -c "import sys; print(sys.prefix)")/lib
 export LD_LIBRARY_PATH=$ENV_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 STAGE=$1; shift
+# Resubmit this job (same array index, partition, time, GPU request) excluding this node; at most 5 times.
+resubmit_excluding_node() {
+  local why=$1 host orig excl tl part arr gres n=${GETKITE_RESUBMITS:-0}; shift
+  host=$(hostname -s)
+  if [ -z "${SLURM_JOB_ID:-}" ] || [ "$n" -ge 5 ]; then echo "$why on $host; not resubmitting (resubmits=$n)"; exit 3; fi
+  orig=$(scontrol show job "$SLURM_JOB_ID" 2>/dev/null | grep -o 'ExcNodeList=[^ ]*' | cut -d= -f2 || true); [ "$orig" = "(null)" ] && orig=""
+  excl=$(echo "${GETKITE_EXCLUDE:-},${orig},${host}" | tr ',' '\n' | grep -v '^$' | sort -u | paste -sd,)
+  tl=$(scontrol show job "$SLURM_JOB_ID" 2>/dev/null | grep -o 'TimeLimit=[^ ]*' | cut -d= -f2 || true)
+  part=$(scontrol show job "$SLURM_JOB_ID" 2>/dev/null | grep -o ' Partition=[^ ]*' | cut -d= -f2 || true)
+  arr=${SLURM_ARRAY_TASK_ID:+--array=$SLURM_ARRAY_TASK_ID}
+  gres=""; [ "$GPU_ALLOC" = 1 ] && gres=--gres=gpu:1
+  echo "$why on $host; resubmitting with --exclude=$excl (resubmit $((n+1))/5)"
+  GETKITE_RESUBMITS=$((n+1)) GETKITE_EXCLUDE=$excl sbatch --export=ALL --exclude="$excl" $gres ${tl:+-t "$tl"} ${part:+-p "$part"} $arr \
+    -J "$SLURM_JOB_NAME" slurm/task_policy.sbatch "$STAGE" "$@"
+  exit 0
+}
 echo "host=$(hostname -s) start=$(date -Is) stage=$STAGE args=$* kite=$KITE_ROOT"
 # The policy sees rendered camera point clouds, so every episode needs an offscreen renderer: EGL with an
 # allocated GPU, else OSMesa (software). Try them in order (or only $MUJOCO_GL if set); fail in seconds, not
@@ -51,9 +68,11 @@ else CANDIDATES="osmesa"; fi
 GL=""
 for c in $CANDIDATES; do render_ok "$c" && { GL=$c; break; }; echo "render test failed with MUJOCO_GL=$c"; done
 if [ -z "$GL" ]; then
-  echo "No offscreen rendering on $(hostname -s) (tried: $CANDIDATES). For CPU nodes install OSMesa into the env:"
-  echo "  conda install -n getyourkite -c conda-forge mesalib     # then rerun; or submit with --gres=gpu:1"
-  exit 3
+  # A missing OSMesa fails everywhere; an old CPU ("Illegal instruction", e.g. snavely-compute-07/12) only here.
+  if [ "$GPU_ALLOC" = 0 ] && ! { compgen -G "$ENV_LIB/libOSMesa.so*" || compgen -G "/usr/lib/x86_64-linux-gnu/libOSMesa.so*" || compgen -G "/usr/lib64/libOSMesa.so*"; } >/dev/null; then
+    echo "No OSMesa library: conda install -n getyourkite -c conda-forge mesalib (or submit with --gres=gpu:1)"; exit 3
+  fi
+  resubmit_excluding_node "No offscreen rendering (tried: $CANDIDATES)" "$@"
 fi
 export MUJOCO_GL=$GL PYOPENGL_PLATFORM=$GL
 echo "render ok: MUJOCO_GL=$GL gpu_allocated=$GPU_ALLOC"
@@ -63,16 +82,7 @@ echo "render ok: MUJOCO_GL=$GL gpu_allocated=$GPU_ALLOC"
 if [ "$GPU_ALLOC" = 1 ]; then
   nvidia-smi --query-gpu=name,compute_cap,memory.total --format=csv,noheader || true
   if ! "$GETKITE_PY" -c "import torch; print('cuda kernel ok', float(torch.ones(8, device='cuda').norm()), torch.cuda.get_device_name(0))"; then
-    host=$(hostname -s)
-    orig=$(scontrol show job "${SLURM_JOB_ID:-0}" 2>/dev/null | grep -o 'ExcNodeList=[^ ]*' | cut -d= -f2 || true); [ "$orig" = "(null)" ] && orig=""
-    excl=$(echo "${GETKITE_EXCLUDE:-},${orig},${host}" | tr ',' '\n' | grep -v '^$' | sort -u | paste -sd,)
-    tl=$(scontrol show job "${SLURM_JOB_ID:-0}" 2>/dev/null | grep -o 'TimeLimit=[^ ]*' | cut -d= -f2 || true)
-    part=$(scontrol show job "${SLURM_JOB_ID:-0}" 2>/dev/null | grep -o ' Partition=[^ ]*' | cut -d= -f2 || true)
-    arr=${SLURM_ARRAY_TASK_ID:+--array=$SLURM_ARRAY_TASK_ID}
-    echo "GPU on $host unusable with this torch; resubmitting with --exclude=$excl"
-    GETKITE_EXCLUDE=$excl sbatch --export=ALL --exclude="$excl" --gres=gpu:1 ${tl:+-t "$tl"} ${part:+-p "$part"} $arr \
-      -J "$SLURM_JOB_NAME" slurm/task_policy.sbatch "$STAGE" "$@"
-    exit 0
+    resubmit_excluding_node "GPU unusable with this torch" "$@"
   fi
 fi
 DEVICE=cpu
