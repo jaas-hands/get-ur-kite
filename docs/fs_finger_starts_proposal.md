@@ -318,3 +318,45 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
   - Training watcher (scratchpad tooling, not in this repo) crashed at ~04:38 UTC parsing an S3 timestamp (RFC-1123 date, not
     ISO). Fixed to parse both formats, with each watch round wrapped so one error cannot stop it; restarted 04:43:40 UTC. No
     runs, configs or code were touched; s0 trained throughout. Gap in watching: ~5 min (no milestone or alert was due).
+
+- 2026-12-02 ~07:45 UTC, FS v2 LIVE READOUT FIXED (prep only, NO runs; requested by the coordinator after the exp-6 results;
+  logged before any FS live run and before any FS final exists). Implements the ~04:13 change. Code: extender 437608e
+  (on f6ecc33): bw1/one.sh, bw1/sim_userdata.sh, bw1/fs2_assemble.py, bw1/readout.py mode fs2. Live runs start only after
+  Anushka's OK following her settle check on the finals (relayed by the coordinator).
+  - Guard: fs -> s8000000 on barrett / wuji / allegro + inspire / aero / sharpa / metahand / schunk, s9100000 on wuji only;
+    fs -> s12000000 / s12100000 removed. Under fs ONLY the rows that do not exist yet run: fs2_s0-s2_100k_raw and
+    bw1_s0 / s1_100k_raw on all 8 hands; bw1_s2_100k_raw, cf3e_s0, bnew_tail_s0_wrist15 on B / W / A only. Everything else
+    is refused under fs (reused rows are never rerun). Tested (accept / refuse over all 8 hands, 12 row names, 6 sets).
+  - fs boxes apply the NH env (inputs v2 + 10 artifacts + KITE patch v2), as newhand. Checked locally before any fs run:
+    under this code + v2, bnew_tail_s0 and KITE ep 0 on Barrett / Wuji / Allegro (s8000000) and Wuji (s9100000) are
+    byte-identical (rollout / execution traces, j1_actions, kite_results) to the exp-6 runs: 8 / 8. (The 5 NH hands under v2
+    = NH stage 2's v1 runs: 5 / 5, ~05:45.)
+  - Rows of the readout (sources):
+    | row | B / W / A (Wuji: s8000000 + s9100000) | 5 NH hands (s8000000) |
+    |---|---|---|
+    | fs2_s0-s2_100k_raw | NEW | NEW |
+    | bw1_s0 / s1_100k_raw | NEW | NEW |
+    | bw1_s2_100k_raw | NEW | reused: NH stage 2 |
+    | cf3e_s0 | NEW | reused: NH stage 2 |
+    | bnew_tail_s0_wrist15 | NEW (no exp-6 run exists) | reused: NH stage 2 |
+    | bnew_tail_s0 | reused: exp-6 | reused: NH stage 2 |
+    | KITE | reused: exp-6 | - (no KITE model) |
+    | exp-6 reference: e6_open_s1 | reused: exp-6 | reused: exp-6 addendum |
+    New runs: 5700 = fs2 3 x 900 + bw1_s0 / s1 2 x 900 + (bw1_s2, cf3e_s0, wrist15) 3 x 400 (900 per row on 8 hands = B 100,
+    A 100, Wuji 200, NH 5 x 100; 400 on B / W / A).
+  - Exp-6 reference row, by a rule fixed now: the exp-6 OPEN seed with the most successes over all exp-6 live runs (main +
+    addendum, 900 episodes each): s0 237, s1 256, s2 220 -> e6_open_s1 (readout default; reference only).
+  - Checkpoints (sha256 of the 100k raw files): bw1_s0 9e263f6e..., bw1_s1 7c38ad63..., bw1_s2 3bc906fb... (= NH stage 2's);
+    bnew_tail_s0 669553ce..., cf3e_s0 282f36ff..., e6_open_s1 2cbc0714...; fs2_s0-s2 = the finals' sha256 as uploaded. Boxes
+    check every sha before any run (env/ckpt_sha_expected.txt).
+  - Assembly (fs2_assemble.py): every (set, hand, row, episode) from exactly one source (duplicate = error), one checkpoint
+    sha256 per row over all hands / sets / sources (= expected), episodes 0-99 everywhere; provenance.json written. Run now on
+    the reused sources: the only gaps are exactly the 5700 new runs above; reused rows' shas as listed.
+  - Readout (mode fs2, report only): MAIN = FS v2 s<k> vs BW-1 100k raw s<k>, exact McNemar paired by (set, episode),
+    discordant pairs summed over seeds s0-s2: per hand, then pooled over B / W / A, over the 5 NH hands and over all 8 hands.
+    Alongside: per seed (per hand and all 8). Reference: each FS v2 seed vs bnew_tail_s0, wrist15, cf3e_s0, e6_open_s1 and
+    KITE (B / W / A), per hand. Mechanism: per-hand table (failure stages c/g/l/ca/s incl. Allegro's breakdown, touch->close
+    + never, max flex after touch, max wrist step, c2_pen, d_clamp) + overshoot flags. B / W / A use probe A metrics with
+    the same set's KITE as lag reference; the NH hands use nh_metrics. 30 % flag: n/a (F30 not triggered). Checked on
+    stand-in data (rows symlinked under the FS names): MAIN B / W / A reproduce the exp-6 open-vs-control pooled counts
+    exactly; existing readout modes unchanged (exp6, e6nh byte-identical).
