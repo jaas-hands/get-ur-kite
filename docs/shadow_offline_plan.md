@@ -118,4 +118,9 @@ fails; anything would require looking at stage-2 records before the readout.
   (shadow-b0-trunk-200k). Adapter check (kite_shadow.py check, job 433218): round trip exact (0.0004 mm, 2e-6, joints 0),
   no movement through the adapter 13.9735 = the evaluator's, recorded contacts vs KITE's own Shadow surface at the goal median
   1.9 / q90 3.5 / max 9.3 mm. The smoke head (28.2 mm on stage-1 records) is undertrained, not a mapping error.
+- 2026-12-02 05:55 (record of facts): 3b-1 finished (job 432777, 100 epochs, KITE test action MSE 0.0191; checkpoint
+  leap_head/shadow-b0-trunk-200k/last.pt, sha256_16 c1bdbe6350c0b912). On the stage-1 Shadow records it scores 30.80 mm
+  (x1; wrist 30.3 mm) and 56.38 mm (x3), worse than no movement, as LEAP's KITE-data head did at gate G4. B4-Shadow (job
+  440020) starts from it at 31.03 mm on its own held-out 5 % and reaches 6.55 mm / 73.8 % after one epoch, so the adapter
+  is not the cause.
 
