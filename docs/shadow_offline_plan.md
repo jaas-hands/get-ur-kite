@@ -91,3 +91,10 @@ fails; anything would require looking at stage-2 records before the readout.
   script changed after the CF-3e benchmark (07ef0fe2… now vs 83aa8083… recorded; that version is in no branch). New gate for
   the records: CF-3e s0 / s1 / s2 reproduce the benchmark's Shadow corr_mm 7.92 / 8.35 / 8.74 (metrics.json, 4 decimals) to
   < 0.01 mm. If not, stop again. Stage 1 runs the three CF-3e rows first and reads only them before the other rows.
+- 2026-12-02 02:45 (record of facts, no plan change): identity check passed (CF-3e 7.9166 / 8.3491 / 8.7358, no movement
+  13.9735). Stage 1 done (outputs/new_models/shadow/stage1_all.json). External hands: rebuilt records reproduce the team's
+  CF-3e numbers on Schunk, Aero (exact) and Inspire (0.003 mm) but not on Ability, XHand, Sharpa, MetaHand (0.13-1.09 mm), so
+  those four are compared only within this run. Stage-2 records generated: shadow_test_s20261202_n2000.npz, SHA256
+  48de0be11b4c6ebd40daa39e59e876f6ae4e0cc46954e09f495a1b6244580ca3, generator check passed; not scored. The stage-2 readout
+  waits until stage 3 has produced its KITE rows or Simon decides to read out without them.
+
