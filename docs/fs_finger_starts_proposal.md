@@ -195,3 +195,7 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
   At step 100, run 2 matches BW-1's log to ~2e-7 on loss / root / joint while run 1 already differs (loss 47.658 vs 47.724,
   rel 1.4e-3); the largest gaps are at step 200 (run 1 vs run 2: 0.58 on some logged train/* term). BW-1's own code on one
   GPU does not reproduce itself, by the same order as test (f)'s port-vs-BW-1 gap: consistent with GPU nondeterminism.
+
+- 2026-12-02 ~03:51 UTC, QUEUE (Aryan, relayed): "Cancel the press probe and remove the port tests from the [queue] only for
+  now". The FS CPU port tests (a)-(e) are REMOVED from the queue for now, NOT cancelled: they are rerun on the final FS code
+  before any FS launch. FS stays on HOLD.
