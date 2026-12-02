@@ -383,3 +383,4 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
   remaining runs (done files kept, unsynced runs redone as a crash resume) once the s91 box is gone (16-vCPU On-Demand
   quota). Never two boxes on one task. On-Demand launcher: a copy of bw1/launch_sims.sh without the Spot market option.
 - 2026-12-02 ~16:10 UTC (Aryan, relayed by the coordinator): exploratory per-episode look + example videos for Aryan from synced runs; no effect on the run or readout.
+- 2026-12-02 ~16:15 UTC (Aryan's OK, relayed by the coordinator): example videos rendered by replaying saved j1_actions offline on a separate box, Aryan's OK; no effect on the run or readout.
