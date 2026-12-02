@@ -11,6 +11,11 @@
 # Sim root: $NH2_ROOT (default ../nh2_sim). Outputs and logs: $GETKITE_RUNS/nh2/.
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-.}"; source slurm/env.sh
+# Snapshot guard (2026-12-02): jobs run from a frozen per-commit checkout; refuse if it is not the commit submitted, or if the
+# shared KITE checkout moved. Submit with EXPECT_COMMIT=<short sha> from ~/GRILL/evals-snap/<sha>.
+if [ -n "${EXPECT_COMMIT:-}" ] && [ "$(git rev-parse --short=7 HEAD)" != "${EXPECT_COMMIT:0:7}" ]; then
+  echo "REFUSED: checkout is $(git rev-parse --short HEAD), job was submitted for $EXPECT_COMMIT" >&2; exit 9; fi
+[ "$(git -C "$KITE_ROOT" rev-parse --short=7 HEAD)" = 1361595 ] || { echo "REFUSED: KITE_ROOT is not at 1361595" >&2; exit 9; }
 REPO=$PWD; STAGE=$1; shift
 ROOT=${NH2_ROOT:-$(cd .. && pwd)/nh2_sim}; OUT=$GETKITE_RUNS/nh2; mkdir -p "$ROOT" "$OUT"
 EXT=$GETKITE_EXTERNAL

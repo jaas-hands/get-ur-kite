@@ -26,7 +26,7 @@ cd "${SLURM_SUBMIT_DIR:-.}"; source slurm/env.sh
 NAME=$1; shift
 OUT=$GETKITE_RUNS/leap_head/$NAME
 mkdir -p "$OUT"
-echo "host=$(hostname -s) start=$(date -Is) restart_count=${SLURM_RESTART_COUNT:-0} run=$NAME init=${GETKITE_B0_INIT:-random} extra=$*"
+echo "commit=$(git rev-parse --short HEAD) host=$(hostname -s) start=$(date -Is) restart_count=${SLURM_RESTART_COUNT:-0} run=$NAME init=${GETKITE_B0_INIT:-random} extra=$*"
 getkite_require_cuda slurm/leap_head.sbatch "$NAME" "$@"
 RESUME=(); if [ -f "$OUT/last.pt" ]; then RESUME=(training.resume=true "training.resume_checkpoint_path=$OUT/last.pt"); echo "resuming from $OUT/last.pt"; fi
 export OMP_NUM_THREADS=${SLURM_CPUS_PER_TASK:-8}

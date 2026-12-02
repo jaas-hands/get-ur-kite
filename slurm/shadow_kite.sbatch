@@ -15,6 +15,11 @@
 # (3b-1 itself is slurm/leap_head.sbatch with GETKITE_B0_HAND=shadowhand_right.)
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-.}"; source slurm/env.sh
+# Snapshot guard (2026-12-02): jobs run from a frozen per-commit checkout; refuse if it is not the commit submitted, or if the
+# shared KITE checkout moved. Submit with EXPECT_COMMIT=<short sha> from ~/GRILL/evals-snap/<sha>.
+if [ -n "${EXPECT_COMMIT:-}" ] && [ "$(git rev-parse --short=7 HEAD)" != "${EXPECT_COMMIT:0:7}" ]; then
+  echo "REFUSED: checkout is $(git rev-parse --short HEAD), job was submitted for $EXPECT_COMMIT" >&2; exit 9; fi
+[ "$(git -C "$KITE_ROOT" rev-parse --short=7 HEAD)" = 1361595 ] || { echo "REFUSED: KITE_ROOT is not at 1361595" >&2; exit 9; }
 STAGE=$1; shift
 OUT=$GETKITE_RUNS/shadow_kite
 mkdir -p "$OUT"
@@ -52,6 +57,20 @@ b3)  # 3c: B3-Shadow, N = 1000 / 4000 / 16000 in one job (LEAP's B3 recipe), fro
   for N in ${B3_N:-1000 4000 16000}; do
     [ -f "$B3OUT/b3_${N}.json" ] && { echo "== B3 train=$N done, skipped"; continue; }
     "$GETKITE_PY" -u scripts/eval_new_models/kite_shadow.py b3 "$CK" --train $N --out "$B3OUT" --minutes "${B3_MINUTES:-40}" "$@"
+  done
+  ;;
+stage2)  # docs/shadow_offline_plan.md stage 2: the single readout on the fresh records, every row, once
+  P=$AD/shadow_test_s20261202_n2000.npz; check "$P" 48de0be11b4c6ebd40daa39e59e876f6ae4e0cc46954e09f495a1b6244580ca3
+  [ -e "$OUT/stage2/get_rows.json" ] && { echo "REFUSED: stage 2 was already read out" >&2; exit 9; }
+  mkdir -p "$OUT/stage2"
+  getkite_require_cuda slurm/shadow_kite.sbatch stage2 "$@"
+  bash scripts/fetch_checkpoints.sh 'eval/*' 'cf3e_long_hf*'
+  "$GETKITE_PY" -u scripts/eval_new_models/run_new_family_eval.py --pool "$P" --out "$OUT/stage2/get_rows.json"
+  CK=$GETKITE_RUNS/leap_head/shadow-b0-trunk-200k/last.pt
+  "$GETKITE_PY" -u scripts/eval_new_models/kite_shadow.py eval "$CK" --name kite_3b1 --pool "$P" --out "$OUT/stage2/kite_3b1.json"
+  "$GETKITE_PY" -u scripts/eval_new_models/kite_shadow.py eval "$CK" --head "$OUT/b4/best_head.pt" --name kite_b4 --pool "$P" --out "$OUT/stage2/kite_b4.json"
+  for N in 1000 4000 16000; do
+    "$GETKITE_PY" -u scripts/eval_new_models/kite_shadow.py eval "$CK" --head "$OUT/b3/b3_${N}_head.pt" --name kite_b3_$N --pool "$P" --out "$OUT/stage2/kite_b3_$N.json"
   done
   ;;
 check)
