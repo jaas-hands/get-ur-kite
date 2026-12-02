@@ -236,6 +236,33 @@ def cmd_train(a):
                     "gen": g.get_state(), "hist": hist, "best": best}, rpath)
 
 
+# ------------------------------------------------------------------------------------------------ check
+@torch.no_grad()
+def cmd_check(a):
+    """Adapter checks that need no trained head: (1) ours -> KITE -> ours round trip at the starts (pose and joints) and the
+    no-movement score through it (must equal the team evaluator's 13.9735 on the stage-1 records); (2) KITE's own surface
+    template at the mapped goal pose vs the records' contact points (nearest KITE point per contact)."""
+    dev = torch.device(a.device)
+    cfg, noise, bank = _setup(dev)
+    sk = ShadowKite(a.checkpoint, dev); sk.bind(bank.descs[0].coords)
+    width = bank.coord_valid.shape[1]
+    rec = _records(bank, a.pool, dev)
+    sg = _sg(bank, rec, cfg["val_start_seed"], noise, 1.0, dev)
+    R, t, qc = sk.from_kite(sk.to_kite(sg.R1, sg.t1, sg.qc1), width)
+    nv = bank.descs[0].coords.__len__()
+    out = {"roundtrip_t_mm": float((t - sg.t1).norm(dim=-1).max() * 1000),
+           "roundtrip_R": float((R - sg.R1).abs().max()), "roundtrip_q": float((qc[:, :nv] - sg.qc1[:, :nv]).abs().max())}
+    nm = _score(bank, rec, sg, {"R": R, "t": t, "qc": qc})
+    out["no_movement_via_adapter_mm"] = round(float(np.mean(nm["corr_mm"])), 4)
+    qg = sk.to_kite(rec.R2, rec.t2, rec.qc2).float()
+    pts = torch.cat([sk.kh.robot.get_surface_points_normals_batch(q=qg[b:b + 64])[0] for b in range(0, len(qg), 64)])
+    d = torch.cdist(rec.c_pos.float(), pts.float()).min(-1).values * 1000
+    d = d[rec.c_valid.bool()]
+    out.update({"contact_to_kite_surface_mm": {"median": float(d.median()), "q90": float(d.quantile(.9)), "max": float(d.max())},
+                "kite_points_used": int(pts.shape[1])})
+    print(json.dumps(out, indent=1), flush=True)
+
+
 # ------------------------------------------------------------------------------------------------ eval
 def cmd_eval(a):
     dev = torch.device(a.device)
@@ -267,14 +294,15 @@ def main():
     t.add_argument("--batch-size", type=int, default=128); t.add_argument("--lr", type=float, default=1e-4)
     t.add_argument("--warmup", type=int, default=500); t.add_argument("--normal-noise", type=float, default=0.1)
     t.add_argument("--trunk", action="store_true"); t.add_argument("--device", default="cuda")
+    c = sp.add_parser("check"); c.add_argument("checkpoint"); c.add_argument("--pool", default=None); c.add_argument("--device", default="cuda")
     e = sp.add_parser("eval"); e.add_argument("checkpoint"); e.add_argument("--head"); e.add_argument("--name", required=True)
     e.add_argument("--pool", default=None); e.add_argument("--out", required=True)
     e.add_argument("--mults", nargs="+", type=float, default=[1.0, 3.0]); e.add_argument("--per-example", action="store_true")
     e.add_argument("--device", default="cuda")
     a = ap.parse_args()
-    if a.cmd == "eval" and a.pool is None:
+    if a.cmd in ("eval", "check") and a.pool is None:
         a.pool = str(_shadow()[1] / "shadow_eval.npz")
-    {"gen": cmd_gen, "train": cmd_train, "eval": cmd_eval}[a.cmd](a)
+    {"gen": cmd_gen, "train": cmd_train, "eval": cmd_eval, "check": cmd_check}[a.cmd](a)
 
 
 if __name__ == "__main__":

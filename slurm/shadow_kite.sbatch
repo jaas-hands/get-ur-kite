@@ -45,6 +45,10 @@ eval)
   "$GETKITE_PY" -u scripts/eval_new_models/kite_shadow.py eval "$CK" ${HEAD:+--head "$HEAD"} --name "$NAME" \
     --out "$OUT/eval/${NAME}_stage1.json"
   ;;
+check)
+  getkite_require_cuda slurm/shadow_kite.sbatch check "$@"
+  "$GETKITE_PY" -u scripts/eval_new_models/kite_shadow.py check "$1"
+  ;;
 *) echo "unknown stage $STAGE"; exit 2 ;;
 esac
 echo "end=$(date -Is)"
