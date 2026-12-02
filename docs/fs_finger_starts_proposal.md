@@ -240,3 +240,17 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
     imported from the checkout as the reference); (c) full weight: all loss weights 1; (d) resume equality; (e) only active
     finger joints change, within limits; wrist / goal / inactive joints unchanged; masked share ~ 0.40.
   - Configs: fs2_hf, fs2_hf_s1, fs2_hf_s2 (differ from bw1_hf* only in the FS v2 keys, out_dir, snapshot_steps, _note).
+
+- 2026-12-02 ~04:05 UTC, FS v2 COMPUTE OK by Aryan (relayed by the coordinator), logged before any FS v2 run. Aryan's words:
+  "compute OK for 3 runs" (fs2_hf, fs2_hf_s1, fs2_hf_s2; NOT the 30 % arm). Aryan wants v2 launched as soon as the code is
+  ready, without waiting for the exp-6 readout or the port tests.
+  - HOLD: nothing launches until Anushka's go, relayed by the coordinator. The launcher is staged but not armed; it fires only
+    on the coordinator's explicit relay.
+  - GPU order: s0 + s1 first (2 x g6e.xlarge), then s2. Watcher with credentials verified, auto-resume and budget rules as BW-1.
+  - Slim 25k / 50k / final snapshots, with sha256, go to Anushka's side (dropbox, as before) for her settle check as each lands.
+  - Port tests (a)-(e) now run on CPU IN PARALLEL with training, NOT as a gate (changes the earlier rule):
+    - (b), (d) or (e) fails -> STOP the FS v2 runs immediately and report;
+    - (c) fails (any loss weight not 1) -> also STOP and report: it breaks the full-weight design (not in the relayed list;
+      treated as (b) / (d) / (e));
+    - (a) fails -> the runs CONTINUE and it is reported: fresh controls would then be needed (a separate decision).
+    - (b) already PASSED (local, 8b0bd9d's code; Allegro / Barrett bit-equal to KITE's sample_random_q).
