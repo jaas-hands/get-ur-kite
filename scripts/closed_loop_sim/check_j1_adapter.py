@@ -31,6 +31,10 @@ from getkite.decoder.train_scratch import FrozenPsi, build_bank  # noqa: E402
 
 
 def benchmark_spec(manip):
+    if manip.startswith("nh_leap_") and manip.endswith("_right"):  # NH 2b: the offline leapval105 pool's hand dir ($GETKITE_DATASET)
+        from getkite.decoder import paths as _p
+        reg = json.loads((Path(_p.get("KITE_ROOT")) / "experiment/conf/nh_hands_registry.json").read_text())[manip]
+        return {"kind": "leap", "hand_dir": _p.expand(f"${{GETKITE_DATASET}}/hands/{reg['leap_id']}")}
     if manip.startswith("nh_") and manip.endswith("_right"):  # NH: the offline guard's spec (external_hands_eval.spec; $GETKITE_EXTERNAL)
         from external_hands_eval import spec
         return spec(manip[3:-6])
@@ -108,7 +112,12 @@ def check_nh(run, meta, trace, result, spec, saved, z, load_system):
     import hashlib
     sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
     ex = meta["nh_expand"]; idx = ex["idx"]; full = meta["joint_order"][6:]
-    same_files = sha(spec["urdf"]) == sha(meta["urdf"]) and sha(spec["template"]) == sha(ex["bank_template"])
+    if spec.get("kind") == "leap":  # 2b: the live bank's hand dir = the offline pool's files (hand.json, template.npz)
+        same_files = all(sha(Path(spec["hand_dir"]) / f) == sha(Path(ex["hand_dir"]) / f) for f in ("hand.json", "template.npz"))
+        if not same_files:
+            raise SystemExit(f"offline LEAP files differ from the live ones: {spec['hand_dir']} vs {ex['hand_dir']}")
+    else:
+        same_files = sha(spec["urdf"]) == sha(meta["urdf"]) and sha(spec["template"]) == sha(ex["bank_template"])
     if not same_files:
         raise SystemExit(f"offline hand files differ from the live ones: {spec['urdf']} / {spec['template']} vs {meta['urdf']} / {ex['bank_template']}")
     bank = build_bank({"surface_sampling": "hand_frame", "robots": [spec]}, torch.device("cpu"))

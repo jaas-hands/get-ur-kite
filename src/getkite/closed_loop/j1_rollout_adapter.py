@@ -74,6 +74,20 @@ def hand_bank(runtime, kite_root, device="cpu"):
     if manip not in HANDS and nh is None:
         raise ValueError(f"No J1 hand description for KITE manipulator {manip!r}; known: {sorted(HANDS)}")
     root = Path(kite_root).resolve()
+    if nh is not None and nh.get("kind") == "leap":  # NH stage 2b: a held-out LEAP body; the bank is the offline pool's (leap_desc)
+        from getkite.decoder.robots import RobotBank, leap_desc
+        urdf, hd, rm = root / f"assets/spider_robots/nh_{nh['hand']}/{nh['hand']}_right_extended.urdf", root / nh["hand_dir"], runtime.robot_model
+        if Path(rm.robot_path).resolve() != urdf:
+            raise ValueError(f"KITE loads {rm.robot_path} for {manip}, expected {urdf}")
+        names = rm.pk_chain.get_joint_parameter_names()
+        if names[:6] != VIRTUAL or len(names) != runtime.local_dof:
+            raise ValueError(f"Unexpected KITE action order: {names}")
+        desc = leap_desc(hd); full = list(names[6:])
+        if sorted(desc.coords) != sorted(full):
+            raise ValueError(f"{manip}: bank coordinates {desc.coords} do not map onto KITE's joints {full}")
+        expand = {"idx": [full.index(c) for c in desc.coords], "couplings": [], "n_full": len(full),
+                  "bank_template": str(hd / "template.npz"), "hand_dir": str(hd)}
+        return RobotBank([desc], device=device, surface_sampling="hand_frame"), desc, names, expand
     if nh is not None:
         urdf, template = root / f"assets/spider_robots/nh_{nh['hand']}/{nh['hand']}_right_extended.urdf", root / nh["template"]
     else:

@@ -370,3 +370,21 @@ decide which seeds come here. Our side runs only the live gate as she specified,
   - Stage-2 hands: inspire, aero, sharpa, metahand, schunk. Dropped: ability and xhand (0 lifts in 35; contact in all 35).
   - Stage 2: 7 rows x these 5 hands x 100 episodes on s8000000 (guard newhand), launched from the pushed commit carrying this
     entry; then stage 2b as planned (KITE patch v2 in its own commit, F0 rerun).
+
+- 2026-12-02 ~02:18 UTC, stage 2b implementation notes (no 2b rollout has run; stage 2 is on v1 from ebebaa0). Reason: record
+  the 2b package before its F0 rerun and stage 1.
+  - Commits: KITE patch v2 alone (kite_patch/nh_kite_runtime_v2.patch, sha256 bd30543d...; make_patch_edits.py), then the
+    LEAP bodies. v2 = v1 + one early return in `_build_floating_nh_hand_spec` for registry entries with "physics": "source"
+    (only the 3 LEAP entries have it); every other hand, and Barrett / Wuji / Allegro, take v1's code path unchanged.
+  - make_leap_hands.py: root actuators as for every NH hand; finger actuators by joint identity from Menagerie leap_hand (kp 3,
+    kv 0.01, Menagerie ctrlrange); Menagerie geom / joint defaults on the hand geoms; tip pads friction 0.5. Bodies:
+    I0-M2-R0-T4_g3 (6 finger joints), I4-M2-R4-T4_g2 (14), I0-M4-R3-T2_g4 (9); none dropped.
+  - Inputs: nh_inputs_v2.tar.gz (sha256 6aac122ae8979a77...; = v1's inputs + leap/{hands/<3 ids>, get_zero_leap_hand STLs,
+    menagerie_leap_hand}); apply_kite_patch.sh applies v2 and makes the LEAP bodies when <external>/../leap exists.
+  - Determinism: all generated hand files (7 external + 3 LEAP; 522 files) made from the v2 inputs in a fresh KITE copy equal
+    the local tree; nh_assets_sha256.txt now lists them (the 7 external hands' entries are unchanged).
+  - KITE artifacts for the 3 LEAP bodies (built locally under `ulimit -v`), sha256 in kite_artifacts.json (now 10 entries).
+  - End-to-end: apply_kite_patch.sh on a clean KITE 1361595 copy with the v2 inputs and the 10 artifacts -> patch applied,
+    files match, "KITE artifacts ok: 10", NH_KITE_READY; the resulting KITE diff has sha256 bd30543d... (= v2).
+  - Next, in order: F0 rerun under v2 (shipped Barrett / Wuji / Allegro F0 episodes, compared to the v1 runs); 2b stage 1
+    (F1-F4, any-of-7-rows lift rule) on the 3 bodies; then 2b stage 2 on s8000000 (P1-LEAP / P2-LEAP, Holm within the family).

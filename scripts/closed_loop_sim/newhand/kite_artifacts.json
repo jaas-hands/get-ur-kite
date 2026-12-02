@@ -11,6 +11,18 @@
   "path": "assets/spider_robots/nh_inspire/surface_template_graph_n4096_0ce7da2a71e1.pt",
   "sha256": "15c7469244b00aee269315ced367ada39980781c6ee12bf4b8f2517e25bd0d94"
  },
+ "nh_leap_i0m2r0t4g3_right": {
+  "path": "assets/spider_robots/nh_leap_i0m2r0t4g3/surface_template_graph_n4096_29521382425d.pt",
+  "sha256": "73d6c5b38f5d768e6ff0fb061d1a277c76f6aeeaec6e67f015f00608ec757851"
+ },
+ "nh_leap_i0m4r3t2g4_right": {
+  "path": "assets/spider_robots/nh_leap_i0m4r3t2g4/surface_template_graph_n4096_7cd6101051fe.pt",
+  "sha256": "0d52d220c1d24470df34a6b6ffb6eff1d927f03d4b2d59eef4c02065922009c9"
+ },
+ "nh_leap_i4m2r4t4g2_right": {
+  "path": "assets/spider_robots/nh_leap_i4m2r4t4g2/surface_template_graph_n4096_d13fe15cbc49.pt",
+  "sha256": "2aeb8c4ebeda78856338b37c629cef690902f1c9a32ab446723fc9f278e0a988"
+ },
  "nh_metahand_right": {
   "path": "assets/spider_robots/nh_metahand/surface_template_graph_n4096_abbcbffc1035.pt",
   "sha256": "f1e5599d4fabee923b8174a6f545525ef30ffb8cbe55b76f815f9a9a527e419c"
