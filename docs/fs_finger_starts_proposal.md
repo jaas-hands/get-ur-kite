@@ -384,3 +384,8 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
   quota). Never two boxes on one task. On-Demand launcher: a copy of bw1/launch_sims.sh without the Spot market option.
 - 2026-12-02 ~16:10 UTC (Aryan, relayed by the coordinator): exploratory per-episode look + example videos for Aryan from synced runs; no effect on the run or readout.
 - 2026-12-02 ~16:15 UTC (Aryan's OK, relayed by the coordinator): example videos rendered by replaying saved j1_actions offline on a separate box, Aryan's OK; no effect on the run or readout.
+- 2026-12-02 ~16:20 UTC, correction to the ~16:15 line: no replay mode for saved j1_actions exists, so the example videos are
+  deterministic offline re-runs (437608e + NH env v2, the same sha-checked checkpoint files, --video), each verified by exact
+  equality of j1_actions / rollout_trace arrays and success / failed_at / score with the synced scored run (a mismatch is
+  reported and not used; --video checked not to change the arrays on one episode). Video-only: outputs only in a separate
+  local root and checks/fs2-explore/; nothing from them is scored or read by fs2_assemble / the readout.
