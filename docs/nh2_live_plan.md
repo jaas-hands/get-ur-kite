@@ -75,3 +75,6 @@ own hands on the same episodes?
   (350 files OK; the trimesh-exported .obj meshes of all 7 hands, 6 surface templates (.pt) and nh_hands_registry.json
   differ). Part A and Part C are on hold until Simon decides (Aryan's files, or functional checks in place of the byte
   check). The fresh-set job (independent of the hand files) was resubmitted on its own.
+- 2026-12-02 13:25 (Simon decided): ask Aryan for his generated hand files and built KITE artifacts; Parts A and C wait for
+  them and must then pass the byte check unchanged. Part B and the fresh set go ahead.
+
