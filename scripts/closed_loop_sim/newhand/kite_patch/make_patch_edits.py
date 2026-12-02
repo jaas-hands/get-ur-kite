@@ -66,7 +66,9 @@ def _build_floating_nh_hand_spec(
     contact_friction: tuple[float, float, float] = WUJIHAND_CONTACT_FRICTION,
 ) -> mujoco.MjSpec:
     """GETyourKITE NH: an added floating hand with Wuji's floating-hand physics (the steps and constants of
-    _build_floating_wujihand_spec); collision geoms = the source's group-3 geoms, with Wuji's contact friction / condim."""
+    _build_floating_wujihand_spec); collision geoms = the source's group-3 geoms, with Wuji's contact friction / condim.
+    Registry "physics": "source" (NH stage 2b LEAP bodies): only the floating-root convention is applied; the finger joints'
+    dynamics and every geom's contact parameters stay as in the hand's MJCF (Menagerie's)."""
 
     spec = mujoco.MjSpec.from_file(str(robot_xml))
     for camera in list(spec.cameras):
@@ -90,6 +92,8 @@ def _build_floating_nh_hand_spec(
     _configure_joint_dynamics(
         spec, tuple(group.arm_joint_names), armature=FLOATING_ROOT_JOINT_ARMATURE, damping=FLOATING_ROOT_JOINT_DAMPING
     )
+    if _nh_registry().get(embodiment_spec.key, {}).get("physics") == "source":
+        return spec
     _configure_joint_dynamics(
         spec, tuple(group.effector_joint_names), armature=WUJIHAND_HAND_JOINT_ARMATURE, damping=WUJIHAND_HAND_JOINT_DAMPING
     )

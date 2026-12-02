@@ -1,0 +1,292 @@
+diff --git a/experiment/embodiments.py b/experiment/embodiments.py
+index e606e0a..032deef 100644
+--- a/experiment/embodiments.py
++++ b/experiment/embodiments.py
+@@ -14,6 +14,14 @@ DEFAULT_EMBODIMENTS_CONFIG = EXPERIMENT_DIR / "conf" / "shared" / "embodiments.y
+ from paper_config import runtime_config
+ 
+ 
++def _nh_registry() -> dict:
++    """GETyourKITE NH (newhand_live_proposal option A): added floating hands; {} without the registry file."""
++    import json
++    path = Path(__file__).resolve().parents[1] / "experiment" / "conf" / "nh_hands_registry.json"
++    return json.loads(path.read_text()) if path.exists() else {}
++
++
++
+ def load_embodiment_registry(path: str | Path | None = None) -> DictConfig:
+     """Load the experiment embodiment support matrix."""
+ 
+@@ -25,6 +33,11 @@ def load_embodiment_registry(path: str | Path | None = None) -> DictConfig:
+     registry = runtime_config(OmegaConf.load(registry_path))
+     if OmegaConf.select(registry, "embodiments", default=None) is None:
+         raise ValueError(f"Embodiment registry is missing an 'embodiments' section: {registry_path}")
++    for key, nh in _nh_registry().items():  # GETyourKITE NH: added floating hands, Wuji's support entry
++        if key not in registry.embodiments and "wujihand_right" in registry.embodiments:
++            entry = OmegaConf.create(OmegaConf.to_container(registry.embodiments.wujihand_right))
++            entry.display_name = f"Floating {nh['hand']} right hand (GETyourKITE NH)"
++            registry.embodiments[key] = entry
+     return registry
+ 
+ 
+diff --git a/experiment/rollout_gt_contacts.py b/experiment/rollout_gt_contacts.py
+index 640d0f4..05dc896 100644
+--- a/experiment/rollout_gt_contacts.py
++++ b/experiment/rollout_gt_contacts.py
+@@ -430,7 +430,7 @@ def main(cfg: DictConfig) -> None:
+     if embodiment == "robotiq_gripper_stick_armless":
+         _main_robotiq_stick_armless(cfg)
+         return
+-    if embodiment in {"allegro_right", "barrett", "wujihand_right"}:
++    if embodiment in {"allegro_right", "barrett", "wujihand_right"} or embodiment in _nh_registry():
+         _main_floating_robot_model_hand(cfg)
+         return
+     if embodiment != "marvin_wuji":
+@@ -1252,7 +1252,7 @@ def _main_floating_robot_model_hand(cfg: DictConfig) -> None:
+             "task.name=cube_pick, object_suite_pick_place, keyboard_press, or pumpbottle_use"
+         )
+     embodiment = str(cfg.env.embodiment)
+-    if embodiment not in {"allegro_right", "barrett", "wujihand_right"}:
++    if embodiment not in {"allegro_right", "barrett", "wujihand_right"} and embodiment not in _nh_registry():
+         raise ValueError(f"Unsupported floating hand embodiment={embodiment!r}")
+ 
+     contact_path = _required_path(
+@@ -1894,6 +1894,13 @@ def _low_level_manipulator_from_rollout_or_high_cfg(
+     return _low_level_manipulator_from_high_cfg(high_cfg, env_embodiment=env_embodiment)
+ 
+ 
++def _nh_registry() -> dict:
++    """GETyourKITE NH (newhand_live_proposal option A): added floating hands; {} without the registry file."""
++    import json
++    path = Path(__file__).resolve().parents[1] / "experiment" / "conf" / "nh_hands_registry.json"
++    return json.loads(path.read_text()) if path.exists() else {}
++
++
+ def _low_level_manipulator_from_high_cfg(high_cfg: DictConfig, *, env_embodiment: str) -> str:
+     requested = str(OmegaConf.select(high_cfg, "preprocess.manipulator_name", default="auto")).strip()
+     if requested and requested.lower() != "auto":
+@@ -1903,6 +1910,8 @@ def _low_level_manipulator_from_high_cfg(high_cfg: DictConfig, *, env_embodiment
+         return "wujihand_right"
+     if embodiment in {"allegro_right", "barrett"}:
+         return embodiment
++    if embodiment in _nh_registry():
++        return embodiment
+     raise ValueError(
+         f"Cannot infer low-level manipulator from env.embodiment={embodiment!r}; "
+         "set preprocess.manipulator_name in the high-level config."
+@@ -2905,15 +2914,19 @@ def _load_online_low_level_runtime(
+         else Path(low_level_checkpoint_path).expanduser().resolve()
+     )
+     cotrain_meta = _peek_cotrain_meta(resolved_ckpt)
++    nh_hand = str(low_level_manipulator) in _nh_registry()
+     if cotrain_meta is not None:
+         low_policy, ckpt_resolved, low_meta, low_cfg_resolved = _load_cotrain_low_level_policy(
+             low_cfg,
+             checkpoint_path=str(resolved_ckpt),
+             device=device_t,
+             prefer_ema=bool(low_level_use_ema),
+-            selected_manipulator=str(low_level_manipulator),
++            selected_manipulator="wujihand_right" if nh_hand else str(low_level_manipulator),
+             cotrain_meta=cotrain_meta,
+         )
++        if nh_hand:  # GETyourKITE NH: no KITE head for an added hand; runtime only (the head is never called)
++            low_meta = {k: v for k, v in dict(low_meta).items() if k != "action_dim"}
++            low_meta["robot_name"] = str(low_level_manipulator)
+     else:
+         low_policy, ckpt_resolved, low_meta, low_cfg_resolved = load_contact_policy_probe_checkpoint(
+             low_cfg,
+diff --git a/experiment/tabletop_sim/robot.py b/experiment/tabletop_sim/robot.py
+index ca61764..2e95088 100644
+--- a/experiment/tabletop_sim/robot.py
++++ b/experiment/tabletop_sim/robot.py
+@@ -453,6 +453,37 @@ EMBODIMENTS = {
+ }
+ 
+ 
++def _nh_registry() -> dict:
++    """GETyourKITE NH (newhand_live_proposal option A): added floating hands; {} without the registry file."""
++    import json
++    path = Path(__file__).resolve().parents[2] / "experiment" / "conf" / "nh_hands_registry.json"
++    return json.loads(path.read_text()) if path.exists() else {}
++
++
++
++for _key, _e in _nh_registry().items():
++    EMBODIMENTS[_key] = EmbodimentSpec(
++        key=_key,
++        robot_xml_path=Path(__file__).resolve().parents[2] / _e["sim_xml"],
++        groups=(
++            ControlGroupSpec(
++                name="right",
++                arm_joint_names=tuple(_e["root_joints"]),
++                arm_actuator_names=tuple(f"{n}_position" for n in _e["root_joints"]),
++                ee_site_name="right_palm",
++                arm_home_q=(0.0,) * len(_e["root_joints"]),
++                effector_joint_names=tuple(_e["hand_joints"]),
++                effector_actuator_names=tuple(f"{n}_position" for n in _e["hand_joints"]),
++                effector_home_q=(0.0,) * len(_e["hand_joints"]),
++                effector_home_ctrl=(0.0,) * len(_e["hand_joints"]),
++                effector_action="joint_position",
++            ),
++        ),
++        root_body_name=_e["root_body"],
++        root_body_pos=(0.0, 0.0, 0.0),
++    )
++
++
+ def get_embodiment_spec(key: str = "marvin_wuji") -> EmbodimentSpec:
+     try:
+         return EMBODIMENTS[str(key)]
+diff --git a/experiment/tabletop_sim/scene.py b/experiment/tabletop_sim/scene.py
+index 56e9a1f..130ca58 100644
+--- a/experiment/tabletop_sim/scene.py
++++ b/experiment/tabletop_sim/scene.py
+@@ -487,6 +487,12 @@ def build_tabletop_spec(
+                 robot_xml,
+                 contact_friction=tuple(float(x) for x in wujihand_contact_friction),
+             )
++        elif embodiment_spec.key in _nh_registry():
++            spec = _build_floating_nh_hand_spec(
++                robot_xml,
++                embodiment_spec,
++                contact_friction=tuple(float(x) for x in wujihand_contact_friction),
++            )
+         else:
+             spec = mujoco.MjSpec.from_file(str(robot_xml))
+         _place_robot_root(spec, embodiment_spec)
+@@ -1078,6 +1084,67 @@ def _build_floating_wujihand_spec(
+     return spec
+ 
+ 
++def _nh_registry() -> dict:
++    """GETyourKITE NH (newhand_live_proposal option A): added floating hands; {} without the registry file."""
++    import json
++    path = Path(__file__).resolve().parents[2] / "experiment" / "conf" / "nh_hands_registry.json"
++    return json.loads(path.read_text()) if path.exists() else {}
++
++
++def _build_floating_nh_hand_spec(
++    robot_xml: Path,
++    embodiment_spec,
++    *,
++    contact_friction: tuple[float, float, float] = WUJIHAND_CONTACT_FRICTION,
++) -> mujoco.MjSpec:
++    """GETyourKITE NH: an added floating hand with Wuji's floating-hand physics (the steps and constants of
++    _build_floating_wujihand_spec); collision geoms = the source's group-3 geoms, with Wuji's contact friction / condim.
++    Registry "physics": "source" (NH stage 2b LEAP bodies): only the floating-root convention is applied; the finger joints'
++    dynamics and every geom's contact parameters stay as in the hand's MJCF (Menagerie's)."""
++
++    spec = mujoco.MjSpec.from_file(str(robot_xml))
++    for camera in list(spec.cameras):
++        spec.delete(camera)
++    for light in list(spec.lights):
++        spec.delete(light)
++    spec.compiler.balanceinertia = True
++    spec.compiler.fusestatic = False
++    spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
++    spec.option.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
++    spec.option.impratio = 10.0
++    spec.default.geom.contype = 1
++    spec.default.geom.conaffinity = 1
++    spec.default.geom.condim = 3
++    spec.default.joint.armature = 0.0
++    spec.default.joint.damping = [0.0, 0.0, 0.0]
++    spec.default.joint.frictionloss = 0.0
++    _set_all_body_gravcomp(spec, gravcomp=1.0)
++    group = embodiment_spec.groups[0]
++    _configure_floating_root_joint_ranges(spec, tuple(group.arm_joint_names), ALLEGRO_ROOT_CTRL_RANGES)
++    _configure_joint_dynamics(
++        spec, tuple(group.arm_joint_names), armature=FLOATING_ROOT_JOINT_ARMATURE, damping=FLOATING_ROOT_JOINT_DAMPING
++    )
++    if _nh_registry().get(embodiment_spec.key, {}).get("physics") == "source":
++        return spec
++    _configure_joint_dynamics(
++        spec, tuple(group.effector_joint_names), armature=WUJIHAND_HAND_JOINT_ARMATURE, damping=WUJIHAND_HAND_JOINT_DAMPING
++    )
++    for joint_name in group.effector_joint_names:
++        joint = _find_joint(spec, joint_name)
++        if joint is not None:
++            joint.frictionloss = WUJIHAND_HAND_JOINT_FRICTIONLOSS
++    for geom in spec.geoms:
++        if int(geom.group) == 3:
++            geom.contype = 1
++            geom.conaffinity = 1
++            geom.friction = [float(x) for x in contact_friction]
++            geom.condim = WUJIHAND_CONTACT_CONDIM
++        else:
++            geom.contype = 0
++            geom.conaffinity = 0
++    return spec
++
++
+ def _configure_wujihand_contact_geoms(
+     spec: mujoco.MjSpec,
+     *,
+diff --git a/experiment/tabletop_sim/trace_capture.py b/experiment/tabletop_sim/trace_capture.py
+index 779382d..4248b78 100644
+--- a/experiment/tabletop_sim/trace_capture.py
++++ b/experiment/tabletop_sim/trace_capture.py
+@@ -27,6 +27,17 @@ _EMBODIMENT_SLUGS = {
+ }
+ 
+ 
++def _nh_registry() -> dict:
++    """GETyourKITE NH (newhand_live_proposal option A): added floating hands; {} without the registry file."""
++    import json
++    path = Path(__file__).resolve().parents[2] / "experiment" / "conf" / "nh_hands_registry.json"
++    return json.loads(path.read_text()) if path.exists() else {}
++
++
++for _key, _e in _nh_registry().items():
++    _EMBODIMENT_SLUGS[_key] = f"nh_{_e['hand']}"
++
++
+ @dataclass(frozen=True)
+ class VisTraceCapturePaths:
+     """Resolved outputs selected by :func:`configure_vis_trace_mode`."""
+diff --git a/experiment/task_start_pose.py b/experiment/task_start_pose.py
+index 4bbdf94..1cdaad8 100644
+--- a/experiment/task_start_pose.py
++++ b/experiment/task_start_pose.py
+@@ -73,6 +73,19 @@ _OLD_START_POSE_RELATIVES = {
+ }
+ 
+ 
++def _nh_registry() -> dict:
++    """GETyourKITE NH (newhand_live_proposal option A): added floating hands; {} without the registry file."""
++    import json
++    path = Path(__file__).resolve().parents[1] / "experiment" / "conf" / "nh_hands_registry.json"
++    return json.loads(path.read_text()) if path.exists() else {}
++
++
++for _key, _e in _nh_registry().items():
++    _EMBODIMENT_ALIASES[_key] = _key
++    _TASK_START_POSE_STEMS[_key] = f"nh_{_e['hand']}"
++    _OLD_START_POSE_RELATIVES[_key] = ("./" + _e["start_pose"],)
++
++
+ @dataclass(frozen=True)
+ class StartPoseResolution:
+     task: str | None
+diff --git a/robot_model/robot_model.py b/robot_model/robot_model.py
+index a2a23d2..5b91e35 100644
+--- a/robot_model/robot_model.py
++++ b/robot_model/robot_model.py
+@@ -114,6 +114,17 @@ _PUBLIC_ROBOT_NAME_CANDIDATES: Dict[str, Tuple[str, ...]] = {
+ }
+ 
+ 
++def _nh_registry() -> dict:
++    """GETyourKITE NH (newhand_live_proposal option A): added floating hands; {} without the registry file."""
++    import json
++    path = Path(__file__).resolve().parents[1] / "experiment" / "conf" / "nh_hands_registry.json"
++    return json.loads(path.read_text()) if path.exists() else {}
++
++
++for _key, _e in _nh_registry().items():
++    _PUBLIC_ROBOT_NAME_CANDIDATES[_key] = (_e["robot_model_name"],)
++
++
+ _MANO_ROBOT_NAME_CANDIDATES: Dict[str, str] = {
+     "mano_right": "mano/right",
+     "mano_left": "mano/left",
