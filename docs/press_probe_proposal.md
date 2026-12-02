@@ -1,4 +1,4 @@
-# Press probe (probe B): run-time post-contact finger press (approved by Aryan and Anushka's side)
+# Press probe (probe B): run-time post-contact finger press (CANCELLED (Aryan, 2026-12-02 ~03:51))
 
 Draft 2026-12-02 ~03:45 UTC for Aryan's approval. Nothing runs until it is approved and pushed. Amendments are appended at
 the end with time and reason.
@@ -102,3 +102,14 @@ A run-time option in getkite.closed_loop.j1_rollout_adapter, `--press-frac P` (d
   - Results go to the coordinator, who relays them to the main session (for Aryan) and to Anushka's side together.
   - Still OPEN (see the ~04:00 entry): P x joint range is 2.3 / 4.6 deg on Wuji (1.9 / 3.8 deg on Barrett), not the plan's
     "about 1.5 / 3 deg on Wuji"; nothing launches until that is decided.
+
+- 2026-12-02 ~03:51 UTC, PROBE B CANCELLED by Aryan (relayed by the coordinator), logged before any s3000000 run (none has
+  run; the only press rollouts were the local tests (i) / (ii) on shipped episodes). Aryan's words: "Cancel the press probe and
+  remove the port tests from the [queue] only for now".
+  - Reason, as relayed: a post-contact press is task-specific (pick-and-place grip); KITE's training has no press or grip
+    margin (targets = the exact contact pose; object patches 0.2-3 mm outside the hand; effector_execution_offset off in all
+    object-suite configs). So no press is built or tested.
+  - The open P-value vs degrees question is moot.
+  - Disarmed: no chain or queue entry launches probe B; the runner guard's probe_b job now refuses everything (bw1/one.sh), and
+    the press rows remain refused for every other job. The adapter's --press-frac (default off) and check_press.py stay in the
+    tree as history; nothing runs them.

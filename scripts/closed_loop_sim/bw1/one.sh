@@ -24,10 +24,10 @@ set_=$1 h=$2 row=$3 ep=$4
 #   (docs/press_probe_proposal.md, Aryan 2026-12-02) probe_b -> s3000000 with wuji / barrett and ONLY the 6 press rows
 #   <m>_p000 / _p002 / _p004 for m = bnew_tail_s0, bw1_s2_100k_raw (checkpoint <m>, --press-frac 0 / 0.02 / 0.04); the press
 #   rows exist for probe_b only. check -> s3000000 is unchanged (and cannot use the press rows).
+#   CANCELLED (Aryan, 2026-12-02 ~03:51): probe_b refuses everything; the press rows stay refused for every other job.
 case "${BW1_JOB:-}:$set_" in
   selection:4000000|report:5000000|part2:7000000|part3:7000000|check:3000000) ;;
-  probe_b:3000000) case $h:$row in wuji:bnew_tail_s0_p00[024]|barrett:bnew_tail_s0_p00[024]|wuji:bw1_s2_100k_raw_p00[024]|barrett:bw1_s2_100k_raw_p00[024]) ;;
-                     *) echo "REFUSED: BW1_JOB=probe_b: s3000000 with wuji / barrett and the 6 press rows only, not '$h' '$row'" >&2; exit 3;; esac;;
+  probe_b:*) echo "REFUSED: BW1_JOB=probe_b: probe B was cancelled (Aryan, 2026-12-02 ~03:51)" >&2; exit 3;;
   newhand:8000000) case $h in ability|inspire|xhand|schunk|metahand|sharpa|aero) ;;
                      *) echo "REFUSED: BW1_JOB=newhand: s8000000 is for the 7 external hands only (NH stage 2b cancelled), not '$h'" >&2; exit 3;; esac;;
   nhs1:shipped) case $h:$ep in ability:[0-5]|inspire:[0-5]|xhand:[0-5]|schunk:[0-5]|metahand:[0-5]|sharpa:[0-5]|aero:[0-5]) ;;
