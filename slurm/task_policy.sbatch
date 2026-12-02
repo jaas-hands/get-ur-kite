@@ -94,6 +94,7 @@ case $STAGE in
     # Episode 0 of each matches the authors' one-episode validation in TASK_POLICY_MANIFEST.json.
     if [ "$GPU_ALLOC" = 1 ]; then CT=placing; else CT=keyboard; fi
     DECS="kite"; [ -n "${GETKITE_CF3E_CKPT:-}" ] && DECS="kite cf3e" || echo "GETKITE_CF3E_CKPT unset: checking KITE's decoder only"
+    [ -z "${GETKITE_CF3E_CKPT:-}" ] || [ -f "$GETKITE_CF3E_CKPT" ] || { echo "GETKITE_CF3E_CKPT=$GETKITE_CF3E_CKPT does not exist"; exit 1; }
     echo "GETKITE_CF3E_CKPT=${GETKITE_CF3E_CKPT:-<unset>}"
     RC=0
     for dec in $DECS; do  # run every decoder even if one fails; the job fails at the end if any did
@@ -114,6 +115,7 @@ case $STAGE in
     fi
     CK=()
     [ "$DECODER" != kite ] && CK=(--checkpoint "${GETKITE_CF3E_CKPT:?set GETKITE_CF3E_CKPT}")
+    [ "$DECODER" = kite ] || [ -f "$GETKITE_CF3E_CKPT" ] || { echo "GETKITE_CF3E_CKPT=$GETKITE_CF3E_CKPT does not exist"; exit 1; }
     "$GETKITE_PY" scripts/run_task_policy.py --task "$TASK" --hand "$HAND" --seed "$SEED" --decoder "$DECODER" \
       "${CK[@]}" --start-index "$START" --count "$CHUNK" --device "$DEVICE" --out "$OUT"
     ;;

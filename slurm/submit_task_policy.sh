@@ -21,6 +21,7 @@ sub() {  # sub <partition> <gres or ''> task hand decoder seed
 for s in $SEEDS; do
   if [ "$WHAT" = main ] || [ "$WHAT" = all ]; then
     : "${GETKITE_CF3E_CKPT:?set GETKITE_CF3E_CKPT to the CF-3e checkpoint}"
+    [ -f "$GETKITE_CF3E_CKPT" ] || { echo "GETKITE_CF3E_CKPT=$GETKITE_CF3E_CKPT does not exist"; exit 1; }
     for dec in kite cf3e; do
       sub "$P" --gres=gpu:1 placing barrett "$dec" "$s"
       sub "$PC" "$CPU_GRES" keyboard barrett "$dec" "$s"

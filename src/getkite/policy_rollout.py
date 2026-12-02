@@ -94,6 +94,8 @@ def run_task_policy(*, task, hand, seed, decoder="kite", checkpoint=None, out,
         raise ValueError(f"decoder must be one of {sorted(DECODERS)}")
     if DECODERS[decoder] is not None and not checkpoint:
         raise ValueError(f"decoder={decoder} needs --checkpoint")
+    if checkpoint and not Path(checkpoint).is_file():
+        raise FileNotFoundError(f"{decoder} checkpoint not found: {checkpoint}")
     root = add_kite_to_path()
     if not (root / "experiment" / "evaluate_archived_placing_policy.py").is_file():
         raise FileNotFoundError(f"Task policies not installed in {root}; run scripts/install_kite_task_policies.py")
