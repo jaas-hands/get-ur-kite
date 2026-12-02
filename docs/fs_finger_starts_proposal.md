@@ -177,3 +177,8 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
   until her go AND Aryan's reconfirmation. Continuing (she said porting and tests are fine): the port tests (a)-(e) and the
   noise-floor test. No chain or watcher is armed to launch FS training (checked: process list and chain scripts; the FS test
   box runs only the test scripts).
+
+- 2026-12-02 ~02:37 UTC, DESIGN ACCEPTANCE by Anushka (relayed by the coordinator). Her words: "Accept the change". It covers
+  the ~02:32 design change: 3 seeds s0-s2 with the existing BW-1 100k raw checkpoints as the seed-paired controls. It is the
+  design only: the HOLD above stays (no FS launch until her exp-6 checks are in AND her explicit go, then Aryan reconfirms
+  compute).
