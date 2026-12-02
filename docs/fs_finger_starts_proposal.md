@@ -371,3 +371,7 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
     One CPU Spot box at a time; every checkpoint sha256 checked on the box before any run (fs2_s0-s2 = the finals' original
     sha256 b2da40f6... / fe69462c... / 7b2efe14...); auto-resume on box loss, max 3; a failed run is reported, never rerun.
     Then fs2_assemble.py with --expect for every row, readout fs2, report only.
+- 2026-12-02 ~15:30 UTC, INTERIM COUNTS (Aryan, relayed by the coordinator): during the FS v2 live runs, raw interim success
+  counts (successes / completed episodes per row and hand, plus paired FS v2 s<k> / BW-1 s<k> counts on shared episodes; no
+  p-values, no verdicts; labelled "INTERIM - not the readout") are reported to Aryan about every 1000 runs or 30 min, from
+  synced S3 results, read-only. They do not affect the run or the readout: no stop, rerun, exclusion or plan change follows.
