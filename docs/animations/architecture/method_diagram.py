@@ -110,7 +110,7 @@ class MethodDiagram(Scene):
         # ------------------------------------------------------------------ 3. decode (ours)
         dec = trapezoid(-1.45, 3.75, 1.4, 3.3, GET_C, Y)
         dect = txt("Our decoder", 26, GET_C).move_to(np.array([1.15, Y + 2.05, 0]))
-        decs = txt("one model, any robot", 18, MUTED).next_to(dect, DOWN, buff=0.06)
+        decs = txt("GET-Zero-style, one model for any robot", 18, MUTED).next_to(dect, DOWN, buff=0.06)
         a2 = arrow(z.get_right(), dec.get_left() + RIGHT * 0.02, KITE_C)
         self.play(GrowArrow(a2), DrawBorderThenFill(dec), FadeIn(dect), FadeIn(decs), run_time=1.2)
         # inside: explicit contact set -> graph tokens
@@ -135,6 +135,11 @@ class MethodDiagram(Scene):
         ua = Arrow(np.array([1.95, gh.get_top()[1] + 0.05, 0]), np.array([1.95, Y - 1.05, 0]), buff=0.02, color=GET_C,
                    stroke_width=3, max_tip_length_to_length_ratio=0.3)
         self.play(FadeIn(gh), FadeIn(gl), GrowArrow(ua), run_time=0.9)
+        trn = VGroup(txt("trained once, jointly, on", 16, INK),
+                     txt("multiple hand families + synthetic hands", 16, MUTED),
+                     txt("loss = motion + contact set", 16, MUTED)).arrange(DOWN, aligned_edge=LEFT, buff=0.06)
+        trn.next_to(gh, LEFT, buff=0.45).align_to(gh, DOWN)
+        self.play(FadeIn(trn, shift=UP * 0.1), run_time=0.8)
 
         # ------------------------------------------------------------------ outputs: wrist + joints for any hand
         from common import ALLEGRO, WUJI
