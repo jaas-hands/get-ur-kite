@@ -3,10 +3,10 @@
 # s3000000 launcher with only the seed changed; logs/gen_set.sh in kite_fresh_s7000000) with the code taken from this directory
 # (merge_collect.py, validate_contacts.py, ycb_object_suite_test_order.json: byte-identical to the copies that made s2000000 -
 # s7000000). New files only. Seeds: 8000000 (NH, docs/newhand_live_proposal.md), 9000000 (exp-6 gate), 9100000 (exp-6 Wuji x200,
-# only if Anushka's side asks before any exp-6 live result).
+# only if Anushka's side asks before any exp-6 live result), 11000000 (NH2, docs/nh2_live_plan.md).
 # Env: E = closed-loop-sim root (env.sh, kite/), G = work/log dir.
 set -u
-SEED=${1:?seed}; case $SEED in 8000000|9000000|9100000) ;; *) echo "bad seed $SEED"; exit 1;; esac
+SEED=${1:?seed}; case $SEED in 8000000|9000000|9100000|11000000) ;; *) echo "bad seed $SEED"; exit 1;; esac
 HERE=$(cd "$(dirname "$0")" && pwd); E=${E:?E}; G=${G:?G}; mkdir -p "$G"
 . "$E/env.sh"; cd "$E/kite" || exit 1; M=$HERE/ycb_object_suite_test_order.json; H=$E/kite/experiment/data/high_level_policy
 P=$H/100_franka_robotiq_object_suite_pick_place_high_level_fresh_s${SEED}.pt

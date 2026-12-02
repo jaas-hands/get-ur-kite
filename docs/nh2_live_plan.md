@@ -1,0 +1,73 @@
+# NH2: all candidate seeds live on new hands, on a fresh episode set (predeclared, 2026-12-02)
+
+Owner: Simon (evals). Branch `eval/new-models` (with eval/live-candidates 310e430 merged: the new-hand live sim of PR #3).
+Written and pushed before any result in this plan exists; changes go in the Amendment log only.
+
+## Question
+
+Aryan's side's new-hand study (NH, docs/newhand_live.md, set s8000000) ran 7 rows on the 5 external hands that work live,
+but only B-new + tail s0 and BW-1 s2 / s3 of the candidates. How do **all** candidate seeds (B-new + tail s0-s2, BW-1
+s0-s3) and CF-3e s0 do live on these hand families, on a set nobody has seen, and how do they compare with KITE on KITE's
+own hands on the same episodes?
+
+## Episode set
+
+- **s11000000**, new, made with `scripts/closed_loop_sim/fresh_set/gen_set.sh` (KITE's generator and encoder, the shipped
+  test set's objects and counts). s10000000 stays reserved for Aryan's side; s12000000 / s12100000 are left alone.
+- Seeds: 11,000,000 + object index x 100,000 + attempt, no overlap with any earlier set or training (< 0.52e6).
+- Only the validator verdict and the SHA256s are read before the readout.
+- **Status after this plan:** s11000000 becomes selection data for every hand it is run on. A final reported claim needs
+  one more set (proposed s13000000, not generated) scored once at the end.
+
+## Rows (1 decoder call per step, our J1 adapter, no run-time scaling)
+
+| row | checkpoint (run_dir, sha256 as in docs/new_models_eval_plan.md) |
+|---|---|
+| bnew_tail_s0, bnew_tail_s1, bnew_tail_s2 | eval/bnew_tail_s{0,1,2} |
+| bw1_s0, bw1_s1, bw1_s2, bw1_s3 | eval/bw1_s{0..3} |
+| cf3e_s0 | cf3e_long_hf (282f36ff…) |
+| kite | KITE's released decoder: Barrett, Wuji, Allegro only |
+
+## Hands and parts
+
+- **Part A (new hands):** Inspire, Aero, Sharpa, MetaHand, Schunk (the 5 that passed NH stage 1; Ability and XHand were
+  dropped there and are not re-tested). 8 rows x 5 hands x 100 episodes = 4,000 runs.
+- **Part B (KITE's hands, same set):** Barrett, Wuji, Allegro, 9 rows (with KITE) x 3 x 100 = 2,700 runs. This gives the
+  new seeds fresh-set numbers next to KITE, replacing the shipped-set Barrett numbers as the reference.
+- **Part C (Shadow, exploratory, gated):** Shadow built by NH's fixed rules (Menagerie `shadow_hand/right_hand.xml`, Wuji's
+  floating-hand builder, no per-hand tuning) and checked with NH stage 1 (F0-F4 on shipped episodes 0-5; enters if any row
+  lifts in at least 1 of 5). If it enters: the 8 rows x 100 episodes of s11000000. A KITE row on Shadow (B4-Shadow, docs/
+  shadow_offline_plan.md) only if an adapter for KITE's head in the live sim passes an identity check like F3; that would be
+  added by amendment before any Shadow live result.
+
+## Checks before any readout (as docs/newhand_live.md)
+
+- Sim root: `setup_sim.sh`, then `newhand/apply_kite_patch.sh` with KITE's surface artifacts SHA256-checked against
+  `newhand/kite_artifacts.json`, and the generated hand files against `nh_assets_sha256.txt`. A mismatch is a stop point
+  (our rebuilt external-hand records already differed on 4 hands; the adapters may too).
+- F0 (Barrett ep 55, Wuji / Allegro shipped eps 0-2 byte-identical before / after the patch), F1-F4 per new hand, as NH.
+- `verify_ep55.sh` and `check_j1_adapter.py` on one run per hand.
+
+## Readout and statistics
+
+- Per hand and row: successes / 100, Wilson 95 %, failure stages, touch-to-close and the other mechanism columns
+  (`bw1/readout.py newhand`, row list adapted).
+- **Primary (P1), replication of NH's P1:** BW-1 (s2 + s3) vs B-new + tail s0, exact McNemar with discordant pairs summed
+  over the 5 Part-A hands and both seeds, two-sided, p < 0.05. (NH on s8000000: 283 vs 262, p 0.254.)
+- Secondary, reported, no pass/fail: every row vs CF-3e s0 and vs B-new + tail s0 per hand and pooled over Part A; on Part B
+  every row vs KITE per hand. Seeds are reported separately and never pooled outside P1.
+- Exploratory: offline-live link per hand (offline numbers from docs/shadow_stage1_all.json), seed spread.
+
+## Compute, order, stop points
+
+- Laptop (16 threads, 15 GB): sim root, fresh-set generation, F0-F4, then the runs, about 8-10 processes in parallel
+  (~6,700 runs x ~25 s / 9 ~= 5 h). KITE's surface artifacts for the new hands need ~14 GB RAM each, so they are built
+  on a cluster CPU node and copied, SHA256-checked.
+- Order: checks -> Part B -> Part A -> Part C stage 1 -> Part C runs (if it enters). Launch only from pushed commits;
+  the runner guard (`bw1/one.sh`) gets a job `nh2` that allows only s11000000 with the hands above.
+- Stop and ask Simon if: any asset SHA256 or F0-F4 check fails; more than 2 % of runs crash; the set's validator fails;
+  anything would need a change to this plan.
+
+## Amendment log
+
+(none)

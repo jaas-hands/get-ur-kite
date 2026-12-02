@@ -16,6 +16,8 @@ set_=$1 h=$2 row=$3 ep=$4
 #   (docs/newhand_live_proposal.md, 2026-12-01) newhand -> s8000000 with an external hand only (NH stage 2);
 #   exp6 -> s8000000 with barrett / wuji / allegro only (exp-6 live gate; Aryan 2026-12-01: "stop s9000000" ~23:08 and
 #   "stop s9100000 too" ~23:10: s9000000 / s9100000 are never used).
+#   (docs/nh2_live_plan.md, Simon 2026-12-02) nh2 -> s11000000 with the 5 live external hands, Barrett / Wuji / Allegro
+#   and Shadow (Part C, only after its stage 1).
 #   nhs1 -> shipped episodes 0-5 with an external hand only (NH stage 1: F4 on eps 0-4, the F2/F3 recorded run on ep 5).
 case "${BW1_JOB:-}:$set_" in
   selection:4000000|report:5000000|part2:7000000|part3:7000000|check:3000000) ;;
@@ -23,6 +25,8 @@ case "${BW1_JOB:-}:$set_" in
                      *) echo "REFUSED: BW1_JOB=newhand: s8000000 is for the 7 external hands only (NH stage 2b cancelled), not '$h'" >&2; exit 3;; esac;;
   nhs1:shipped) case $h:$ep in ability:[0-5]|inspire:[0-5]|xhand:[0-5]|schunk:[0-5]|metahand:[0-5]|sharpa:[0-5]|aero:[0-5]) ;;
                      *) echo "REFUSED: BW1_JOB=nhs1: shipped eps 0-5 with an external hand only, not '$h' ep '$ep'" >&2; exit 3;; esac;;
+  nh2:11000000) case $h in inspire|aero|sharpa|metahand|schunk|barrett|wuji|allegro|shadow) ;;
+                     *) echo "REFUSED: BW1_JOB=nh2: s11000000 is for docs/nh2_live_plan.md's hands only, not '$h'" >&2; exit 3;; esac;;
   exp6:8000000) case $h in barrett|wuji|allegro) ;;
                      *) echo "REFUSED: BW1_JOB=exp6: s8000000 is for barrett / wuji / allegro only, not '$h'" >&2; exit 3;; esac;;
   *) echo "REFUSED: BW1_JOB='${BW1_JOB:-}' may not use episode set s$set_" >&2; exit 3;;
