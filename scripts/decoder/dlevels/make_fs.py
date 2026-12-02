@@ -50,6 +50,8 @@ def make(src, sfx, f30, ctl=False):
 
 
 def main():
+    raise SystemExit("FS v1 is superseded by FS v2 (docs/fs_finger_starts_proposal.md, amendment 2026-12-02 ~04:00); "
+                     "its configs are removed. Use scripts/decoder/dlevels/make_fs2.py.")
     ap = argparse.ArgumentParser(); ap.add_argument("--f30", action="store_true"); ap.add_argument("--ctl", action="store_true"); a = ap.parse_args()
     for seed, sfx in SEEDS.items():
         src = json.loads((SC / f"bw1_hf{sfx}.json").read_text())

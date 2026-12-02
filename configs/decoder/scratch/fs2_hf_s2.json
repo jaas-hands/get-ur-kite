@@ -13440,7 +13440,7 @@
   "contact_fourier": 8,
   "frame": "wrist"
  },
- "out_dir": "${GETKITE_RUNS}/fs_hf_s2",
+ "out_dir": "${GETKITE_RUNS}/fs2_hf_s2",
  "start": "resample",
  "normal_noise_rad": 0.1,
  "train": [
@@ -40919,7 +40919,7 @@
  "log_every": 100,
  "ckpt_every": 1000,
  "weight_decay": 0.0001,
- "_note": "FS arm F (docs/fs_finger_starts_proposal.md): bw1_hf_s2 + finger starts (30 %: Anushka's open_fingers 4f74016, half of them our symmetric rule), joint weight 1/m on the finger-joint term. Made by scripts/decoder/dlevels/make_fs.py.",
+ "_note": "FS v2 (docs/fs_finger_starts_proposal.md, amendment 2026-12-02 ~04:00): bw1_hf_s2 + KITE sample_random_q finger starts on 40 % of examples (active finger joints only), full weight. Made by scripts/decoder/dlevels/make_fs2.py.",
  "surface_sampling": "hand_frame",
  "set_config_from": "${GETKITE_RUNS}/set_bridge_zworld_c3_20k_b/best.pt",
  "contact_weight": 1.0,
@@ -40939,11 +40939,5 @@
  ],
  "monitor_wide": true,
  "seed": 2,
- "start_open_frac": 0.3,
- "start_open_max": 0.5,
- "start_open_flat_prob": 0.5,
- "start_open_weight": "inv_mult",
- "start_open_sym_share": 0.5,
- "start_open_sym_lo": -0.1,
- "start_open_sym_hi": 0.25
+ "start_fs2_frac": 0.4
 }

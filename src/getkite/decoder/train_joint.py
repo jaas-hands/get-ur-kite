@@ -45,7 +45,10 @@ J1_DEFAULTS = dict(contact_weight=1.0, contacts_lr=1e-3, contacts_grad_clip=1.0,
                    # FS finger starts (docs/fs_finger_starts_proposal.md), off by default (start_open_frac 0 -> no draw).
                    # Her keys and defaults verbatim from Anushka's 4f74016; ours: the symmetric half of the finger-start mask.
                    start_open_frac=0.0, start_open_max=0.5, start_open_flat_prob=0.5, start_open_weight="inv_mult",
-                   start_open_sym_share=0.0, start_open_sym_lo=-0.10, start_open_sym_hi=0.25)
+                   start_open_sym_share=0.0, start_open_sym_lo=-0.10, start_open_sym_hi=0.25,
+                   # FS v2 (docs/fs_finger_starts_proposal.md, amendment ~04:00): KITE sample_random_q finger starts on
+                   # start_fs2_frac of the examples, full weight; 0 = off (no draw). Supersedes the v1 keys above.
+                   start_fs2_frac=0.0)
 
 
 # Verbatim from Anushka's 4f74016 (as relayed 2026-12-01 ~23:55 UTC); FS draws it from its own generator (see the loop).
@@ -102,6 +105,46 @@ def fs_finger_starts(bank, rb, sg, cfg, noise, step, dev):
         mj = (dj.pow(2).sum(1) / act.sum(1).clamp_min(1)).sqrt().clamp_min(1.0)
         w_j = torch.where(opened, 1.0 / mj ** (2 if cfg["start_open_weight"] == "inv_mult2" else 1), torch.ones_like(mj))
     return sg, opened, sym, w_j
+
+
+def kite_random_unit(n, dof, gen):
+    """The unit-interval draw of KITE's RobotModel.sample_random_q (third_party/KITE @ 1361595, robot_model/robot_model.py:2896),
+    same draws in the same order: u (n x dof), mode (n x 1), the correlated draw (n x 1), extreme_choice (n x 1). All limits
+    finite (KITE's B / W / A models: virtual joints +-2 / +-10 m, +-pi / +-2pi; our robots' joint limits), so KITE's trailing
+    U[-pi, pi] draw for non-finite limits never happens. -> t (n x dof) in [0, 1]; q = lower + t (upper - lower)."""
+    u = torch.rand((n, dof), generator=gen)
+    mode = torch.rand((n, 1), generator=gen)
+    correlated = 0.75 * torch.rand((n, 1), generator=gen) + 0.25 * u
+    extreme_choice = torch.randint(0, 2, (n, 1), generator=gen).bool()
+    extreme = torch.where(extreme_choice, u.pow(2.5), 1.0 - u.pow(2.5))
+    center = 0.5 + 0.5 * (2.0 * u - 1.0).pow(3)
+    return torch.where(mode < 0.25, u, torch.where(mode < 0.55, correlated, torch.where(mode < 0.80, extreme, center))).clamp(0.0, 1.0)
+
+
+def fs2_finger_starts(bank, rb, sg, cfg, step, dev):
+    """FS v2 finger starts for one batch (docs/fs_finger_starts_proposal.md, amendment ~04:00): generator seed + 3000 + step;
+    one per-example mask U[0,1] < start_fs2_frac; then per robot id in ascending order, that robot's masked examples (batch
+    order) get KITE's sample_random_q draw with dof = 6 virtual + its n finger coordinates (kite_random_unit); the finger part
+    t[:, 6:] gives q = lower + t (upper - lower) (the coordinates' limits, float32 as KITE's), written to the ACTIVE finger
+    coordinates of the start only (rec.active & coord_valid). Wrist, goal, inactive joints, unmasked examples unchanged.
+    -> (StartGoal, mask)."""
+    gen = torch.Generator().manual_seed(cfg["seed"] + 3000 + step)
+    r = rb.r; N = len(r)
+    mask = (torch.rand(N, generator=gen) < float(cfg["start_fs2_frac"])).to(dev)
+    cl, cu = bank.coords_of(r, bank.lower[r]), bank.coords_of(r, bank.upper[r])
+    act = rb.active & bank.coord_valid[r]
+    q1 = sg.qc1.clone()
+    for rid in torch.unique(r[mask]).tolist():  # ascending
+        idx = (mask & (r == rid)).nonzero().squeeze(1)
+        nj = int(bank.coord_valid[rid].sum())
+        assert bool(bank.coord_valid[rid][:nj].all()), "FS v2: valid coordinates must be a prefix"
+        t = kite_random_unit(len(idx), 6 + nj, gen)[:, 6:].to(q1)
+        lo, hi = cl[idx, :nj], cu[idx, :nj]
+        assert bool(torch.isfinite(lo).all() and torch.isfinite(hi).all()), "FS v2: non-finite finger limits"
+        q = lo + t * (hi - lo)
+        q1[idx, :nj] = torch.where(act[idx, :nj], q, q1[idx, :nj])
+    sg = type(sg)(**{**{k: getattr(sg, k) for k in sg.__dataclass_fields__}, "qc1": q1})
+    return sg, mask
 
 
 # Ported verbatim from extender-getting-kite-universal (373f97e; introduced in ba7bafe) for BW-1 part 3.
@@ -625,6 +668,10 @@ def main():
     tail_frac = float(cfg.get("start_tail_frac") or 0.0)  # BW-1 part 3; 0 / None = off (draw_start as before)
     open_frac = float(cfg.get("start_open_frac") or 0.0)  # FS finger starts (4f74016 setup; her unroll_k -> our cl_unroll_k)
     sym_share = float(cfg.get("start_open_sym_share") or 0.0)
+    fs2_frac = float(cfg.get("start_fs2_frac") or 0.0)  # FS v2 (KITE sample_random_q finger starts, full weight)
+    if fs2_frac:
+        assert 0 < fs2_frac < 1 and not open_frac and int(cfg.get("cl_unroll_k") or 1) == 1, "FS v2: alone (no v1 keys, no unroll)"
+        print(f"FS v2 finger starts: {fs2_frac} of examples, KITE sample_random_q on the active finger joints, full weight", flush=True)
     if open_frac:
         assert 0 < open_frac < 1 and 0 < float(cfg["start_open_max"]) <= 1 and cfg["start_open_weight"] in ("inv_mult", "inv_mult2", "none")
         assert int(cfg.get("cl_unroll_k") or 1) == 1
@@ -654,6 +701,9 @@ def main():
         if open_frac:  # FS finger starts (4f74016 + our symmetric half), after the tail / wide blocks; own generator
             sg, fs_mask, fs_sym_mask, w_j = fs_finger_starts(bank, rb, sg, cfg, noise, step, dev)
             wide = fs_mask if wide is None else (wide | fs_mask)  # as 4f74016: GT in the teacher term (no effect without teachers)
+        elif fs2_frac:  # FS v2, after the tail / wide blocks; own generator; no loss weight
+            sg, fs_mask = fs2_finger_starts(bank, rb, sg, cfg, step, dev)
+            wide = fs_mask if wide is None else (wide | fs_mask)  # as v1: GT in a teacher term (BW-1 has no teachers)
         z = psi(rb.c_pos, jitter_normals(rb.c_normal, cfg["normal_noise_rad"], sgen), rb.c_valid)
         r_tr = rb.r
         sg_nat, Qb = sg, None
@@ -683,7 +733,9 @@ def main():
             w_ex = 1.0 / mult
         lm, lr_, lj_ = residual_loss(out_m, tr_root, tr_j, bank_tr.coord_valid[r_tr], fam_tr[r_tr], len(families), w_ex, w_j)
         fs_log = {}
-        if fs_mask is not None:  # FS: the finger-start examples' (weighted) loss, logged separately
+        if fs_mask is not None and fs2_frac:  # FS v2: the finger-start examples' loss (full weight), logged separately
+            fs_log = {"train/fs_n": float(fs_mask.sum()), "train/fs": float((lr_ + lj_)[fs_mask].mean()) if fs_mask.any() else float("nan")}
+        elif fs_mask is not None:  # FS: the finger-start examples' (weighted) loss, logged separately
             wj_ = w_j if w_j is not None else torch.ones_like(lj_)
             n_sym = float(fs_sym_mask.sum()) if fs_sym_mask is not None else 0.0
             fs_log = {"train/fs_n": float(fs_mask.sum()), "train/fs_open_n": float(fs_mask.sum()) - n_sym, "train/fs_sym_n": n_sym,
