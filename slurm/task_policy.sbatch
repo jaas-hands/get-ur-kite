@@ -10,14 +10,15 @@
 # The policy bundle is private: copy it to the cluster yourself (never into the repo) and point
 # GETKITE_TASK_POLICY_BUNDLE at it; the check stage installs it into $KITE_ROOT (untracked files only).
 #
-#   sbatch slurm/task_policy.sbatch check                       # env + assets + bundle, then 1 KITE episode
+#   sbatch [--gres=gpu:1] slurm/task_policy.sbatch check        # env + assets + bundle, then 1 episode per decoder
+#       (GPU job: Barrett placing on mjlab; CPU job: Barrett keyboard; CF-3e too if GETKITE_CF3E_CKPT is set)
 #   sbatch --array=0-9 slurm/task_policy.sbatch run TASK HAND DECODER SEED [CHUNK]
 #       one array task = CHUNK episodes (default 10) starting at TASK_ID*CHUNK; 0-9 covers all 100.
 #       DECODER=cf3e needs GETKITE_CF3E_CKPT. Add --gres=gpu:1 for Barrett placing (mjlab backend);
 #       all other configs use KITE's raw MuJoCo backend and run on CPU (the policy then runs on CPU too);
 #       CPU nodes render with OSMesa, which must be installed in the env (the render test says so if not).
 # Partition: fang by default (our priority partition); `sbatch -p <other>` overrides it.
-# Outputs: $GETKITE_RUNS/task_policy/<task>/<hand>/<decoder>/seed_<n>/chunk_<start>/{results.npz,run_manifest.json}
+# Outputs: $GETKITE_RUNS/task_policy/<task>/<hand>/<decoder>/seed_<n>/chunk_<start>_n<CHUNK>/{results.npz,run_manifest.json}
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-.}"; source slurm/env.sh
 export GETKITE_KITE_ROOT=$KITE_ROOT WANDB_MODE=disabled
@@ -87,13 +88,20 @@ case $STAGE in
       [ -e "$KITE_ROOT/$p" ] && echo "ok $p" || { echo "MISSING $KITE_ROOT/$p (run KITE's download_assets.py)"; exit 1; }
     done
     "$GETKITE_PY" scripts/install_kite_task_policies.py --bundle "$GETKITE_TASK_POLICY_BUNDLE"
-    "$GETKITE_PY" scripts/run_task_policy.py --task keyboard --hand barrett --seed 1 --decoder kite --count 1 \
-      --device "$DEVICE" --out "$GETKITE_RUNS/task_policy/check/keyboard_barrett_kite"
+    # One episode per decoder: Barrett placing (mjlab) on a GPU job, Barrett keyboard (raw MuJoCo) on a CPU job.
+    # Episode 0 of each matches the authors' one-episode validation in TASK_POLICY_MANIFEST.json.
+    if [ "$GPU_ALLOC" = 1 ]; then CT=placing; else CT=keyboard; fi
+    DECS="kite"; [ -n "${GETKITE_CF3E_CKPT:-}" ] && DECS="kite cf3e" || echo "GETKITE_CF3E_CKPT unset: checking KITE's decoder only"
+    for dec in $DECS; do
+      CK=(); [ "$dec" != kite ] && CK=(--checkpoint "$GETKITE_CF3E_CKPT")
+      "$GETKITE_PY" scripts/run_task_policy.py --task $CT --hand barrett --seed 1 --decoder $dec "${CK[@]}" --count 1 \
+        --device "$DEVICE" --out "$GETKITE_RUNS/task_policy/check/${CT}_barrett_${dec}_$([ "$GPU_ALLOC" = 1 ] && echo gpu || echo cpu)"
+    done
     ;;
   run)
     TASK=$1 HAND=$2 DECODER=$3 SEED=$4 CHUNK=${5:-10}
     START=$(( ${SLURM_ARRAY_TASK_ID:-0} * CHUNK ))
-    OUT=$GETKITE_RUNS/task_policy/$TASK/$HAND/$DECODER/seed_$SEED/chunk_$(printf %03d $START)
+    OUT=$GETKITE_RUNS/task_policy/$TASK/$HAND/$DECODER/seed_$SEED/chunk_$(printf %03d $START)_n$CHUNK
     if [ -f "$OUT/run_manifest.json" ] && grep -q '"status": "ok"' "$OUT/run_manifest.json"; then
       echo "done already: $OUT"; exit 0
     fi
