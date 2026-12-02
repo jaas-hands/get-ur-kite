@@ -511,3 +511,4 @@ decide which seeds come here. Our side runs only the live gate as she specified,
   so their local points / normals differ (21 values each); the expansion bank differs in 2729 / 4096 rows (points) and
   2687 (normals); template / graph points and normals in world frame, graph neighbours and union mesh are identical. The
   box-built set stays pinned (newhand/kite_artifacts.json).
+- 2026-12-02 ~20:20 UTC (Aryan's go, relayed by the coordinator): KITE vs bnew_tail_s0 vs bw1_s2 videos rendered by deterministic re-run on s7000000, Aryan's go; no effect on any readout.
