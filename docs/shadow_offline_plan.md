@@ -131,4 +131,7 @@ fails; anything would require looking at stage-2 records before the readout.
   records (the first N of the B4 training part), evaluated at 0, 15, 30, 60, 120, 300, 600, 1200, 2400 s of training, up to
   40 min, checkpoint chosen on 500 records of the B4 held-out part. Start head: 3b-1 (the KITE-data Shadow head; B4-Shadow
   has seen 190k records). The chosen head is saved and scored on the stage-1 records, then once on stage 2 with all rows.
+- 2026-12-02 13:30 (record of facts): stage 1 complete (B3-Shadow on the stage-1 records: 1k 20.68, 4k 16.28, 16k 13.25 mm).
+  Stage 2 read out once (job 467078, snapshot f255a84, records 48de0be1…, 2,000 records), every row of stages 1 and 3:
+  results in docs/shadow_stage2/. No row is added or rerun on these records.
 

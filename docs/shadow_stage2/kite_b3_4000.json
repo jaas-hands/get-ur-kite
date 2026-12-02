@@ -1,0 +1,23 @@
+{
+ "name": "kite_b3_4000",
+ "checkpoint": "/home/st2336/GRILL/getkite_runs/leap_head/shadow-b0-trunk-200k/last.pt",
+ "head": "/home/st2336/GRILL/getkite_runs/shadow_kite/b3/b3_4000_head.pt",
+ "pool": "/home/st2336/GRILL/external_assets/shadow_adapter/shadow_test_s20261202_n2000.npz",
+ "pool_sha256": "48de0be11b4c6ebd40daa39e59e876f6ae4e0cc46954e09f495a1b6244580ca3",
+ "results": {
+  "x1": {
+   "corr_mm": 16.4881,
+   "corr_success": 0.1275,
+   "compat_success": 0.2135,
+   "wrist_mm": 15.4373,
+   "wrist_deg": 4.9914
+  },
+  "x3": {
+   "corr_mm": 32.6626,
+   "corr_success": 0.0065,
+   "compat_success": 0.0315,
+   "wrist_mm": 33.1149,
+   "wrist_deg": 15.8063
+  }
+ }
+}
