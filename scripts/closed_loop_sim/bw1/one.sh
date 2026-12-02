@@ -2,11 +2,11 @@
 # bw1/one.sh <set> <hand> <row> <ep>: one live-sim run for BW-1 selection / report (docs/bw1_proposal.md) and its part 2
 # (docs/bw1_part2_proposal.md). 1 decoder call per control step, our J1 adapter (as probe A), no run-time scaling except
 # the reference row bnew_tail_s0_wrist15 (wrist-only alpha 1.5 = probe A's A4). Idempotent (done file); never reruns.
-#   <set>  4000000 | 5000000 | 7000000 | 3000000 | 8000000 | 9100000 (fresh episode set; see the guard)
+#   <set>  4000000 | 5000000 | 7000000 | 3000000 | 8000000 | 9100000 | 12000000 | 12100000 (fresh episode set; see the guard)
 #          | shipped (KITE's shipped placing episodes; NH stage-1 checks only);  <row>  kite | <name> with checkpoint $PA_ROOT/ckpt/<name>.pt
 #          | bnew_tail_s0_wrist15
 # Env: PA_ROOT (closed-loop-sim root: env.sh, kite/, ckpt/), PA_OUT (output root), PA_DATA (dir with the fresh set files),
-#      BW1_JOB (selection | report | part2 | part3 | check | newhand | nhs1 | exp6; see the guard below)
+#      BW1_JOB (selection | report | part2 | part3 | check | newhand | nhs1 | exp6 | fs; see the guard below)
 set -u
 set_=$1 h=$2 row=$3 ep=$4
 # Episode-set guard (Aryan, 2026-12-01): BW1_JOB must name the job, and each job may use only its set:
@@ -17,6 +17,7 @@ set_=$1 h=$2 row=$3 ep=$4
 #   exp6 -> s8000000 with barrett / wuji / allegro, and s9100000 with wuji only (exp-6 live gate; Aryan 2026-12-01: "stop
 #   s9000000" ~23:08, so s9000000 is never used; s9100000 stopped ~23:10, then "yes generate it" ~23:50 for Wuji's second 100).
 #   nhs1 -> shipped episodes 0-5 with an external hand only (NH stage 1: F4 on eps 0-4, the F2/F3 recorded run on ep 5).
+#   (bw1-train docs/fs_finger_starts_proposal.md) fs -> s12000000 with barrett / wuji / allegro, s12100000 with wuji only.
 case "${BW1_JOB:-}:$set_" in
   selection:4000000|report:5000000|part2:7000000|part3:7000000|check:3000000) ;;
   newhand:8000000) case $h in ability|inspire|xhand|schunk|metahand|sharpa|aero|leap_i0m2r0t4g3|leap_i4m2r4t4g2|leap_i0m4r3t2g4) ;;
@@ -27,6 +28,10 @@ case "${BW1_JOB:-}:$set_" in
                      *) echo "REFUSED: BW1_JOB=exp6: s8000000 is for barrett / wuji / allegro only, not '$h'" >&2; exit 3;; esac;;
   exp6:9100000) case $h in wuji) ;;
                      *) echo "REFUSED: BW1_JOB=exp6: s9100000 is for wuji only, not '$h'" >&2; exit 3;; esac;;
+  fs:12000000) case $h in barrett|wuji|allegro) ;;
+                     *) echo "REFUSED: BW1_JOB=fs: s12000000 is for barrett / wuji / allegro only, not '$h'" >&2; exit 3;; esac;;
+  fs:12100000) case $h in wuji) ;;
+                     *) echo "REFUSED: BW1_JOB=fs: s12100000 is for wuji only, not '$h'" >&2; exit 3;; esac;;
   *) echo "REFUSED: BW1_JOB='${BW1_JOB:-}' may not use episode set s$set_" >&2; exit 3;;
 esac
 out=$PA_OUT/runs/$h/$row/$ep; [ -f $out/done ] && exit 0; mkdir -p $out
