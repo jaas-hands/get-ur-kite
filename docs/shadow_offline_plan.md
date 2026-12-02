@@ -112,4 +112,10 @@ fails; anything would require looking at stage-2 records before the readout.
   3b-2 = B4-Shadow: continue the 3b-1 head with KITE's loss on 200k records of our Shadow generator (seed 20261203),
   trunk trained, epoch chosen on a held-out 5 % of those records (never on stage-1 or stage-2 records).
   Both are scored with the same adapter on the stage-1 records (validation) and once on the stage-2 records.
+- 2026-12-02 03:45 (record of facts): cluster runs on A6000 nodes only (`-p fang,gpu`, Simon; Blackwell nodes lack pytorch3d
+  kernels). Cluster assets SHA-identical to the laptop (validation records 9e29d672…, stage-2 48de0be1…); training records
+  shadow_train_s20261203_n200000.npz 9dd41ca7…. 3b-1 smoke (2k examples, 1 epoch) ran; 3b-1 full = job 432777
+  (shadow-b0-trunk-200k). Adapter check (kite_shadow.py check, job 433218): round trip exact (0.0004 mm, 2e-6, joints 0),
+  no movement through the adapter 13.9735 = the evaluator's, recorded contacts vs KITE's own Shadow surface at the goal median
+  1.9 / q90 3.5 / max 9.3 mm. The smoke head (28.2 mm on stage-1 records) is undertrained, not a mapping error.
 
