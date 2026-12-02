@@ -48,6 +48,20 @@ genset)
   E=$ROOT G=$OUT/genset_s11000000 bash scripts/closed_loop_sim/fresh_set/gen_set.sh 11000000
   cat "$OUT/genset_s11000000/SHA256SUMS"; tail -3 "$OUT/genset_s11000000/validate_contacts.txt"
   ;;
+genset-encode)  # resume after a preemption during encoding: the remaining steps of fresh_set/gen_set.sh, same commands
+  G=$OUT/genset_s11000000; H=$ROOT/kite/experiment/data/high_level_policy
+  P=$H/100_franka_robotiq_object_suite_pick_place_high_level_fresh_s11000000.pt
+  C=$H/object_suite_main_paper_contacts_v1_fresh_s11000000.pt
+  for f in $G/collect_*.log; do grep -q '^exit=0' $f || { echo "collect not finished: $f" >&2; exit 3; }; done
+  [ "$(ls $G/collect_*.log | wc -l)" = 6 ] && grep -q '100 episodes' $G/merge.log && [ -f "$P" ] || { echo "merge not finished" >&2; exit 4; }
+  [ -e "$C" ] && { echo "refusing: contacts exist" >&2; exit 2; }
+  . "$ROOT/env.sh"; cd "$ROOT/kite"; HERE=$REPO/scripts/closed_loop_sim/fresh_set
+  PYTHONUNBUFFERED=1 python experiment/encode_contacts.py preprocess.source_pt=$P preprocess.output_path=$C hydra.run.dir=$G/hydra_encode > $G/encode.log 2>&1
+  echo exit=$? >> $G/encode.log; grep -q '^exit=0' $G/encode.log || { echo encode failed; exit 5; }
+  python -I $HERE/validate_contacts.py $C $P $H/object_suite_main_paper_contacts_v1_test.pt > $G/validate_contacts.txt 2>&1 || { echo validate failed; exit 6; }
+  ( cd $H && sha256sum $(basename $P) $(basename $C) ) > $G/SHA256SUMS
+  cd "$REPO"; echo GEN_11000000_DONE; cat $G/SHA256SUMS; tail -3 $G/validate_contacts.txt
+  ;;
 *) echo "unknown stage $STAGE"; exit 2 ;;
 esac
 echo "end=$(date -Is)"
