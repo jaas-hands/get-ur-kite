@@ -1,0 +1,122 @@
+{
+ "reference": "bnew_tail_s0",
+ "ckpts": {
+  "bnew_tail_s0": "${GETKITE_RUNS}/bnew_tail_s0/best.pt",
+  "bw1_s2_100k_raw": "${GETKITE_RUNS}/bw1_hf_s2/snap_100000_raw.pt",
+  "bw1pf_s2": "${GETKITE_RUNS}/bw1pf_s2/last.pt",
+  "bw1cl_s2": "${GETKITE_RUNS}/bw1cl_s2/last.pt",
+  "bw1_s3_100k_raw": "${GETKITE_RUNS}/bw1_hf_s3/snap_100000_raw.pt",
+  "bw1pf_s3": "${GETKITE_RUNS}/bw1pf_s3/last.pt",
+  "bw1cl_s3": "${GETKITE_RUNS}/bw1cl_s3/last.pt"
+ },
+ "hands": [
+  "ability",
+  "inspire",
+  "xhand",
+  "schunk",
+  "metahand",
+  "sharpa",
+  "aero"
+ ],
+ "corr_mm": {
+  "bnew_tail_s0": {
+   "ability": 8.042125701904297,
+   "inspire": 9.56519603729248,
+   "xhand": 9.915000915527344,
+   "schunk": 9.764150619506836,
+   "metahand": 13.190247535705566,
+   "sharpa": 9.473000526428223,
+   "aero": 8.441253662109375
+  },
+  "bw1_s2_100k_raw": {
+   "ability": 12.95816707611084,
+   "inspire": 14.821328163146973,
+   "xhand": 13.147234916687012,
+   "schunk": 13.589370727539062,
+   "metahand": 24.417091369628906,
+   "sharpa": 13.869585990905762,
+   "aero": 11.762642860412598
+  },
+  "bw1pf_s2": {
+   "ability": 10.481428146362305,
+   "inspire": 12.443451881408691,
+   "xhand": 11.270211219787598,
+   "schunk": 11.577071189880371,
+   "metahand": 18.248340606689453,
+   "sharpa": 11.478752136230469,
+   "aero": 9.987764358520508
+  },
+  "bw1cl_s2": {
+   "ability": 13.287675857543945,
+   "inspire": 15.019384384155273,
+   "xhand": 13.464873313903809,
+   "schunk": 14.115209579467773,
+   "metahand": 23.619060516357422,
+   "sharpa": 14.019206047058105,
+   "aero": 12.104555130004883
+  },
+  "bw1_s3_100k_raw": {
+   "ability": 12.359109878540039,
+   "inspire": 14.950172424316406,
+   "xhand": 13.126801490783691,
+   "schunk": 14.274603843688965,
+   "metahand": 23.27103042602539,
+   "sharpa": 13.039450645446777,
+   "aero": 11.591116905212402
+  },
+  "bw1pf_s3": {
+   "ability": 10.315220832824707,
+   "inspire": 13.556002616882324,
+   "xhand": 11.815628051757812,
+   "schunk": 12.697518348693848,
+   "metahand": 17.73072052001953,
+   "sharpa": 11.024508476257324,
+   "aero": 10.181434631347656
+  },
+  "bw1cl_s3": {
+   "ability": 12.65173625946045,
+   "inspire": 15.70701789855957,
+   "xhand": 13.680590629577637,
+   "schunk": 15.244244575500488,
+   "metahand": 23.205101013183594,
+   "sharpa": 13.361888885498047,
+   "aero": 12.068699836730957
+  },
+  "cf3e_s0": {
+   "ability": 8.294411659240723,
+   "inspire": 9.171907424926758,
+   "xhand": 9.707392692565918,
+   "schunk": 9.942594528198242,
+   "metahand": 10.335119247436523,
+   "sharpa": 9.960271835327148,
+   "aero": 8.700526237487793
+  }
+ },
+ "guard": {
+  "bw1_s2_100k_raw": {
+   "median_diff_mm": 4.396585464477539,
+   "pass": false
+  },
+  "bw1pf_s2": {
+   "median_diff_mm": 2.005751609802246,
+   "pass": false
+  },
+  "bw1cl_s2": {
+   "median_diff_mm": 4.546205520629883,
+   "pass": false
+  },
+  "bw1_s3_100k_raw": {
+   "median_diff_mm": 4.316984176635742,
+   "pass": false
+  },
+  "bw1pf_s3": {
+   "median_diff_mm": 2.27309513092041,
+   "pass": false
+  },
+  "bw1cl_s3": {
+   "median_diff_mm": 4.609610557556152,
+   "pass": false
+  }
+ },
+ "_note": "merged for NH stage-2 readout: corr_mm of checks/bw1-guards-p23/external_hands_guard.json + cf3e_s0 from the cf3e offline guard (same evaluator; bnew_tail_s0 in both)"
+}
