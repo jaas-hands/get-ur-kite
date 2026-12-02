@@ -36,6 +36,24 @@ import mujoco
 m = mujoco.MjModel.from_xml_string('<mujoco><worldbody><geom size=\'.1\'/></worldbody></mujoco>')
 r = mujoco.Renderer(m, 64, 64); d = mujoco.MjData(m); mujoco.mj_forward(m, d); r.update_scene(d); r.render(); r.close()
 print('render ok')" || { echo "No offscreen rendering with MUJOCO_GL=$MUJOCO_GL on $(hostname -s): use a GPU node (--gres=gpu:1) or install OSMesa (conda install -c conda-forge mesalib)"; exit 3; }
+# A GPU node can have a card our torch build has no kernels for (e.g. TITAN Xp, sm_61): torch.cuda.is_available()
+# is still True and the run dies at the first kernel. Run one; on failure resubmit this job (same array index,
+# partition, time, GPU request) with this node excluded. Excluded nodes accumulate in GETKITE_EXCLUDE.
+if nvidia-smi -L >/dev/null 2>&1; then
+  nvidia-smi --query-gpu=name,compute_cap,memory.total --format=csv,noheader || true
+  if ! "$GETKITE_PY" -c "import torch; print('cuda kernel ok', float(torch.ones(8, device='cuda').norm()), torch.cuda.get_device_name(0))"; then
+    host=$(hostname -s)
+    orig=$(scontrol show job "${SLURM_JOB_ID:-0}" 2>/dev/null | grep -o 'ExcNodeList=[^ ]*' | cut -d= -f2 || true); [ "$orig" = "(null)" ] && orig=""
+    excl=$(echo "${GETKITE_EXCLUDE:-},${orig},${host}" | tr ',' '\n' | grep -v '^$' | sort -u | paste -sd,)
+    tl=$(scontrol show job "${SLURM_JOB_ID:-0}" 2>/dev/null | grep -o 'TimeLimit=[^ ]*' | cut -d= -f2 || true)
+    part=$(scontrol show job "${SLURM_JOB_ID:-0}" 2>/dev/null | grep -o ' Partition=[^ ]*' | cut -d= -f2 || true)
+    arr=${SLURM_ARRAY_TASK_ID:+--array=$SLURM_ARRAY_TASK_ID}
+    echo "GPU on $host unusable with this torch; resubmitting with --exclude=$excl"
+    GETKITE_EXCLUDE=$excl sbatch --export=ALL --exclude="$excl" --gres=gpu:1 ${tl:+-t "$tl"} ${part:+-p "$part"} $arr \
+      -J "$SLURM_JOB_NAME" slurm/task_policy.sbatch "$STAGE" "$@"
+    exit 0
+  fi
+fi
 DEVICE=$("$GETKITE_PY" -c "import torch; print('cuda' if torch.cuda.is_available() else 'cpu')")
 
 case $STAGE in
