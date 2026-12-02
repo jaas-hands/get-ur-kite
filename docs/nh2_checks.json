@@ -1,0 +1,62 @@
+{
+ "inspire": {
+  "F1": true,
+  "F2_max_m": 7.496492326897197e-08,
+  "F2": true,
+  "F3": true,
+  "F4_finished": 40,
+  "F4": true,
+  "lift_info": 22,
+  "success_info": 22,
+  "problems": {},
+  "pass": true
+ },
+ "aero": {
+  "F1": true,
+  "F2_max_m": 7.426180276270955e-08,
+  "F2": true,
+  "F3": true,
+  "F4_finished": 40,
+  "F4": true,
+  "lift_info": 18,
+  "success_info": 8,
+  "problems": {},
+  "pass": true
+ },
+ "sharpa": {
+  "F1": true,
+  "F2_max_m": 7.552578684677513e-08,
+  "F2": true,
+  "F3": true,
+  "F4_finished": 40,
+  "F4": true,
+  "lift_info": 6,
+  "success_info": 1,
+  "problems": {},
+  "pass": true
+ },
+ "metahand": {
+  "F1": true,
+  "F2_max_m": 5.146533010869092e-08,
+  "F2": true,
+  "F3": true,
+  "F4_finished": 40,
+  "F4": true,
+  "lift_info": 3,
+  "success_info": 2,
+  "problems": {},
+  "pass": true
+ },
+ "schunk": {
+  "F1": true,
+  "F2_max_m": 5.0797703876614975e-08,
+  "F2": true,
+  "F3": true,
+  "F4_finished": 40,
+  "F4": true,
+  "lift_info": 4,
+  "success_info": 4,
+  "problems": {},
+  "pass": true
+ }
+}

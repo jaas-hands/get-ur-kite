@@ -90,4 +90,7 @@ own hands on the same episodes?
   scores json equal after normalising the output path (f0_compare.py normalises only /nh/f0/ paths; ours are /nh2/f0/).
   apply_kite_patch.sh with Aryan's files: NH_KITE_READY (459 files + 7 artifacts). Next: F1-F4 on the 5 hands with NH2's 8
   rows on shipped eps 0-5 (job nhs1), reported by scripts/eval_new_models/nh2_checks_report.py.
+- 2026-12-02 16:20 (record of facts): F1-F4 on the laptop sim root with NH2's 8 rows, shipped eps 0-5 only (job nhs1):
+  all 5 hands pass (F2 max 5.1e-8 to 7.6e-8 m; F3 passed; F4 40 / 40 finished each). docs/nh2_checks.json. F2/F3 use
+  Aryan's adapters (nh_inputs/external), as his handover says.
 
