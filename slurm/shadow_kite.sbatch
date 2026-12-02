@@ -48,9 +48,10 @@ eval)
 b3)  # 3c: B3-Shadow, N = 1000 / 4000 / 16000 in one job (LEAP's B3 recipe), from the 3b-1 checkpoint
   CK=$1; shift
   getkite_require_cuda slurm/shadow_kite.sbatch b3 "$CK" "$@"
-  for N in 1000 4000 16000; do
-    [ -f "$OUT/b3/b3_${N}.json" ] && { echo "== B3 train=$N done, skipped"; continue; }
-    "$GETKITE_PY" -u scripts/eval_new_models/kite_shadow.py b3 "$CK" --train $N --out "$OUT/b3" "$@"
+  B3OUT=${B3_OUT:-$OUT/b3}  # B3_N / B3_OUT / B3_MINUTES: one N per job (parallel jobs), or a smoke test elsewhere
+  for N in ${B3_N:-1000 4000 16000}; do
+    [ -f "$B3OUT/b3_${N}.json" ] && { echo "== B3 train=$N done, skipped"; continue; }
+    "$GETKITE_PY" -u scripts/eval_new_models/kite_shadow.py b3 "$CK" --train $N --out "$B3OUT" --minutes "${B3_MINUTES:-40}" "$@"
   done
   ;;
 check)
