@@ -449,3 +449,16 @@ decide which seeds come here. Our side runs only the live gate as she specified,
     list (inert: the guard refuses them; the pushed code and the patch-v2 commits stay as history; nothing runs them).
   - Queue: NH stage 2 (running) -> exp-6 s8000000 -> exp-6 Wuji s9100000 -> exp-6 readout -> probe B -> FS CPU tests (a)-(e)
     -> exp-6 new-hand addendum.
+
+- 2026-12-02 ~04:20 UTC, NH STAGE 2 RESULT (s8000000; readout bw1/readout.py newhand at ebebaa0, as fixed; report:
+  checks/nh-stage2/NH.md / .json / _per_run.csv; offline link: checks/nh-stage2/offline_merged.json = the p23 guard's corr_mm +
+  cf3e_s0 from the cf3e offline guard, bnew_tail_s0 equal in both to 1e-6).
+  - Runs: 3500 / 3500 done rc=0 (box i-00316c9c265a159ff Spot-reclaimed ~03:30 at ~2049; resumed on i-0c0b0c30cf09bd530 from
+    the same commit, done runs restored and skipped). 1 crash, listed and left out of every test: metahand
+    bnew_tail_s0_wrist15 ep 15 (its rollout_trace / j1_actions were never synced: written as the first box was reclaimed;
+    its done file had synced, so the resumed box skipped it). Not rerun.
+  - P1 (BW-1 s2+s3 vs bnew_tail_s0, 1000 pairs): 283 vs 262, n10 / n01 164 / 143, p 0.2536 (Holm 0.2536).
+  - P2 (PF s2+s3 vs BW-1 s2+s3, 1000 pairs): 319 vs 283, n10 / n01 160 / 124, p 0.03763 (Holm 0.07525).
+  - No FLOOR hand. Secondary / mechanism tables and the exploratory Spearman link (pooled rho 0.255, p 0.174) in the report.
+  - FS wide-share rule (bw1-train docs/fs_finger_starts_proposal.md): P1 does NOT show BW-1 significantly worse -> F30 is not
+    added.
