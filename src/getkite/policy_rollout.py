@@ -83,7 +83,11 @@ def hydra_overrides(*, task, hand, seed, out, count=None, start_index=None, indi
           f"policy_eval.save_results_npz={Path(out).resolve() / 'results.npz'}",
           # The decoder swap lives in this process; worker processes would not see it.
           "policy_eval.parallel.num_workers=1",
-          "policy_eval.render=false"]
+          "policy_eval.render=false",
+          # An episode that raises (e.g. the object's point cloud goes empty because the hand pushed it out of view or
+          # covers it) counts as a failure and is listed in error_indices, as in KITE's evaluator with this option;
+          # without it one such episode aborts the whole chunk.
+          "policy_eval.continue_on_error=true"]
     if count is not None:
         ov.append(f"policy_eval.count={int(count)}")
     if start_index is not None:
@@ -175,6 +179,12 @@ def summarize(path) -> dict:
         if succ_key is not None:
             s = np.asarray(z[succ_key]).astype(bool).reshape(-1)
             summary.update(episodes=int(s.size), successes=int(s.sum()), success_key=succ_key)
+        if "error_indices" in z:
+            summary["errors"] = int(np.asarray(z["error_indices"]).size)
+            if summary["errors"]:
+                summary["error_episode_ids"] = np.asarray(z["error_indices"]).reshape(-1).tolist()
+                msgs = [str(m) for m in np.asarray(z["error_messages"]).reshape(-1) if str(m)] if "error_messages" in z else []
+                summary["error_messages"] = sorted(set(m[:200] for m in msgs))
         for k in ("source_indices", "source_index"):
             if k in z:
                 summary["episode_ids"] = np.asarray(z[k]).reshape(-1).tolist()

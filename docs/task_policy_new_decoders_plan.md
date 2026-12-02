@@ -52,3 +52,13 @@ Results are written to the cluster's run folder and the team-only page, not to t
 - B-new + tail s0 loads in the adapter on Barrett (FK guard passes) and runs 120 steps.
 - Wuji: KITE's decoder and CF-3e both run episode 0 through the policy; the adapter's FK guard passes against KITE's
   Wuji model (7e-8 m), 120 decoder calls.
+
+## Amendment, Dec 2 18:40 (during the runs, before any row was complete)
+
+One Wuji chunk stopped when KITE's evaluator found the object's live point cloud empty at step ~90 of an episode (the
+hand's own points are removed, so this happens when the object leaves the camera's view or is fully covered by the
+hand). By default KITE's evaluator aborts the whole chunk. From now on every run passes KITE's own option
+`policy_eval.continue_on_error=true`: such an episode counts as a failure and is listed in `error_indices`. This applies
+to all rows (KITE's included) and changes no finished chunk (the option only acts when an episode raises). Each run's
+summary reports the number of error episodes and their messages, and the readout lists them per row; an error other
+than this point-cloud check is treated as an infrastructure fault and rerun, not counted.
