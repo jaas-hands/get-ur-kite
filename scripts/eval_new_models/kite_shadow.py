@@ -236,6 +236,68 @@ def cmd_train(a):
                     "gen": g.get_state(), "hist": hist, "best": best}, rpath)
 
 
+# ------------------------------------------------------------------------------------------------ B3 (3c)
+CHECKPOINTS_S = (0, 15, 30, 60, 120, 300, 600, 1200, 2400)  # = scripts/finetune_kite_head.py
+
+
+def cmd_b3(a):
+    """3c = B3-Shadow, LEAP's B3 recipe (scripts/finetune_kite_head.py): per-hand parameters only, lr 1e-5, batch 128, one
+    fixed KITE-noise start per record, the first N records of the B4 training part, evaluated at CHECKPOINTS_S seconds of
+    training (up to --minutes), checkpoint chosen on 500 records of the B4 held-out part; the chosen head is saved."""
+    import copy
+    dev = torch.device(a.device)
+    cfg, noise, bank = _setup(dev)
+    _, AD = _shadow()
+    sk = ShadowKite(a.checkpoint, dev); sk.bind(bank.descs[0].coords)
+    allrec = _records(bank, AD / f"shadow_train_s{TRAIN_SEED}_n{a.n}.npz", dev)
+    perm = torch.randperm(len(allrec), generator=torch.Generator().manual_seed(0)).to(dev)  # same split as cmd_train
+    nv = int(len(allrec) * VAL_FRAC)
+    val, train = allrec.index(perm[:a.val]), allrec.index(perm[nv:nv + a.train])
+    vsg = _sg(bank, val, 777, noise, 1.0, dev)
+    tsg = _sg(bank, train, 778, noise, 1.0, dev)
+    head = sk.kh.head
+    spec = importlib.util.spec_from_file_location("ft", REPO / "scripts/finetune_kite_head.py")
+    ft = importlib.util.module_from_spec(spec); spec.loader.exec_module(ft)
+    for name, p in head.named_parameters():
+        p.requires_grad_(name.split(".")[0] not in set(ft.SHARED))
+    params = [p for p in head.parameters() if p.requires_grad]
+    opt = torch.optim.AdamW(params, lr=a.lr, weight_decay=1e-6)
+    parts = [sk.kite_batch(train, tsg, torch.arange(b, min(b + 1024, a.train), device=dev)) for b in range(0, a.train, 1024)]
+    full = {k: (torch.cat([p[k] for p in parts]) if torch.is_tensor(parts[0][k]) else parts[0][k]) for k in parts[0]}
+    g = torch.Generator().manual_seed(0)
+    width = bank.coord_valid.shape[1]
+
+    def evaluate():
+        head.eval(); m = _score(bank, val, vsg, sk.predict(val, vsg, width)); head.train()
+        return {k: float(np.mean(m[k])) for k in ("corr_mm", "corr_success", "wrist_mm")}
+
+    curve = [{"seconds": 0.0, "steps": 0, **evaluate()}]
+    best = (curve[0]["corr_mm"], copy.deepcopy(head.state_dict()), 0)
+    print(f"[B3-Shadow] train={a.train}: start {curve[0]['corr_mm']:.2f} mm on {a.val} val records", flush=True)
+    head.train(); t_train, steps, nxt = 0.0, 0, 1
+    while t_train < a.minutes * 60 and nxt < len(CHECKPOINTS_S):
+        t0 = time.time()
+        sel = torch.randint(0, a.train, (a.batch_size,), generator=g).to(dev)
+        b = {k: (v[sel] if torch.is_tensor(v) and v.shape[0] == a.train else v) for k, v in full.items()}
+        loss, _ = head.compute_loss(b)
+        opt.zero_grad(set_to_none=True); loss.backward(); torch.nn.utils.clip_grad_norm_(params, 1.0); opt.step()
+        if dev.type == "cuda":
+            torch.cuda.synchronize()
+        t_train += time.time() - t0; steps += 1
+        if t_train >= CHECKPOINTS_S[nxt]:
+            curve.append({"seconds": round(t_train, 1), "steps": steps, "loss": float(loss.detach()), **evaluate()})
+            c = curve[-1]
+            print(f"  {c['seconds']:7.1f} s {steps:6d} steps val {c['corr_mm']:.2f} mm {100 * c['corr_success']:.1f}%", flush=True)
+            if c["corr_mm"] < best[0]:
+                best = (c["corr_mm"], copy.deepcopy(head.state_dict()), len(curve) - 1)
+            nxt += 1
+    out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    torch.save({"head": {k: v.detach().cpu() for k, v in best[1].items()}, "selected": curve[best[2]], "args": vars(a)},
+               out / f"b3_{a.train}_head.pt")
+    (out / f"b3_{a.train}.json").write_text(json.dumps({"args": vars(a), "curve": curve, "selected": curve[best[2]]}, indent=1))
+    print(f"[B3-Shadow] train={a.train}: selected at {curve[best[2]]['seconds']} s, val {best[0]:.2f} mm", flush=True)
+
+
 # ------------------------------------------------------------------------------------------------ check
 @torch.no_grad()
 def cmd_check(a):
@@ -294,6 +356,11 @@ def main():
     t.add_argument("--batch-size", type=int, default=128); t.add_argument("--lr", type=float, default=1e-4)
     t.add_argument("--warmup", type=int, default=500); t.add_argument("--normal-noise", type=float, default=0.1)
     t.add_argument("--trunk", action="store_true"); t.add_argument("--device", default="cuda")
+    b3 = sp.add_parser("b3"); b3.add_argument("checkpoint"); b3.add_argument("--out", required=True)
+    b3.add_argument("--train", type=int, required=True); b3.add_argument("--val", type=int, default=500)
+    b3.add_argument("--n", type=int, default=200000); b3.add_argument("--minutes", type=float, default=40.0)
+    b3.add_argument("--lr", type=float, default=1e-5); b3.add_argument("--batch-size", type=int, default=128)
+    b3.add_argument("--device", default="cuda")
     c = sp.add_parser("check"); c.add_argument("checkpoint"); c.add_argument("--pool", default=None); c.add_argument("--device", default="cuda")
     e = sp.add_parser("eval"); e.add_argument("checkpoint"); e.add_argument("--head"); e.add_argument("--name", required=True)
     e.add_argument("--pool", default=None); e.add_argument("--out", required=True)
@@ -302,7 +369,7 @@ def main():
     a = ap.parse_args()
     if a.cmd in ("eval", "check") and a.pool is None:
         a.pool = str(_shadow()[1] / "shadow_eval.npz")
-    {"gen": cmd_gen, "train": cmd_train, "eval": cmd_eval, "check": cmd_check}[a.cmd](a)
+    {"gen": cmd_gen, "train": cmd_train, "eval": cmd_eval, "check": cmd_check, "b3": cmd_b3}[a.cmd](a)
 
 
 if __name__ == "__main__":

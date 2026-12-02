@@ -45,6 +45,14 @@ eval)
   "$GETKITE_PY" -u scripts/eval_new_models/kite_shadow.py eval "$CK" ${HEAD:+--head "$HEAD"} --name "$NAME" \
     --out "$OUT/eval/${NAME}_stage1.json"
   ;;
+b3)  # 3c: B3-Shadow, N = 1000 / 4000 / 16000 in one job (LEAP's B3 recipe), from the 3b-1 checkpoint
+  CK=$1; shift
+  getkite_require_cuda slurm/shadow_kite.sbatch b3 "$CK" "$@"
+  for N in 1000 4000 16000; do
+    [ -f "$OUT/b3/b3_${N}.json" ] && { echo "== B3 train=$N done, skipped"; continue; }
+    "$GETKITE_PY" -u scripts/eval_new_models/kite_shadow.py b3 "$CK" --train $N --out "$OUT/b3" "$@"
+  done
+  ;;
 check)
   getkite_require_cuda slurm/shadow_kite.sbatch check "$@"
   "$GETKITE_PY" -u scripts/eval_new_models/kite_shadow.py check "$1"
