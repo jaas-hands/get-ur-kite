@@ -505,3 +505,9 @@ decide which seeds come here. Our side runs only the live gate as she specified,
   - Open vs control, pooled over the 5 hands: s0 132 vs 132 (p 1), s1 123 vs 133 (p 0.39), s2 122 vs 126 (p 0.78); no hand
     differs at p < 0.05 in any seed. Pooled over seeds and hands: 377 vs 391, p 0.49.
   - Vs bnew_tail_s0 (131 / 500), pooled over hands: every e6 row within 122-133, all p >= 0.51.
+- 2026-12-02 ~18:25 UTC, CORRECTION (precision only; no run or result changes) to the stage-1 note "Sharpa's KITE artifact is
+  NOT reproducible across machines: 21 / 4096 template points": measured field by field (local build sha256 fcea1892... vs
+  the pinned box build 12e2b499...), 7 / 4096 template points flip link assignment (right_thumb_MC -> right_thumb_MCP_VL),
+  so their local points / normals differ (21 values each); the expansion bank differs in 2729 / 4096 rows (points) and
+  2687 (normals); template / graph points and normals in world frame, graph neighbours and union mesh are identical. The
+  box-built set stays pinned (newhand/kite_artifacts.json).
