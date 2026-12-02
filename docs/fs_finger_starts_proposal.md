@@ -382,3 +382,4 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
   Spot (retry ~1 h; resume after the 3rd loss; the 4th loss stops Spot). If Spot stops, s8000000 continues On-Demand for the
   remaining runs (done files kept, unsynced runs redone as a crash resume) once the s91 box is gone (16-vCPU On-Demand
   quota). Never two boxes on one task. On-Demand launcher: a copy of bw1/launch_sims.sh without the Spot market option.
+- 2026-12-02 ~16:10 UTC (Aryan, relayed by the coordinator): exploratory per-episode look + example videos for Aryan from synced runs; no effect on the run or readout.
