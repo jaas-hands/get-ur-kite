@@ -254,3 +254,49 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
       treated as (b) / (d) / (e));
     - (a) fails -> the runs CONTINUE and it is reported: fresh controls would then be needed (a separate decision).
     - (b) already PASSED (local, 8b0bd9d's code; Allegro / Barrett bit-equal to KITE's sample_random_q).
+
+- 2026-12-02 ~04:07-04:13 UTC, FS v2 GO (relayed by the coordinator), logged before any FS v2 run. THE HOLD IS LIFTED for
+  fs2_hf, fs2_hf_s1, fs2_hf_s2 ONLY.
+  - Anushka: "Go, but stop the runs if the KITE-draw test fails as well". Her full conditions, her words "Yes, with
+    conditions", as relayed:
+    1. KITE-draw test = (b) is a STOP test, with (d) and (e). (b) already passed locally (bit-equal) - recorded above.
+    2. (a) failing -> runs continue, and fresh controls are ADDED (a separate step).
+    3. Report as soon as available: pass / fail per port test, the launch commit, config sha256 per run, and each run's start
+       time (UTC). It all goes to her side.
+    4. Slim 25k snapshot (sha256) to her side as soon as it exists, then 50k and final 100k raw.
+    5. Nothing goes live without her OK after her settle check on the finals. Live is report-only, pooled main plus per seed
+       (episode sets: see the readout change below).
+    6. Everything else as accepted. F30 only if the NH P1 triggers it + Aryan's OK.
+  - Aryan: "compute OK for 3 runs" (above).
+  - STOP LIST (runs in parallel with training): (b) KITE draw, (c) weights (ours, as logged ~04:05), (d) resume, (e) joints /
+    limits / share -> STOP ALL FS runs immediately and report. (a) -> runs continue, reported; fresh controls added separately.
+  - Aryan's stop-rule addition, his words: "the stop tests add a condition to fix the setup and run again until the setup is
+    fixed". Procedure, as relayed: (1) stop all FS runs immediately; (2) diagnose, then fix the setup or code with the
+    smallest change, the design fixed (no change to the share, weights, targets or recipe; a fix may only make the code do
+    what the plan says); (3) rerun ALL port tests (a)-(e) on the fixed commit; (4) if all stop tests pass, relaunch the FS runs
+    FROM SCRATCH (step 0) from the pushed fixed commit, never resuming from checkpoints trained on the buggy code (kept as
+    history only); (5) report each round: failure, fix diff, new commit, test results, relaunch time (to Aryan and Anushka's
+    side); every fix is a bundle verified and pushed by the coordinator before the relaunch; (6) repeat until the setup
+    passes, cap 3 fix rounds, then stop and wait for Aryan; (7) a failure that cannot be fixed without changing the design:
+    stop and ask, no fix. (a) failing is unchanged.
+  - Anushka accepts the fix-and-relaunch rule with no pre-review, her words: "No, relaunch and report". Per round, at the
+    relaunch: the fix diff, the new commit and the per-test (a)-(e) results go to her side, which reviews the diff at once; if
+    they flag it as more than a bug fix, that round stops and comes to both sides. A design change always stops and comes to
+    both sides. Cap of 3 rounds unchanged.
+  - NH stage-2 P1 (reported ~04:20; extender docs/newhand_live_proposal.md): BW-1 not significantly worse (p 0.254) -> F30 is
+    NOT triggered.
+
+- 2026-12-02 ~04:13 UTC, FS v2 LIVE READOUT CHANGE (Aryan's proposal; Anushka: "Accept, with the flag"), logged before any FS
+  live run; training is unaffected. It replaces the s12000000 / s12100000 readout above:
+  1. The live readout uses s8000000 (+ s9100000 for Wuji: 200) on ALL hands: Barrett / Wuji / Allegro + the 5 NH hands
+     (inspire, aero, sharpa, metahand, schunk). s12000000 / s12100000 are NOT generated.
+  2. Guard (extender bw1/one.sh): fs -> s8000000 (barrett / wuji / allegro + inspire / aero / sharpa / metahand / schunk) and
+     s9100000 (wuji only); the fs -> s12 cases removed; the fs row restriction kept, updated to the rows below.
+  3. Rows run: FS v2 s0-s2 on all 8 hands; BW-1 100k raw s0-s2 wherever missing on s8000000 (paired controls; NH stage 2 has
+     bw1_s2 / s3 on the NH hands); CF-3e s0 on B / W / A if missing. Everything else is REUSED from the exp-6 and NH stage-2
+     runs (same episodes, same checkpoint sha256, verified when assembling).
+  4. Readout: pooled main, paired by episode, per seed alongside; mechanism table; report only.
+  5. Live only after Anushka's OK following her settle check on the finals.
+  6. FLAG (hers): if the 30 % wide arm ever runs, its design depends on the NH readout on s8000000; its s8000000 rows are marked
+     "design informed by this set" and no claim about it is based on s8000000.
+  7. Final-claim rule unchanged: one never-generated set, scored once at the end.
