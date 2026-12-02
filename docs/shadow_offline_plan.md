@@ -86,4 +86,8 @@ fails; anything would require looking at stage-2 records before the readout.
 
 ## Amendment log
 
-(none)
+- 2026-12-02 02:30 (Simon decided; no Shadow result read): stage 0 rebuilt URDF (68601abd…) and template (02b40c19…) match;
+  `shadow_eval.npz` does not (rebuilt 9e29d672…, recorded 28851a06…). Rebuilds are byte-identical to each other; the generator
+  script changed after the CF-3e benchmark (07ef0fe2… now vs 83aa8083… recorded; that version is in no branch). New gate for
+  the records: CF-3e s0 / s1 / s2 reproduce the benchmark's Shadow corr_mm 7.92 / 8.35 / 8.74 (metrics.json, 4 decimals) to
+  < 0.01 mm. If not, stop again. Stage 1 runs the three CF-3e rows first and reads only them before the other rows.
