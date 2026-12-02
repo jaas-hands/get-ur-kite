@@ -41,7 +41,67 @@ J1_DEFAULTS = dict(contact_weight=1.0, contacts_lr=1e-3, contacts_grad_clip=1.0,
                    cl_rot_cap_deg=5.0, cl_ctrl_fingers=(0.20, 0.45), cl_goal_xyz_mm=9.0, cl_goal_rot_deg=3.0,
                    cl_phase_probs=(0.3, 0.2, 0.5), cl_weight=1.0,
                    # BW-1 part 3 PF (docs/bw1_part3_proposal.md): CF-3h tail starts ported from extender (ba7bafe, 07952d5)
-                   start_tail_frac=None, start_tail_max_mult=8.0, start_tail_weight="inv_mult2")
+                   start_tail_frac=None, start_tail_max_mult=8.0, start_tail_weight="inv_mult2",
+                   # FS finger starts (docs/fs_finger_starts_proposal.md), off by default (start_open_frac 0 -> no draw).
+                   # Her keys and defaults verbatim from Anushka's 4f74016; ours: the symmetric half of the finger-start mask.
+                   start_open_frac=0.0, start_open_max=0.5, start_open_flat_prob=0.5, start_open_weight="inv_mult",
+                   start_open_sym_share=0.0, start_open_sym_lo=-0.10, start_open_sym_hi=0.25)
+
+
+# Verbatim from Anushka's 4f74016 (as relayed 2026-12-01 ~23:55 UTC); FS draws it from its own generator (see the loop).
+def open_fingers(bank, rec, sg, gen, frac, fmax, flat_prob):
+    dev, N = sg.qc1.device, len(rec)
+    r = rec.r
+    cl, cu = bank.coords_of(r, bank.lower[r]), bank.coords_of(r, bank.upper[r])
+    act = rec.active & bank.coord_valid[r]
+    opened = (torch.rand(N, generator=gen) < frac).to(dev)
+    f = (torch.rand(N, generator=gen) * fmax).to(dev)
+    flat = (torch.rand(N, generator=gen) < flat_prob).to(dev)
+    u = torch.rand(sg.qc1.shape, generator=gen).to(dev)
+    target = torch.where(flat[:, None], torch.zeros_like(sg.qc1).clamp(cl, cu), cl + u * (cu - cl))
+    q1 = sg.qc1 + f[:, None] * (target - sg.qc1)
+    q1 = torch.where(act & opened[:, None], torch.minimum(torch.maximum(q1, cl), cu), sg.qc1)
+    sg = type(sg)(**{**{k: getattr(sg, k) for k in sg.__dataclass_fields__}, "qc1": q1})
+    return sg, opened, act
+
+
+def draw_finger_sym(bank, rec, q1, gen, lo, hi):
+    """FS symmetric finger starts (ours; docs/fs_finger_starts_proposal.md): per active joint j (rec.active & valid, as
+    open_fingers), independently, d_j ~ U[lo, hi]; s_j = sign(q_flat_j - q1_j), q_flat = 0 clamped to the limits (s_j = 0
+    when |q_flat_j - q1_j| < 1e-6); q1_j <- clamp(q1_j + s_j d_j (upper_j - lower_j)). q1 = the start as drawn before the
+    finger start. -> (new q1 for every example, d (B, J); inactive joints keep q1 and d = 0)."""
+    r = rec.r
+    cl, cu = bank.coords_of(r, bank.lower[r]), bank.coords_of(r, bank.upper[r])
+    act = rec.active & bank.coord_valid[r]
+    d = (lo + (hi - lo) * torch.rand(q1.shape, generator=gen)).to(q1)
+    diff = torch.zeros_like(q1).clamp(cl, cu) - q1
+    s = torch.where(diff.abs() < 1e-6, torch.zeros_like(diff), torch.sign(diff))
+    new = torch.where(act, torch.minimum(torch.maximum(q1 + s * d * (cu - cl), cl), cu), q1)
+    return new, torch.where(act, d, torch.zeros_like(d))
+
+
+def fs_finger_starts(bank, rb, sg, cfg, noise, step, dev):
+    """FS finger starts for one batch (docs/fs_finger_starts_proposal.md): one mask at start_open_frac drawn by Anushka's
+    open_fingers (4f74016), a further draw sends start_open_sym_share of it to the symmetric rule instead (from the start
+    as drawn before the finger start), then her joint weight on the final finger starts (m = RMS offset from the goal in
+    joint_frac x range units over the active joints, >= 1; 1/m or 1/m^2; 1 on other examples). All draws from a generator
+    seeded seed + 3000 + step. -> (StartGoal, finger-start mask, symmetric mask or None, w_j or None)."""
+    fgen = torch.Generator().manual_seed(cfg["seed"] + 3000 + step)
+    q1_pre = sg.qc1
+    sg, opened, act = open_fingers(bank, rb, sg, fgen, float(cfg["start_open_frac"]), float(cfg["start_open_max"]),
+                                   float(cfg["start_open_flat_prob"]))
+    sym = None
+    if float(cfg.get("start_open_sym_share") or 0.0) > 0:  # split the one finger-start mask: this share gets the symmetric start
+        sym = (torch.rand(len(rb.r), generator=fgen) < float(cfg["start_open_sym_share"])).to(dev) & opened
+        q_sym, _ = draw_finger_sym(bank, rb, q1_pre, fgen, float(cfg["start_open_sym_lo"]), float(cfg["start_open_sym_hi"]))
+        sg = type(sg)(**{**{k: getattr(sg, k) for k in sg.__dataclass_fields__}, "qc1": torch.where(sym[:, None], q_sym, sg.qc1)})
+    w_j = None
+    if cfg["start_open_weight"] != "none":  # as 4f74016 (her m), on the final finger start of both halves
+        crng = bank.coords_of(rb.r, bank.range[rb.r]).clamp_min(1e-6)
+        dj = ((sg.qc1 - sg.qcg) / (noise["joint_frac"] * crng)) * act
+        mj = (dj.pow(2).sum(1) / act.sum(1).clamp_min(1)).sqrt().clamp_min(1.0)
+        w_j = torch.where(opened, 1.0 / mj ** (2 if cfg["start_open_weight"] == "inv_mult2" else 1), torch.ones_like(mj))
+    return sg, opened, sym, w_j
 
 
 # Ported verbatim from extender-getting-kite-universal (373f97e; introduced in ba7bafe) for BW-1 part 3.
@@ -563,6 +623,14 @@ def main():
     t_last, n_last = time.time(), 0
     model.train()
     tail_frac = float(cfg.get("start_tail_frac") or 0.0)  # BW-1 part 3; 0 / None = off (draw_start as before)
+    open_frac = float(cfg.get("start_open_frac") or 0.0)  # FS finger starts (4f74016 setup; her unroll_k -> our cl_unroll_k)
+    sym_share = float(cfg.get("start_open_sym_share") or 0.0)
+    if open_frac:
+        assert 0 < open_frac < 1 and 0 < float(cfg["start_open_max"]) <= 1 and cfg["start_open_weight"] in ("inv_mult", "inv_mult2", "none")
+        assert int(cfg.get("cl_unroll_k") or 1) == 1
+        assert 0 <= sym_share <= 1 and float(cfg["start_open_sym_lo"]) < 0 < float(cfg["start_open_sym_hi"])
+        print(f"FS finger starts: {open_frac} of examples (her open_fingers), {sym_share} of those symmetric "
+              f"(d ~ U[{cfg['start_open_sym_lo']}, {cfg['start_open_sym_hi']}] x range); joint weight {cfg['start_open_weight']}", flush=True)
     if tail_frac:
         assert cfg["start_wide_frac"] == 0 and K_cl == 1 and teachers is None, "PF: tail starts only (no wide mix, unroll or teachers)"
         assert 0 < tail_frac < 1 and float(cfg["start_tail_max_mult"]) > 1 and cfg["start_tail_weight"] in ("inv_mult2", "inv_mult", "none")
@@ -582,6 +650,10 @@ def main():
             wide = (torch.rand(len(rb.r), generator=sgen) < cfg["start_wide_frac"]).to(dev)
             sg = type(sg)(**{f_: torch.where(wide.view(-1, *([1] * (getattr(sg, f_).dim() - 1))), getattr(sgw, f_), getattr(sg, f_))
                              for f_ in sg.__dataclass_fields__})
+        w_j, fs_mask, fs_sym_mask = None, None, None
+        if open_frac:  # FS finger starts (4f74016 + our symmetric half), after the tail / wide blocks; own generator
+            sg, fs_mask, fs_sym_mask, w_j = fs_finger_starts(bank, rb, sg, cfg, noise, step, dev)
+            wide = fs_mask if wide is None else (wide | fs_mask)  # as 4f74016: GT in the teacher term (no effect without teachers)
         z = psi(rb.c_pos, jitter_normals(rb.c_normal, cfg["normal_noise_rad"], sgen), rb.c_valid)
         r_tr = rb.r
         sg_nat, Qb = sg, None
@@ -609,14 +681,20 @@ def main():
             w_ex = 1.0 / mult ** 2
         elif tail_frac and cfg["start_tail_weight"] == "inv_mult":
             w_ex = 1.0 / mult
-        lm, lr_, lj_ = residual_loss(out_m, tr_root, tr_j, bank_tr.coord_valid[r_tr], fam_tr[r_tr], len(families), w_ex)
+        lm, lr_, lj_ = residual_loss(out_m, tr_root, tr_j, bank_tr.coord_valid[r_tr], fam_tr[r_tr], len(families), w_ex, w_j)
+        fs_log = {}
+        if fs_mask is not None:  # FS: the finger-start examples' (weighted) loss, logged separately
+            wj_ = w_j if w_j is not None else torch.ones_like(lj_)
+            n_sym = float(fs_sym_mask.sum()) if fs_sym_mask is not None else 0.0
+            fs_log = {"train/fs_n": float(fs_mask.sum()), "train/fs_open_n": float(fs_mask.sum()) - n_sym, "train/fs_sym_n": n_sym,
+                      "train/fs": float((lr_ + lj_ * wj_)[fs_mask].mean()) if fs_mask.any() else float("nan")}
         lm_gt = lm_t = None
         if teachers is not None:
             td_root, td_j = distill_targets(teachers, bank, bank_tr, rb.r, r_tr, sg_nat, sg, Qb if canon else None, z, mc, tmatch, tassign,
                                             trec[idx] if trec is not None else None)
             if wide is not None:  # wide starts: teachers were trained near the goal only -> ground-truth targets there
                 td_root = torch.where(wide[:, None], tr_root, td_root); td_j = torch.where(wide[:, None], tr_j, td_j)
-            lm_t, _, _ = residual_loss(out_m, td_root, td_j, bank_tr.coord_valid[r_tr], fam_tr[r_tr], len(families))
+            lm_t, _, _ = residual_loss(out_m, td_root, td_j, bank_tr.coord_valid[r_tr], fam_tr[r_tr], len(families), w_ex, w_j)  # as 4f74016
             lm_gt = lm
             lm = (1 - alpha) * lm_gt + alpha * lm_t
         cl_log = {}
@@ -668,7 +746,7 @@ def main():
         if log_now:
             v = out_m["contact_valid"]
             row = {"step": step, "lr": sched.get_last_lr()[0], "lr_contacts": sched.get_last_lr()[1], "train/loss": loss.item(),
-                   "train/motion": lm.item(), **cl_log, **({"train/tail_frac": float((mult > 1).float().mean()), "train/tail_mult_mean": float(mult.mean()),
+                   "train/motion": lm.item(), **cl_log, **fs_log, **({"train/tail_frac": float((mult > 1).float().mean()), "train/tail_mult_mean": float(mult.mean()),
                                                             "train/tail_weight_mean": float(w_ex.mean()) if w_ex is not None else 1.0} if mult is not None else {}), **({"train/motion_near_ex": float((lr_ + lj_)[~wide].mean()) if (~wide).any() else float("nan"),
                                                   "train/motion_wide_ex": float((lr_ + lj_)[wide].mean()) if wide.any() else float("nan"),
                                                   "train/wide_frac": float(wide.float().mean())} if mon and wide is not None else {}), **({"train/motion_gt": lm_gt.item(), "train/motion_teacher": lm_t.item()} if lm_t is not None else {}), "train/root": lr_.mean().item(), "train/joint": lj_.mean().item(),

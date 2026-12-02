@@ -111,3 +111,21 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
   no reruns / exclusions after results; crashes reported.
 
 ## Amendment log
+
+- 2026-12-02 ~00:20 UTC, port details, logged before any FS test or run (no FS code has run yet).
+  - m, copied from 4f74016 (her loop): `crng = bank.coords_of(rb.r, bank.range[rb.r]).clamp_min(1e-6)`;
+    `dj = ((sg.qc1 - sg.qcg) / (noise["joint_frac"] * crng)) * act`;
+    `mj = (dj.pow(2).sum(1) / act.sum(1).clamp_min(1)).sqrt().clamp_min(1.0)`; `w_j = 1 / mj` ("inv_mult") on the finger-start
+    mask, 1 elsewhere. Applied once, after the split, so the same m holds for both halves.
+  - Symmetric rule, clarified (no change of intent): only the joint limits clamp, so a large d > 0 may carry a joint past the
+    flat value; "toward / away from the flat hand" is the direction of the displacement.
+  - Code (train_joint.py): `open_fingers` verbatim; `draw_finger_sym`; `fs_finger_starts(bank, rb, sg, cfg, noise, step, dev)`
+    = her call on the per-step generator (seed + 3000 + step), the 50 / 50 split draw, the symmetric draw, then her m and w_j;
+    called after the tail / wide blocks only when `start_open_frac` > 0. Setup asserts as hers, with `cl_unroll_k` for her
+    `unroll_k`. As in her diff, both residual_loss calls (ground truth and teacher term) pass `w_ex, w_j` (the teacher call
+    had no `w_ex` before; inert in every existing config: teachers and tail starts are never combined). residual_loss's new
+    argument is her `weight_j` with her formula. Logged: `train/fs`, `train/fs_n`, `train/fs_open_n`, `train/fs_sym_n`.
+  - Configs: make_fs.py -> fs_hf{,_s1,_s2,_s3}.json and fs30_hf*.json (only the FS keys, snapshot_steps, out_dir, _note and,
+    for F30, start_wide_frac differ from bw1_hf*; asserted).
+  - Tests: fs_smoke.sh ((a), (d), info run, and fs_tests.py for (b), (c), (e)) on a CPU box; fs_control_check.sh for (f) on one
+    g6e.xlarge: BW-1's real schedule (total_steps 100000), stopped after step 1000, compared at steps 100-1000.

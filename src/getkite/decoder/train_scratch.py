@@ -158,13 +158,18 @@ def aux_set_metrics(aux, rb, g):
             "aux_count_acc": ((al.sigmoid() > 0.5).sum(1) == rb.c_valid.sum(1)).float()}
 
 
-def residual_loss(out, tr_root, tr_j, coord_valid, family_idx, n_fam, weight=None):
+def residual_loss(out, tr_root, tr_j, coord_valid, family_idx, n_fam, weight=None, weight_j=None):
     """Per example: mean_9(root^2) + mean_valid(joint^2); then mean per family, then mean over families.
-    weight: optional per-example factor on the loss (None = 1; ported from extender for BW-1 part 3's tail starts)."""
+    weight: optional per-example factor on the loss (None = 1; ported from extender for BW-1 part 3's tail starts).
+    weight_j: optional per-example factor on the joint term only (None = 1; FS finger starts, Anushka's 4f74016;
+    docs/fs_finger_starts_proposal.md). Returned lr / lj are the unweighted per-example terms."""
     lr = ((out["res_root"] - tr_root) ** 2).mean(-1)
     m = coord_valid.float()
     lj = (((out["res_coord"] - tr_j) ** 2) * m).sum(-1) / m.sum(-1).clamp_min(1)
-    per = lr + lj if weight is None else (lr + lj) * weight
+    if weight_j is None:  # as 4f74016
+        per = lr + lj if weight is None else (lr + lj) * weight
+    else:
+        per = lr + lj * weight_j if weight is None else (lr + lj * weight_j) * weight
     fams = [per[family_idx == f].mean() for f in range(n_fam) if (family_idx == f).any()]
     return torch.stack(fams).mean(), lr.detach(), lj.detach()
 
