@@ -70,4 +70,8 @@ own hands on the same episodes?
 
 ## Amendment log
 
-(none)
+- 2026-12-02 13:20 (record of facts; stop point reached, no result exists): cluster setup (job 462736) built the sim root
+  (setup_sim.sh done) but `apply_kite_patch.sh` refused: the generated hand files differ from nh_assets_sha256.txt
+  (350 files OK; the trimesh-exported .obj meshes of all 7 hands, 6 surface templates (.pt) and nh_hands_registry.json
+  differ). Part A and Part C are on hold until Simon decides (Aryan's files, or functional checks in place of the byte
+  check). The fresh-set job (independent of the hand files) was resubmitted on its own.
