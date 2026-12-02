@@ -47,7 +47,7 @@ resubmit_excluding_node() {
   tl=$(scontrol show job "$SLURM_JOB_ID" 2>/dev/null | grep -o 'TimeLimit=[^ ]*' | cut -d= -f2 || true)
   part=$(scontrol show job "$SLURM_JOB_ID" 2>/dev/null | grep -o ' Partition=[^ ]*' | cut -d= -f2 || true)
   arr=${SLURM_ARRAY_TASK_ID:+--array=$SLURM_ARRAY_TASK_ID}
-  gres=""; [ "$GPU_ALLOC" = 1 ] && gres=--gres=gpu:1
+  gres=""; [ "$GPU_ALLOC" = 1 ] && gres=--gres=${GETKITE_GPU_GRES:-gpu:1}
   echo "$why on $host; resubmitting with --exclude=$excl (resubmit $((n+1))/5)"
   GETKITE_RESUBMITS=$((n+1)) GETKITE_EXCLUDE=$excl sbatch --export=ALL --exclude="$excl" $gres ${tl:+-t "$tl"} ${part:+-p "$part"} $arr \
     -J "$SLURM_JOB_NAME" slurm/task_policy.sbatch "$STAGE" "$@"
