@@ -20,7 +20,7 @@ import numpy as np
 from manim import *  # noqa: F403
 
 sys.path.insert(0, os.path.dirname(__file__))
-from common import BARRETT, contact_glyph_light, hand_mob, zvec  # noqa: E402
+from common import BARRETT, blob, contact_glyph_light, hand_mob, zvec  # noqa: E402
 from motivation import (BG, CONTACT_C, GET_C, INK, KITE_C, MUTED, intent_front, rbox, small_hand,  # noqa: E402
                         txt)
 
@@ -51,21 +51,40 @@ class MethodDiagram(Scene):
     def construct(self):
         self.camera.background_color = BG
         Y = 0.0
-        # ------------------------------------------------------------------ KITE (frozen)
-        rk = region(-6.95, -3.4, -2.45, 1.9, KITE_C, "KITE", "frozen")
+        # ------------------------------------------------------------------ KITE: where the intent comes from
+        rk = region(-6.95, -2.75, -2.45, 1.9, KITE_C, "KITE", "frozen")
         self.play(FadeIn(rk[0]), Write(rk[1]), FadeIn(rk[2]), run_time=0.8)
-        front, z = intent_front(-6.2, Y)
-        self.play(FadeIn(front, lag_ratio=0.15), run_time=1.2)
-        cl = txt("contacts", 22, CONTACT_C).next_to(front[0], DOWN, buff=0.45)
-        zl = txt("intent", 22, KITE_C).next_to(z, DOWN, buff=0.25)
-        self.play(FadeIn(cl), FadeIn(zl))
+        z = zvec(6, color=KITE_C, w=0.15).move_to(np.array([-3.3, Y, 0]))
+        zl = txt("intent z", 22, KITE_C).next_to(z, DOWN, buff=0.25)
+
+        # deployment route: a task policy predicts z (no trained policy in KITE's release)
+        pol = rbox("task policy", MUTED, 2.0, 0.62, 21, dashed=True, fill=0.0).move_to(np.array([-5.45, 0.85, 0]))
+        poln = txt("not released", 16, MUTED).next_to(pol, DOWN, buff=0.08)
+        pa = DashedLine(pol.get_right(), z.get_left() + UP * 0.15, color=MUTED, stroke_width=2.5, dash_length=0.08)
+
+        # what we use: the oracle intent, psi applied to the contacts of KITE's recorded demonstrations
+        oy = -0.75
+        obj = blob(np.array([-6.25, oy, 0]), 0.32, color="#D8DEE6", seed=3).set_stroke("#8A93A6", 2)
+        cs = VGroup(*[contact_glyph_light(np.array([-6.25, oy, 0]) + 0.32 * d, d, length=0.24) for d in
+                      (np.array([-0.8, 0.6, 0]), np.array([0.8, 0.6, 0]), np.array([0.0, -1.0, 0]))])
+        psi = rbox("ψ", KITE_C, 0.62, 0.62, 26).move_to(np.array([-5.0, oy, 0]))
+        oa1 = arrow(np.array([-5.85, oy, 0]), psi.get_left(), MUTED)
+        oa2 = arrow(psi.get_right(), z.get_left() + DOWN * 0.05, KITE_C)
+        orl = txt("oracle intent: ψ of demo contacts", 16, KITE_C).next_to(VGroup(obj, psi), DOWN, buff=0.28)
+        orl.align_to(obj, LEFT).shift(LEFT * 0.15)
+
+        self.play(FadeIn(pol), FadeIn(poln), run_time=0.8)
+        self.play(FadeIn(z), FadeIn(zl), Create(pa), run_time=0.8)
+        self.play(FadeIn(obj), LaggedStart(*[GrowFromCenter(c) for c in cs], lag_ratio=0.1), GrowArrow(oa1),
+                  FadeIn(psi), GrowArrow(oa2), run_time=1.2)
+        self.play(FadeIn(orl))
 
         # ------------------------------------------------------------------ ours (trained once)
-        ro = region(-3.2, 6.95, -2.45, 1.9, GET_C, "Our decoder", "one model for every robot")
+        ro = region(-2.55, 6.95, -2.45, 1.9, GET_C, "Our decoder", "one model for every robot")
         self.play(FadeIn(ro[0]), Write(ro[1]), FadeIn(ro[2]), run_time=0.8)
 
         # predicted contact set
-        cc = np.array([-1.75, Y, 0])
+        cc = np.array([-1.45, Y, 0])
         ring = DashedVMobject(Circle(radius=0.5, color="#B8C0CA", stroke_width=2).move_to(cc), num_dashes=24)
         slots = VGroup(*[contact_glyph_light(cc + 0.5 * d, d, length=0.26) for d in
                          [np.array([math.cos(math.radians(a)), math.sin(math.radians(a)), 0]) for a in (150, 40, -30, -140)]])
@@ -79,11 +98,11 @@ class MethodDiagram(Scene):
         row = VGroup(*[tok(CONTACT_C) for _ in range(n_c)], tok(ROOT_C), *[tok(JOINT_C) for _ in range(n_j)],
                      *[tok(SURF_C, w=0.12) for _ in range(n_s)]).arrange(RIGHT, buff=0.05)
         blk = RoundedRectangle(corner_radius=0.18, width=row.width + 0.6, height=1.55, color=GET_C, fill_color=GET_C,
-                               fill_opacity=0.08, stroke_width=3).move_to(np.array([2.35, Y, 0]))
+                               fill_opacity=0.08, stroke_width=3).move_to(np.array([2.5, Y, 0]))
         row.move_to(blk.get_center() + UP * 0.3)
         bl = txt("graph transformer", 22, GET_C).move_to(blk.get_center() + DOWN * 0.38)
         a2 = arrow(ring.get_right() + RIGHT * 0.12, blk.get_left(), CONTACT_C)
-        wf = txt("wrist frame", 17, MUTED).next_to(a2, UP, buff=0.08)
+        wf = txt("wrist frame", 15, MUTED).next_to(a2, UP, buff=0.08).shift(LEFT * 0.12)
         self.play(GrowArrow(a2), FadeIn(wf), Create(blk), run_time=0.9)
         self.play(LaggedStart(*[FadeIn(t, shift=DOWN * 0.1) for t in row], lag_ratio=0.03), FadeIn(bl), run_time=1.2)
 
