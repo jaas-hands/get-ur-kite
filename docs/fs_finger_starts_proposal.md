@@ -300,3 +300,11 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
   6. FLAG (hers): if the 30 % wide arm ever runs, its design depends on the NH readout on s8000000; its s8000000 rows are marked
      "design informed by this set" and no claim about it is based on s8000000.
   7. Final-claim rule unchanged: one never-generated set, scored once at the end.
+
+- 2026-12-02 ~04:29 UTC, FS v2 GPU FALLBACK (Aryan, relayed by the coordinator; the runs do not wait for this commit). Aryan's
+  words: "yes to all three, fallback after 60 min". Launched 04:20 UTC from 002d150; no g6e.xlarge Spot capacity at first try.
+  - If there is still no g6e.xlarge Spot capacity at ~05:20 UTC (60 min after the go), g6e.2xlarge Spot (same L40S GPU) is
+    allowed. It takes the whole 8-vCPU G quota, so runs go ONE AT A TIME: s0, then s1, then s2.
+  - If g6e.xlarge capacity returns, it is used, two at a time, only when the G quota allows (never above 8 vCPU).
+  - No other GPU families. Same code, configs, commit 002d150, watcher and auto-resume; the instance type does not change the
+    recipe; each run's instance type is recorded in the launch report. Mixed types across seeds are OK (same GPU model).
