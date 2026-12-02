@@ -431,3 +431,9 @@ decide which seeds come here. Our side runs only the live gate as she specified,
   CanonicalFrame(origin=...); False for all 9 checkpoints, from their configs). Decided (coordinator): the field is added to
   j1_adapter.json (j1_rollout_adapter.py, metadata only; behaviour unchanged), checked by one loader-check episode from the
   pushed commit (field written false; j1_actions.npz byte-identical to the pre-check episode of the same row).
+
+- 2026-12-02 ~02:52 UTC, s9100000 on an On-Demand box (coordinator OK, relayed; reason: gen-s91 was Spot-reclaimed 3 times,
+  the last at ~95% of encode, and it is now on the critical path for exp-6's Wuji half). Same seed, same gen_set.sh /
+  gen_userdata.sh, same validator; only the market changes (launch_gen.sh GEN_MARKET=ondemand; default spot unchanged): one
+  c7i.4xlarge (16 vCPU, separate On-Demand quota), 4 h box cap, alongside NH stage 2 / exp-6. Collect runs one process per
+  object (6, seeded by dataset.seed) whatever the vCPU count. Reported: sha256 + validator verdict only.
