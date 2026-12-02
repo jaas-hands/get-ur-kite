@@ -199,3 +199,44 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
 - 2026-12-02 ~03:51 UTC, QUEUE (Aryan, relayed): "Cancel the press probe and remove the port tests from the [queue] only for
   now". The FS CPU port tests (a)-(e) are REMOVED from the queue for now, NOT cancelled: they are rerun on the final FS code
   before any FS launch. FS stays on HOLD.
+
+- 2026-12-02 ~04:00 UTC, FS v2 (relayed by the coordinator), logged before any FS v2 code or run. Anushka: "Accept with
+  changes" (FS v2 with her changes, included below). Aryan: "yes start coding v2 now". Port and tests only; NO training: FS
+  stays on HOLD until the exp-6 live readout, Anushka's go AND Aryan's compute reconfirmation.
+  FS v2 SUPERSEDES v1's finger-start rule (Anushka's open_fingers + our symmetric half) and its 1/m joint weighting; the v1
+  configs (fs_hf*, fs30_hf*) are removed. v1 code stays in train_joint.py as history (off by default).
+  - Base: BW-1 at 23a5b00 unchanged (256 x 6, same data, no teachers, 100k, 50 % wide 3x wrist starts). F30 (30 % wide)
+    only if the NH stage-2 P1 triggers it (configs made only then).
+  - Finger starts: 40 % of examples (one per-example mask), drawn independently of the wide wrist starts. For those examples
+    the start pose of the ACTIVE finger joints = KITE's RobotModel.sample_random_q mixture, finger joints only. Code evidence:
+    third_party/KITE @ 136159544aea68f5e8b6cc64f17d221e825e3eee, robot_model/robot_model.py, `def sample_random_q` at line
+    2896 (RobotModel). Per call: u ~ U[0,1] (B x dof), mode ~ U[0,1] (B x 1), correlated = 0.75 x U[0,1] (B x 1) + 0.25 u,
+    extreme_choice ~ randint(0, 2) (B x 1); extreme = u^2.5 if extreme_choice else 1 - u^2.5; center = 0.5 + 0.5 (2u - 1)^3;
+    t = u (mode < 0.25) / correlated (< 0.55) / extreme (< 0.80) / center, clamped to [0, 1]; q = lower + t (upper - lower);
+    non-finite limits -> U[-pi, pi] (a trailing draw). Draw order kept (u, mode, correlated draw, extreme_choice).
+    Differences from the relayed summary, from the source: (1) u is drawn over KITE's full dof, i.e. the 6 virtual root joints
+    first, then the finger joints, so the port draws width 6 + n_fingers and keeps the finger part; (2) the "correlated"
+    shared draw is one value per example; (3) all limits of KITE's Barrett / Wuji / Allegro models are finite (virtual joints
+    +-2 / +-10 m and +-pi / +-2pi), so KITE makes no trailing draw for them; (4) KITE then applies
+    _apply_fixed_zero_joint_constraints (empty for these hands) and zeroes the base translation (virtual joints only).
+    Robots without a KITE model (the LEAP hands in the training pool) get the same mixture with dof = 6 + their joint count.
+    A batch is processed per robot (ascending robot id), each robot's examples in batch order, so a single-robot call
+    reproduces KITE's draws on a fixed generator.
+  - Own RNG stream (as v1: seed + 3000 + step); finger starts off = bit-identical to BW-1's code.
+  - FULL weight: no 1/m or any finger-start down-weighting. Targets unchanged (the goal for every joint). Wrist and goal are
+    untouched by finger starts.
+  - Seeds s0-s2. Controls = the existing BW-1 100k raw s0-s2. Fixed checkpoint: final 100k raw; snapshots at 25k / 50k /
+    60k / 80k are report-only. Logged: the finger-start share and the loss on those examples (train/fs, train/fs_n).
+  - OFFLINE CHECKS:
+    - HEADLINE: Anushka's settle check on the real s7000000 touch states, run by HER side on the 25k / 50k / final slim
+      checkpoints (sha256) that we send; it goes to Anushka before anything goes live.
+    - Plus: close-from-open at f 0.25 / 0.5 / 1.0; hold at goal; the blocked-joint gap (as the squeeze check); near-goal
+      <= +0.5 mm vs the BW-1 control on the 7 external hands; source validation <= 3 %.
+  - LIVE READOUT (report only): fresh s12000000 + s12100000 (Wuji 200); main result pooled over seeds and paired by episode,
+    per seed alongside. Rows: FS v2 s0-s2, BW-1 s0-s2, bnew_tail_s0 and bnew_tail_s0_wrist15, CF-3e s0, KITE, and the best
+    exp-6 seed as a reference row only. The runner guard `fs` is extended to these rows in the same port (extender).
+  - PORT TESTS (CPU; any failure = STOP and report): (a) finger starts off: losses bit-identical to 23a5b00 over 200 steps;
+    (b) on a fixed generator our finger-start draws equal KITE's sample_random_q on the active finger joints (KITE's function
+    imported from the checkout as the reference); (c) full weight: all loss weights 1; (d) resume equality; (e) only active
+    finger joints change, within limits; wrist / goal / inactive joints unchanged; masked share ~ 0.40.
+  - Configs: fs2_hf, fs2_hf_s1, fs2_hf_s2 (differ from bw1_hf* only in the FS v2 keys, out_dir, snapshot_steps, _note).
