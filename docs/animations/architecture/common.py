@@ -172,9 +172,9 @@ class HandGeom:
 
 
 def hand_mob(spec, origin=ORIGIN, rot=0.0, curl=0.0, scale=1.0, show_joints=True, show_root=True, show_surf=False,
-             show_graph=False, link_color=C_LINK, joint_r=0.055, stroke=6, opacity=1.0):
+             show_graph=False, link_color=C_LINK, joint_r=0.055, stroke=6, opacity=1.0, palm_fill=C_PALM):
     g = HandGeom(spec, origin, rot, curl, scale)
-    palm = Polygon(*g.palm, color=link_color, fill_color=C_PALM, fill_opacity=0.9 * opacity, stroke_width=3,
+    palm = Polygon(*g.palm, color=link_color, fill_color=palm_fill, fill_opacity=0.9 * opacity, stroke_width=3,
                    stroke_opacity=opacity)
     links = VGroup(*[Line(a, b, color=link_color, stroke_width=stroke * scale, stroke_opacity=opacity)
                      for a, b in g.link_segments()])
@@ -238,3 +238,12 @@ def zvec(n=8, color=C_KITE, w=0.22, seed=0):
                                    fill_opacity=v, stroke_width=1))
     cells.arrange(DOWN, buff=0.04)
     return cells
+
+
+def contact_glyph_light(p, n, length=0.32, color="#D99A00"):
+    """Contact dot + normal arrow for light backgrounds."""
+    from manim import Arrow
+    p = np.array(p, dtype=float)
+    n = np.array(n, dtype=float) / np.linalg.norm(n)
+    return VGroup(Dot(p, radius=0.06, color=color),
+                  Arrow(p, p + length * n, buff=0, color=color, stroke_width=4, max_tip_length_to_length_ratio=0.35))
