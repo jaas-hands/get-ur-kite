@@ -360,3 +360,14 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
     the same set's KITE as lag reference; the NH hands use nh_metrics. 30 % flag: n/a (F30 not triggered). Checked on
     stand-in data (rows symlinked under the FS names): MAIN B / W / A reproduce the exp-6 open-vs-control pooled counts
     exactly; existing readout modes unchanged (exp6, e6nh byte-identical).
+- 2026-12-02 ~15:25 UTC, FS v2 LIVE RUNS GO (Aryan, ~15:1x UTC, relayed by the coordinator; logged before any FS live run).
+  His decision supersedes condition 5 of Anushka's "Yes, with conditions" ("nothing goes live without her OK" after her
+  settle check on the finals; ~04:13 change item 5). Text, verbatim: "Live runs started on Aryan's go before Anushka's settle
+  check on the finals. Her settle check still applies. If it flags a final, the readout marks that seed's rows and that is
+  reported with the results. Design, guard, readout and defaults are unchanged: (a) wrist15 kept on B/W/A; (b) e6_open_s1
+  as the exp 6 reference."
+  - Runs as staged (~07:45 amendment), from extender 437608e, BW1_JOB=fs: checks/fs2-live-s8000000 (4900 runs) then
+    checks/fs2-live-s9100000 (800 runs, Wuji); two tasks because a box loads one episode set and its output path has no set.
+    One CPU Spot box at a time; every checkpoint sha256 checked on the box before any run (fs2_s0-s2 = the finals' original
+    sha256 b2da40f6... / fe69462c... / 7b2efe14...); auto-resume on box loss, max 3; a failed run is reported, never rerun.
+    Then fs2_assemble.py with --expect for every row, readout fs2, report only.
