@@ -123,4 +123,12 @@ fails; anything would require looking at stage-2 records before the readout.
   (x1; wrist 30.3 mm) and 56.38 mm (x3), worse than no movement, as LEAP's KITE-data head did at gate G4. B4-Shadow (job
   440020) starts from it at 31.03 mm on its own held-out 5 % and reaches 6.55 mm / 73.8 % after one epoch, so the adapter
   is not the cause.
+- 2026-12-02 06:20 (record of facts): B4-Shadow (job 440020) finished 20 epochs, best = epoch 20, 4.80 mm / 89.3 % on its
+  held-out 5 %. On the stage-1 Shadow records (job 441469): x1 4.75 mm / 90.6 %, x3 20.56 mm.
+- 2026-12-02 (Simon decided, before any stage-2 score): 3c B3-Shadow is added before the single stage-2 readout. Recipe =
+  LEAP's B3 (scripts/finetune_kite_head.py as run by slurm/kite_baselines.sbatch b3): per-hand parameters only (KITE's
+  SHARED modules frozen), AdamW lr 1e-5, batch 128, one fixed KITE-noise start per training record, N = 1k / 4k / 16k
+  records (the first N of the B4 training part), evaluated at 0, 15, 30, 60, 120, 300, 600, 1200, 2400 s of training, up to
+  40 min, checkpoint chosen on 500 records of the B4 held-out part. Start head: 3b-1 (the KITE-data Shadow head; B4-Shadow
+  has seen 190k records). The chosen head is saved and scored on the stage-1 records, then once on stage 2 with all rows.
 
