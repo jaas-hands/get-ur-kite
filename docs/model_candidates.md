@@ -114,7 +114,8 @@ Notes on these numbers:
    - each model vs B-new + tail s0 and vs CF-3e s0, paired by episode (exact McNemar);
    - seeds reported separately, never pooled for a decision.
 2. **Mechanism readouts,** as in Aryan's `CTL.md`: steps from touch to finger close (and episodes that never close), maximum finger flexion after touch, and overshoot flags (object pushed, penetration, force).
-3. **New hands:** the 7 external hands once the live sim supports them (Aryan's new-hand study is adding this).
+3. **New hands:** the live sim now supports 5 of the 7 external hands (Inspire, Aero, Sharpa, MetaHand, Schunk). See
+   [newhand_live.md](newhand_live.md) for how to run them and the first results (s8000000).
 4. **Offline vs live:** for each hand, does the offline ranking (table above) match the live ranking? This is what tells us which offline test to trust.
 
 **Selection data.** If these live results decide which model we deliver, the episode sets used become selection data. Any final reported number then needs one more fresh episode set that nobody has looked at, scored once at the end.

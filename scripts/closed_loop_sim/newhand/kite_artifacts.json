@@ -1,0 +1,30 @@
+{
+ "nh_ability_right": {
+  "path": "assets/spider_robots/nh_ability/surface_template_graph_n4096_94e12b1fe05b.pt",
+  "sha256": "62e52d2f1b04401e53d1aae528c1335a1bfbc892e05b56b61237c3e226f733dc"
+ },
+ "nh_aero_right": {
+  "path": "assets/spider_robots/nh_aero/surface_template_graph_n4096_15dc9da3548a.pt",
+  "sha256": "d67bfd01c63a3c3d3e30c4355c631bdd8f2099c1c6f74c943b10b57be833f143"
+ },
+ "nh_inspire_right": {
+  "path": "assets/spider_robots/nh_inspire/surface_template_graph_n4096_0ce7da2a71e1.pt",
+  "sha256": "15c7469244b00aee269315ced367ada39980781c6ee12bf4b8f2517e25bd0d94"
+ },
+ "nh_metahand_right": {
+  "path": "assets/spider_robots/nh_metahand/surface_template_graph_n4096_abbcbffc1035.pt",
+  "sha256": "f1e5599d4fabee923b8174a6f545525ef30ffb8cbe55b76f815f9a9a527e419c"
+ },
+ "nh_schunk_right": {
+  "path": "assets/spider_robots/nh_schunk/surface_template_graph_n4096_537bbf52a687.pt",
+  "sha256": "584c9b216d8109e7b45101d97982c67db73a65a0eef21984b243f341e1c8edc4"
+ },
+ "nh_sharpa_right": {
+  "path": "assets/spider_robots/nh_sharpa/surface_template_graph_n4096_d3cb9c2d8110.pt",
+  "sha256": "12e2b499f70fed8bd026144ea79b04af2625330bb9c564e1c7c003f6c226c942"
+ },
+ "nh_xhand_right": {
+  "path": "assets/spider_robots/nh_xhand/surface_template_graph_n4096_8899dc35e1c8.pt",
+  "sha256": "057d520b7751acf717f38fa559b62ad09b831321a909051648489988fbca9998"
+ }
+}
