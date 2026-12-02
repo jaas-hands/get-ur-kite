@@ -388,3 +388,15 @@ decide which seeds come here. Our side runs only the live gate as she specified,
     files match, "KITE artifacts ok: 10", NH_KITE_READY; the resulting KITE diff has sha256 bd30543d... (= v2).
   - Next, in order: F0 rerun under v2 (shipped Barrett / Wuji / Allegro F0 episodes, compared to the v1 runs); 2b stage 1
     (F1-F4, any-of-7-rows lift rule) on the 3 bodies; then 2b stage 2 on s8000000 (P1-LEAP / P2-LEAP, Holm within the family).
+
+- 2026-12-02 ~02:30 UTC, stage 2b checks before its stage 1 (stage 2 launched 02:19 from ebebaa0 on v1; nothing of it is read).
+  Reason: record F0 under v2 and the box changes 2b needs.
+  - F0 under v2 (local; f0_runs.sh, code = this branch, KITE with v2 applied): 15 / 15 runs (Barrett ep55, Wuji / Allegro eps
+    0-2; KITE decoder and bnew_tail_s0) equal to the v1 "before" runs: traces / actions / results / lag byte-identical, scores
+    equal except paths and decoder timing. F0 PASS.
+  - Code preflight (local, shipped ep 5 only, bnew_tail_s0, the F2/F3 inputs; no F4 episode run): all 3 bodies run rc=0 and
+    check_j1_adapter passes (geometry max <= 6.3e-8 m; J1 t / R / qc <= 1.7e-7 / 8.3e-7 / 9.3e-7). The box reruns F1-F4.
+  - Box changes: sim_userdata.sh passes GETKITE_DATASET=$NHI/leap to the F3 check (the LEAP bodies' offline hand dirs from
+    inputs v2); stage1_report.py takes NH_STAGE1_HANDS=<3 bodies> (default unchanged: the 7 hands).
+  - 2b stage 1: BW1_JOB=nhs1, 108 runs (3 bodies x (7 rows x shipped eps 0-4 + bnew_tail_s0 ep 5)), env = nh_inputs v2 + the 10
+    artifacts; launched after stage 2 frees the CPU quota (one 32-vCPU Spot box at a time).

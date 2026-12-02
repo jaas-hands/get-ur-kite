@@ -9,12 +9,15 @@ Per hand (any failure = dropped from stage 2; nothing is tuned to pass):
   F4  the 7 rows x shipped eps 0-4 (35 rollouts): every one finished (done rc=0, score file, no NaN in the executed trace)
       AND (entry rule, Aryan 2026-12-01) at least one of the 35 reached the LIFT stage (score stage_done_s.lift set).
       Success counts are listed as information only.
-F0 is global (f0_compare.json: Barrett ep55 / Wuji / Allegro eps 0-2 before vs after the patch)."""
-import json, sys
+F0 is global (f0_compare.json: Barrett ep55 / Wuji / Allegro eps 0-2 before vs after the patch).
+Stage 2b: NH_STAGE1_HANDS=leap_i0m2r0t4g3,leap_i4m2r4t4g2,leap_i0m4r3t2g4 (same checks and entry rule; default = the 7 hands)."""
+import json, os, sys
 from pathlib import Path
 import numpy as np
 
 HANDS = ("ability", "inspire", "xhand", "schunk", "metahand", "sharpa", "aero")
+if os.environ.get("NH_STAGE1_HANDS"):
+    HANDS = tuple(os.environ["NH_STAGE1_HANDS"].split(","))
 ROWS = ("bnew_tail_s0", "bnew_tail_s0_wrist15", "bw1_s2_100k_raw", "bw1_s3_100k_raw", "bw1pf_s2", "bw1pf_s3", "cf3e_s0")
 runs, f1p, outp = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
 f1 = json.loads(f1p.read_text()) if f1p.exists() else {}

@@ -6,6 +6,7 @@
 # NH (docs/newhand_live_proposal.md): BW1_JOB=nhs1 / newhand also fetch $P/env/nh_inputs.tar.gz (sha256 = newhand/nh_inputs.sha256)
 # and apply the KITE patch + hand files (newhand/apply_kite_patch.sh). Both copy KITE's surface artifacts from $P/env/nh_artifacts/
 # and check them against newhand/kite_artifacts.json (built off-box: a box build was killed at 32 vCPU, 2026-12-01 23:19).
+# (2b) F3 of a LEAP body compares against the offline pool's hand dir: GETKITE_DATASET=$NHI/leap (inputs v2: leap/hands/<id>).
 # nhs1 (stage 1, SET=shipped: KITE's shipped episodes) then runs F1 (check_f1.py -> $P/f1.json), runs the whole
 # list without the preflight stop (a hand that crashes is a stage-1 result, not a box failure), then F2/F3 (check_j1_adapter.py)
 # on each hand's recorded run <hand>/bnew_tail_s0/5 -> $P/f3.txt.
@@ -67,7 +68,7 @@ if [ "$BW1_JOB" = nhs1 ] || [ "$BW1_JOB" = newhand ]; then  # NH sims peak ~1.8 
 xargs -P "$NP" -L 1 bash "$S/wt_bundle/scripts/closed_loop_sim/bw1/one.sh" < /root/list.txt
 if [ "$BW1_JOB" = nhs1 ]; then
   for d in "$OUT"/runs/*/bnew_tail_s0/5; do h=$(basename $(dirname $(dirname $d)))
-    ( cd $S/wt_bundle && . $E/env.sh && PYTHONPATH=$S/wt_bundle/src:$PYTHONPATH GETKITE_EXTERNAL=$NHI/external \
+    ( cd $S/wt_bundle && . $E/env.sh && PYTHONPATH=$S/wt_bundle/src:$PYTHONPATH GETKITE_EXTERNAL=$NHI/external GETKITE_DATASET=$NHI/leap \
         python scripts/closed_loop_sim/check_j1_adapter.py --run $d > $d/j1_check.log 2>&1 ); echo "$h rc=$?" >> /root/f3.txt
   done; aws s3 cp --quiet /root/f3.txt "$P/f3.txt"; st "nh: F2/F3 $(grep -c 'rc=0' /root/f3.txt) pass of $(wc -l < /root/f3.txt)"
 fi
