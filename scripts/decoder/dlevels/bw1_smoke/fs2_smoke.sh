@@ -1,7 +1,7 @@
 #!/bin/bash
 # FS v2 port tests (docs/fs_finger_starts_proposal.md, amendment 2026-12-02 ~04:00) on a CPU box: (a) finger starts off
 # (start_fs2_frac 0) == 23a5b00 over 200 steps; (b) (c) (e) fs2_tests.py; (d) resume equality with FS v2 on; plus an info run
-# (FS v2 on, 200 steps: share in the logs). Env as pf_smoke.sh: GK (this commit), GK_OLD (a checkout of 23a5b00), GKD,
+# (FS v2 on, 200 steps: share in the logs). (b) needs KITE's robot_model env (pytorch3d): run locally (fs2_tests.py --only b). Env as pf_smoke.sh: GK (this commit), GK_OLD (a checkout of 23a5b00), GKD,
 # GETKITE_*, KITE_ROOT, OUT.
 set -uo pipefail
 cd "$GK"; D=scripts/decoder/dlevels/bw1_smoke; R=$GETKITE_RUNS/fs2smoke; T=$R/cfg; mkdir -p "$R" "$OUT" $T
@@ -29,7 +29,7 @@ print(json.dumps({"rows": len(r), "batch": 256, "finger_start_share": n / (256 *
                   "loss_first_last": [r[0]["train/loss"], r[-1]["train/loss"]]}, indent=1))
 PY
 # (b) (c) (e)
-( PYTHONPATH="$GK/src:$GKD" python $D/fs2_tests.py $T/fs.json "$OUT/fs2_tests.json" ) > "$OUT/fs2_tests.stdout" 2>&1; echo "rc=$?" >> "$OUT/fs2_tests.stdout"
+( PYTHONPATH="$GK/src:$GKD" python $D/fs2_tests.py $T/fs.json "$OUT/fs2_tests.json" --skip b ) > "$OUT/fs2_tests.stdout" 2>&1; echo "rc=$?" >> "$OUT/fs2_tests.stdout"
 # (d) resume equality, finger starts on
 EC=(--config $T/fs.json --set total_steps=60 log_every=10 ckpt_every=20 eval_every=1000)
 tj E_full "$GK" "${EC[@]}" out_dir=$R/E_full

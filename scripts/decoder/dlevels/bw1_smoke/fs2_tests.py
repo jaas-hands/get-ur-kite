@@ -9,7 +9,8 @@
   (e) on the real training pool, ~100k examples (25 batches of 4096) through fs2_finger_starts: only the active finger
       coordinates of masked examples change, within the limits; t1 / R1 / qcg / tg / Rg unchanged; inactive and unmasked
       unchanged; the result equals an independent per-robot replay of the draws; masked share ~ 0.40 (|share - 0.40| < 0.01).
-Usage: python fs2_tests.py <fs2 config.json> <out.json> [--only b]
+Usage: python fs2_tests.py <fs2 config.json> <out.json> [--only b | --skip b]
+(--skip b: on a box whose training venv lacks KITE's robot_model imports (pytorch3d); (b) is then run where KITE's env is.)
 """
 import copy, json, sys
 from dataclasses import dataclass
@@ -20,6 +21,7 @@ from getkite.decoder.multifamily import BalancedSampler
 from getkite.decoder.train_scratch import build_bank, load_config, load_pool, start_noise
 
 cfg_path, outp = sys.argv[1], Path(sys.argv[2]); only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
+skip = sys.argv[sys.argv.index("--skip") + 1] if "--skip" in sys.argv else None
 cfg = TJ.J1_DEFAULTS | load_config(cfg_path, [])
 assert abs(float(cfg["start_fs2_frac"]) - 0.40) < 1e-12
 res = {}
@@ -40,12 +42,13 @@ class RB:
 
 
 # ---- (b) ----------------------------------------------------------------------------------------------------------------
-kroot = Path(paths.get("KITE_ROOT")); sys.path.insert(0, str(kroot))
-from robot_model.robot_model import RobotModel  # noqa: E402  (KITE's, from the checkout)
 kcfg = copy.deepcopy(cfg); kcfg["robots"] = [r for r in cfg["robots"] if r["kind"] == "kite"]
-kbank = build_bank(kcfg, torch.device("cpu"))
 res["b"] = {}
-for rid, rc in enumerate(kcfg["robots"]):
+if skip != "b":
+    kroot = Path(paths.get("KITE_ROOT")); sys.path.insert(0, str(kroot))
+    from robot_model.robot_model import RobotModel  # noqa: E402  (KITE's, from the checkout)
+    kbank = build_bank(kcfg, torch.device("cpu"))
+for rid, rc in enumerate(kcfg["robots"] if skip != "b" else []):
     urdf = paths.expand(rc["urdf"]); rm = RobotModel(rc["robot"], Path(urdf), torch.device("cpu"), load_surface_assets=False)
     nj = int(kbank.coord_valid[rid].sum()); r = torch.full((1,), rid)
     lo = kbank.coords_of(r, kbank.lower[r])[0, :nj]; hi = kbank.coords_of(r, kbank.upper[r])[0, :nj]
@@ -72,7 +75,7 @@ for rid, rc in enumerate(kcfg["robots"]):
     out["pass"] = (out["dof_match"] and out["limits_equal"] and out["b1_bit_equal"] and out["b1_generator_state_equal_after"]
                    and out["b2_mask_all"] and out["b2_bit_equal"] and out["b2_padding_untouched"] and out["b2_R1_untouched"])
     res["b"][rc["robot"]] = out
-res["b_pass"] = bool(res["b"]) and all(v["pass"] for v in res["b"].values())
+res["b_pass"] = "skipped" if skip == "b" else (bool(res["b"]) and all(v["pass"] for v in res["b"].values()))
 
 if only != "b":
     # ---- (c) full weight: wrap residual_loss in a real 3-step run --------------------------------------------------------
@@ -121,5 +124,5 @@ if only != "b":
         n += len(rb.r); n_m += int(mask.sum())
     res["e"] = {"examples": n, "masked_share": n_m / n, **bad}
     res["e_pass"] = abs(n_m / n - 0.40) < 0.01 and all(v == 0 for v in bad.values())
-res["pass"] = res["b_pass"] and (only == "b" or (res["c_pass"] and res["e_pass"]))
+res["pass"] = (res["b_pass"] is True or res["b_pass"] == "skipped") and (only == "b" or (res["c_pass"] and res["e_pass"]))
 outp.write_text(json.dumps(res, indent=1) + "\n"); print(json.dumps(res, indent=1)); sys.exit(0 if res["pass"] else 1)
