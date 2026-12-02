@@ -18,7 +18,9 @@ set_=$1 h=$2 row=$3 ep=$4
 #   s9000000" ~23:08, so s9000000 is never used; s9100000 stopped ~23:10, then "yes generate it" ~23:50 for Wuji's second 100).
 #   nhs1 -> shipped episodes 0-5 with an external hand only (NH stage 1: F4 on eps 0-4, the F2/F3 recorded run on ep 5).
 #   (bw1-train docs/fs_finger_starts_proposal.md) fs -> s12000000 with barrett / wuji / allegro, s12100000 with wuji only.
-#   (Aryan, 2026-12-01 ~22:22 / ~22:42) newhand and nhs1 also take the 3 recorded stage-2b LEAP bodies, and no other LEAP body.
+#   (Aryan, 2026-12-01 ~22:22 / ~22:42) newhand and nhs1 also took the 3 recorded stage-2b LEAP bodies; REMOVED (Aryan,
+#   2026-12-02 ~03:44, "remove that from the plan": NH stage 2b cancelled): newhand / nhs1 are the 7 external hands only and
+#   refuse every LEAP body name.
 #   (docs/press_probe_proposal.md, Aryan 2026-12-02) probe_b -> s3000000 with wuji / barrett and ONLY the 6 press rows
 #   <m>_p000 / _p002 / _p004 for m = bnew_tail_s0, bw1_s2_100k_raw (checkpoint <m>, --press-frac 0 / 0.02 / 0.04); the press
 #   rows exist for probe_b only. check -> s3000000 is unchanged (and cannot use the press rows).
@@ -26,9 +28,9 @@ case "${BW1_JOB:-}:$set_" in
   selection:4000000|report:5000000|part2:7000000|part3:7000000|check:3000000) ;;
   probe_b:3000000) case $h:$row in wuji:bnew_tail_s0_p00[024]|barrett:bnew_tail_s0_p00[024]|wuji:bw1_s2_100k_raw_p00[024]|barrett:bw1_s2_100k_raw_p00[024]) ;;
                      *) echo "REFUSED: BW1_JOB=probe_b: s3000000 with wuji / barrett and the 6 press rows only, not '$h' '$row'" >&2; exit 3;; esac;;
-  newhand:8000000) case $h in ability|inspire|xhand|schunk|metahand|sharpa|aero|leap_i0m2r0t4g3|leap_i4m2r4t4g2|leap_i0m4r3t2g4) ;;
-                     *) echo "REFUSED: BW1_JOB=newhand: s8000000 is for the external hands and the 3 stage-2b LEAP bodies only, not '$h'" >&2; exit 3;; esac;;
-  nhs1:shipped) case $h:$ep in ability:[0-5]|inspire:[0-5]|xhand:[0-5]|schunk:[0-5]|metahand:[0-5]|sharpa:[0-5]|aero:[0-5]|leap_i0m2r0t4g3:[0-5]|leap_i4m2r4t4g2:[0-5]|leap_i0m4r3t2g4:[0-5]) ;;
+  newhand:8000000) case $h in ability|inspire|xhand|schunk|metahand|sharpa|aero) ;;
+                     *) echo "REFUSED: BW1_JOB=newhand: s8000000 is for the 7 external hands only (NH stage 2b cancelled), not '$h'" >&2; exit 3;; esac;;
+  nhs1:shipped) case $h:$ep in ability:[0-5]|inspire:[0-5]|xhand:[0-5]|schunk:[0-5]|metahand:[0-5]|sharpa:[0-5]|aero:[0-5]) ;;
                      *) echo "REFUSED: BW1_JOB=nhs1: shipped eps 0-5 with an external hand only, not '$h' ep '$ep'" >&2; exit 3;; esac;;
   exp6:8000000) case $h in barrett|wuji|allegro) ;;
                      *) echo "REFUSED: BW1_JOB=exp6: s8000000 is for barrett / wuji / allegro only, not '$h'" >&2; exit 3;; esac;;

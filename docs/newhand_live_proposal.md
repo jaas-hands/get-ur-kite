@@ -437,3 +437,15 @@ decide which seeds come here. Our side runs only the live gate as she specified,
   gen_userdata.sh, same validator; only the market changes (launch_gen.sh GEN_MARKET=ondemand; default spot unchanged): one
   c7i.4xlarge (16 vCPU, separate On-Demand quota), 4 h box cap, alongside NH stage 2 / exp-6. Collect runs one process per
   object (6, seeded by dataset.seed) whatever the vCPU count. Reported: sha256 + validator verdict only.
+
+- 2026-12-02 ~03:44 UTC, NH STAGE 2b CANCELLED by Aryan (relayed by the coordinator), logged before any 2b rollout. Aryan's
+  words: "remove that from the plan". The 3 held-out LEAP bodies are removed from NH entirely. No 2b result exists (no 2b
+  stage-1 or stage-2 run was ever launched; the only LEAP rollouts were the local code preflight on shipped ep 5 logged
+  ~02:30, no F4 episode), so nothing is excluded after results.
+  - Removed from the queue and every chain; nothing launches 2b (checked: process list and chain scripts; the two stopped
+    chains that would have launched 2b stage 1 are disabled). The staged env checks/nh-stage2b-s1/env/ is left unused.
+  - Guard (bw1/one.sh): newhand -> s8000000 and nhs1 -> shipped eps 0-5 are the 7 external hands only and refuse every LEAP
+    body name (tested: each of the 3 names under newhand and nhs1 -> REFUSED). run_episode.sh keeps the 3 names in its hand
+    list (inert: the guard refuses them; the pushed code and the patch-v2 commits stay as history; nothing runs them).
+  - Queue: NH stage 2 (running) -> exp-6 s8000000 -> exp-6 Wuji s9100000 -> exp-6 readout -> probe B -> FS CPU tests (a)-(e)
+    -> exp-6 new-hand addendum.
