@@ -17,7 +17,7 @@ live here:
   what we need measured. The list of rows to run is `checkpoints/candidates.tsv`; weights come from the Drive folder
   [`get-kite-model-pts`](https://drive.google.com/drive/folders/1Qqa8gqtpcQxto_cuS5Pb3khcqYTLst8z) through
   `checkpoints/manifest.tsv` and `scripts/fetch_checkpoints.sh`. Existing live results and readouts are in the Drive folder
-  `get-kite-live-results` (team folder [CS 6758 DL Project](https://drive.google.com/drive/folders/1KVTWFgzDljdvTinnz2hiuj0GtIRSOahE)).
+  [`get-kite-live-results`](https://drive.google.com/drive/folders/1Or7bRSF5r11RMbUbpJjH5Qfb_uSlhfrP) (folder id `1Or7bRSF5r11RMbUbpJjH5Qfb_uSlhfrP`) (team folder [CS 6758 DL Project](https://drive.google.com/drive/folders/1KVTWFgzDljdvTinnz2hiuj0GtIRSOahE)).
 - **Live simulator (KITE Objects-Placing, closed loop):** [closed_loop_sim.md](closed_loop_sim.md). Code in
   `src/getkite/closed_loop/` (hand-agnostic J1 adapter for Barrett, Wuji and Allegro, with the `--alpha-wrist` /
   `--alpha-fingers` step-gain option) and `scripts/closed_loop_sim/`.
