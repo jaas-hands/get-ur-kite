@@ -129,3 +129,18 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
     for F30, start_wide_frac differ from bw1_hf*; asserted).
   - Tests: fs_smoke.sh ((a), (d), info run, and fs_tests.py for (b), (c), (e)) on a CPU box; fs_control_check.sh for (f) on one
     g6e.xlarge: BW-1's real schedule (total_steps 100000), stopped after step 1000, compared at steps 100-1000.
+
+- 2026-12-02 ~02:20 UTC, test (f) result and DECISION, logged before any FS training. Test (f) (job fs_ctl_4f432d5, one
+  g6e.xlarge, from 4f432d5): FAILED on all 4 seeds. Max relative difference vs BW-1's own logs at steps 100-1000:
+  train/loss 0.357 / 0.429 / 0.217 / 0.376 (s0-s3), root 0.018-0.029, joint 0.011-0.025 (limit 1e-3). At step 100 every
+  logged value (loss, motion, root, joint, contact, lr) equals BW-1's to the 5 logged digits; the runs then drift apart
+  (mostly the contact loss), with an identical lr schedule - consistent with GPU floating-point nondeterminism (BW-1 ran from
+  a2d1998 on another L40S box). Outputs: checks/fs-tests/4f432d5.../f/.
+  Aryan's words (relayed by the main session and the coordinator): "A, and go with fresh controls" (A is about the NH plan).
+  As relayed, per this plan's (f)-failure rule:
+  - Controls = the same FS configs with the finger-start flag off (start_open_frac 0: no finger-start draw), same seeds
+    s0-s3, same code commit, trained alongside the arms: configs fsctl_hf{,_s1,_s2,_s3}.json (and fs30ctl_hf* if F30 is
+    triggered), made by make_fs.py --ctl. 8 runs, or 12 with F30.
+  - Pairing: arm s_k vs fresh control s_k. The BW-1 100k raw checkpoints become report-only reference rows.
+  - Still gated: tests (a)-(e) must pass; the wide-share decision from the NH stage-2 P1; then Aryan's explicit compute OK on
+    the final run count. No FS training before all three.
