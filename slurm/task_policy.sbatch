@@ -20,26 +20,46 @@
 # Outputs: $GETKITE_RUNS/task_policy/<task>/<hand>/<decoder>/seed_<n>/chunk_<start>/{results.npz,run_manifest.json}
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-.}"; source slurm/env.sh
-# The policy sees rendered camera point clouds, so every episode needs an offscreen renderer: EGL on a node
-# with an allocated NVIDIA GPU, else OSMesa (software, CPU). Override with MUJOCO_GL=... if needed.
-if [ -z "${MUJOCO_GL:-}" ]; then
-  if nvidia-smi -L >/dev/null 2>&1; then MUJOCO_GL=egl; else MUJOCO_GL=osmesa; fi
-fi
-export MUJOCO_GL PYOPENGL_PLATFORM=${PYOPENGL_PLATFORM:-$MUJOCO_GL}
 export GETKITE_KITE_ROOT=$KITE_ROOT WANDB_MODE=disabled
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+# Did Slurm give this job a GPU? (nvidia-smi alone is not enough: on e.g. DGX nodes it works without one.)
+if [ -n "${SLURM_JOB_ID:-}" ]; then
+  GPU_ALLOC=$([ -n "${SLURM_JOB_GPUS:-}${SLURM_STEP_GPUS:-}${SLURM_GPUS_ON_NODE:-}" ] && echo 1 || echo 0)
+  # Without an allocation, keep torch (and KITE, which picks cuda when it sees one) off the node's GPUs.
+  [ "$GPU_ALLOC" = 0 ] && export CUDA_VISIBLE_DEVICES=""
+else
+  GPU_ALLOC=$(nvidia-smi -L >/dev/null 2>&1 && echo 1 || echo 0)
+fi
+# conda-forge's mesalib puts libOSMesa in the env's lib/, which ctypes only finds via LD_LIBRARY_PATH.
+ENV_LIB=$("$GETKITE_PY" -c "import sys; print(sys.prefix)")/lib
+export LD_LIBRARY_PATH=$ENV_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 STAGE=$1; shift
-echo "host=$(hostname -s) start=$(date -Is) stage=$STAGE args=$* kite=$KITE_ROOT MUJOCO_GL=$MUJOCO_GL"
-# Fail in seconds (not after the policy load) if this node cannot render.
-"$GETKITE_PY" -c "
+echo "host=$(hostname -s) start=$(date -Is) stage=$STAGE args=$* kite=$KITE_ROOT"
+# The policy sees rendered camera point clouds, so every episode needs an offscreen renderer: EGL with an
+# allocated GPU, else OSMesa (software). Try them in order (or only $MUJOCO_GL if set); fail in seconds, not
+# after the ~4 min policy load.
+render_ok() {
+  MUJOCO_GL=$1 PYOPENGL_PLATFORM=$1 "$GETKITE_PY" -c "
 import mujoco
 m = mujoco.MjModel.from_xml_string('<mujoco><worldbody><geom size=\'.1\'/></worldbody></mujoco>')
-r = mujoco.Renderer(m, 64, 64); d = mujoco.MjData(m); mujoco.mj_forward(m, d); r.update_scene(d); r.render(); r.close()
-print('render ok')" || { echo "No offscreen rendering with MUJOCO_GL=$MUJOCO_GL on $(hostname -s): use a GPU node (--gres=gpu:1) or install OSMesa (conda install -c conda-forge mesalib)"; exit 3; }
+r = mujoco.Renderer(m, 64, 64); d = mujoco.MjData(m); mujoco.mj_forward(m, d); r.update_scene(d); r.render(); r.close()" 2>/dev/null
+}
+if [ -n "${MUJOCO_GL:-}" ]; then CANDIDATES=$MUJOCO_GL
+elif [ "$GPU_ALLOC" = 1 ]; then CANDIDATES="egl osmesa"
+else CANDIDATES="osmesa"; fi
+GL=""
+for c in $CANDIDATES; do render_ok "$c" && { GL=$c; break; }; echo "render test failed with MUJOCO_GL=$c"; done
+if [ -z "$GL" ]; then
+  echo "No offscreen rendering on $(hostname -s) (tried: $CANDIDATES). For CPU nodes install OSMesa into the env:"
+  echo "  conda install -n getyourkite -c conda-forge mesalib     # then rerun; or submit with --gres=gpu:1"
+  exit 3
+fi
+export MUJOCO_GL=$GL PYOPENGL_PLATFORM=$GL
+echo "render ok: MUJOCO_GL=$GL gpu_allocated=$GPU_ALLOC"
 # A GPU node can have a card our torch build has no kernels for (e.g. TITAN Xp, sm_61): torch.cuda.is_available()
 # is still True and the run dies at the first kernel. Run one; on failure resubmit this job (same array index,
 # partition, time, GPU request) with this node excluded. Excluded nodes accumulate in GETKITE_EXCLUDE.
-if nvidia-smi -L >/dev/null 2>&1; then
+if [ "$GPU_ALLOC" = 1 ]; then
   nvidia-smi --query-gpu=name,compute_cap,memory.total --format=csv,noheader || true
   if ! "$GETKITE_PY" -c "import torch; print('cuda kernel ok', float(torch.ones(8, device='cuda').norm()), torch.cuda.get_device_name(0))"; then
     host=$(hostname -s)
@@ -54,7 +74,8 @@ if nvidia-smi -L >/dev/null 2>&1; then
     exit 0
   fi
 fi
-DEVICE=$("$GETKITE_PY" -c "import torch; print('cuda' if torch.cuda.is_available() else 'cpu')")
+DEVICE=cpu
+[ "$GPU_ALLOC" = 1 ] && DEVICE=cuda
 
 case $STAGE in
   check)
