@@ -357,3 +357,16 @@ decide which seeds come here. Our side runs only the live gate as she specified,
   - Change (sim_userdata.sh): nhs1 copies the artifacts like newhand (sha256 against kite_artifacts.json) instead of
     building them; NH jobs run at most one sim per 2.5 GB of RAM (one NH sim peaks at ~1.8 GB, measured). Nothing else in
     stage 1 changes. nhs1 is relaunched from the pushed commit carrying this.
+
+- 2026-12-02 ~02:12 UTC, DECISION by Aryan on the stage-1 F4 check definition (relayed by the main session and the
+  coordinator), logged before any stage-2 run. Aryan's words: "A, and go with fresh controls" ("A" = this plan; the fresh
+  controls are for FS on bw1-train). As relayed:
+  - "NaN" in F4 means a non-finite robot / object state, action or score. KITE's NaN-by-design field
+    `hand_object_min_dist_at_step_end` is excluded by name: it is NaN the same way in the shipped Barrett / Wuji / Allegro F0
+    runs (14 of 15) and in every F4 run (its only non-finite field; e.g. 110 of 120 steps), and is KITE's logging, not a sim
+    failure. stage1_report.py (pushed 3082f2f) tested every float array; ONLY that line is changed (the field excluded by
+    name). Facts at the decision (box 406fc15, 252 / 252 rc=0): no state / action / score is non-finite in any of the 245 F4
+    runs; LIFT in 35: inspire 21, aero 18, sharpa 7, metahand 3, schunk 1, ability 0, xhand 0.
+  - Stage-2 hands: inspire, aero, sharpa, metahand, schunk. Dropped: ability and xhand (0 lifts in 35; contact in all 35).
+  - Stage 2: 7 rows x these 5 hands x 100 episodes on s8000000 (guard newhand), launched from the pushed commit carrying this
+    entry; then stage 2b as planned (KITE patch v2 in its own commit, F0 rerun).

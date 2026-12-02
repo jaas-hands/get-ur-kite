@@ -32,7 +32,7 @@ def rollout(d):
         return {"ok": False, "why": "no score file"}
     e = json.loads(sc[0].read_text())["episodes"][0]
     ex = np.load(d / "execution_trace.npz", allow_pickle=False)
-    finite = all(np.isfinite(ex[k]).all() for k in ex.files if ex[k].dtype.kind == "f") and np.isfinite(e["score"])
+    finite = all(np.isfinite(ex[k]).all() for k in ex.files if ex[k].dtype.kind == "f" and k != "hand_object_min_dist_at_step_end") and np.isfinite(e["score"])  # Aryan 2026-12-02 "A": KITE's NaN-by-design field excluded by name
     if not finite:
         return {"ok": False, "why": "NaN / inf"}
     return {"ok": True, "lift": e["stage_done_s"].get("lift") is not None, "success": bool(e["success"]), "steps": e["steps"]}
