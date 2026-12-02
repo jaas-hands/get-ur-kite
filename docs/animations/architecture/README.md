@@ -43,3 +43,13 @@ Rendered MP4s are not committed (`media/` is git-ignored here).
 ```bash
 manim -qh short_clips.py ProblemFormulation Method
 ```
+
+## Method diagram (light theme, for the white slide deck)
+
+`method_diagram.py`: KITE's frozen part (contacts → ψ → z) and our trained decoder (contact-set predictor → exact map into the
+start-wrist frame → GET tokens from the robot graph → graph transformer → wrist move + joint angles).
+
+```bash
+manim -qh method_diagram.py MethodDiagram       # animation (~25 s)
+manim -qh -s method_diagram.py MethodDiagram    # final frame as a PNG
+```
