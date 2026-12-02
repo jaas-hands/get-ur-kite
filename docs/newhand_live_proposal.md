@@ -497,3 +497,11 @@ decide which seeds come here. Our side runs only the live gate as she specified,
     No pass / fail line. Checked on stand-in data only (NH stage-2 rows symlinked under e6 names); existing modes
     unchanged (exp6 output byte-identical to checks/exp6-readout; newhand identical to NH stage 2 up to the run-path
     normalisation of its crash line).
+
+- 2026-12-02 ~07:25 UTC, EXP-6 NEW-HAND ADDENDUM RESULT (report only, no verdict; readout bw1/readout.py e6nh at 834e317, as
+  fixed ~05:45; base = NH stage 2's bnew_tail_s0 runs; files checks/exp6-nh-s8000000/E6NH.md / .json / _per_run.csv).
+  - Runs: 3000 / 3000 rc=0 on i-09659feea1d33886b (launched 05:51 from pushed 834e317; ckpt sha ok: 6; done 07:19). 0 crashes;
+    nothing excluded or rerun.
+  - Open vs control, pooled over the 5 hands: s0 132 vs 132 (p 1), s1 123 vs 133 (p 0.39), s2 122 vs 126 (p 0.78); no hand
+    differs at p < 0.05 in any seed. Pooled over seeds and hands: 377 vs 391, p 0.49.
+  - Vs bnew_tail_s0 (131 / 500), pooled over hands: every e6 row within 122-133, all p >= 0.51.
