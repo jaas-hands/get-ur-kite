@@ -400,3 +400,28 @@ decide which seeds come here. Our side runs only the live gate as she specified,
     inputs v2); stage1_report.py takes NH_STAGE1_HANDS=<3 bodies> (default unchanged: the 7 hands).
   - 2b stage 1: BW1_JOB=nhs1, 108 runs (3 bodies x (7 rows x shipped eps 0-4 + bnew_tail_s0 ep 5)), env = nh_inputs v2 + the 10
     artifacts; launched after stage 2 frees the CPU quota (one 32-vCPU Spot box at a time).
+
+- 2026-12-02 ~02:45 UTC, EXP-6 LIVE GO (relayed by the main session and the coordinator), logged before any exp-6 sim (no
+  exp-6 checkpoint has been loaded or run on our side). Anushka's words: "Yes, send for live". Aryan's earlier approval of
+  the exp-6 live test: "yes, we'll run exp 6's live test". FS (bw1-train) stays on HOLD. As relayed:
+  - Inputs: her finals at S3 dropbox/anushka/e6_finals/ (open/s{0,1,2}/ and ctl/s{0,1,2}/: best.pt (slim) + config.json;
+    SHA256SUMS (slim) and ORIGINAL_SHA256SUMS), every sha256 verified first. Bases: bnew_tail_s0 = our runs/bnew_tail_s0 (sha16
+    669553ce); bnew_tail_s1 / _s2 fetched with scripts/fetch_checkpoints.sh (branch eval/live-candidates; eval/bnew_tail_s1 /
+    _s2) and checked against its manifest sha256, cross-checked against the shas logged ~21:38 (full: 9f548ec4... /
+    688927c1... / 204db750...), noting which file form (slim / full) each sha refers to.
+  - Pre-check (STOP POINT on any mismatch): one loader-check episode per checkpoint (shipped ep 0): each of the 9 J1
+    checkpoints loads through our adapter; j1_adapter.json shows canonical_frame true / canonical_origin false and the
+    expected sha.
+  - Rows (10): e6_open_s0..s2, e6_ctl_s0..s2, bnew_tail_s0..s2 (bases), kite; 1 call per step, no alpha.
+  - Sets (as logged ~23:50): Barrett / Allegro s8000000 x 100; Wuji s8000000 + s9100000 = 200, paired by set and episode;
+    guard BW1_JOB=exp6 (unchanged).
+  - Queue, re-ordered: NH stage 2 (running) -> exp-6 sims on s8000000 -> gen-s91 -> exp-6 Wuji sims on s9100000 -> exp-6
+    readout -> FS CPU tests -> NH 2b stage 1 -> 2b stage 2. The FS noise-floor test (GPU) is unaffected.
+  - Readout: bw1/readout.py exp6, report only, no pass / fail line: per seed open vs its control (exact McNemar), pooled as
+    secondary; each row vs its base and vs KITE; CTL.md mechanism table (touch-to-close median + never count, max flex after
+    touch, failure stages, max wrist step) and overshoot flags (push, penetration, force).
+  - All per-episode files kept (rollout_trace.npz, execution_trace.npz, j1_actions.npz, j1_adapter.json,
+    kite_results_placing_<hand>.npz, scores) for her side's post-touch replay.
+  - Addendum, report only, after the main readout: e6_open / e6_ctl s0-s2 on the NH stage-2 hands (inspire, aero, sharpa,
+    metahand, schunk), s8000000 x 100, BW1_JOB=newhand; the guard is extended to these 6 row names and that amendment is
+    logged and pushed before it runs.
