@@ -2,7 +2,7 @@
 # bw1/one.sh <set> <hand> <row> <ep>: one live-sim run for BW-1 selection / report (docs/bw1_proposal.md) and its part 2
 # (docs/bw1_part2_proposal.md). 1 decoder call per control step, our J1 adapter (as probe A), no run-time scaling except
 # the reference row bnew_tail_s0_wrist15 (wrist-only alpha 1.5 = probe A's A4). Idempotent (done file); never reruns.
-#   <set>  4000000 | 5000000 | 7000000 | 3000000 | 8000000 | 9100000 | 12000000 | 12100000 (fresh episode set; see the guard)
+#   <set>  4000000 | 5000000 | 7000000 | 3000000 | 8000000 | 9100000 (fresh episode set; see the guard)
 #          | shipped (KITE's shipped placing episodes; NH stage-1 checks only);  <row>  kite | <name> with checkpoint $PA_ROOT/ckpt/<name>.pt
 #          | bnew_tail_s0_wrist15
 # Env: PA_ROOT (closed-loop-sim root: env.sh, kite/, ckpt/), PA_OUT (output root), PA_DATA (dir with the fresh set files),
@@ -17,9 +17,9 @@ set_=$1 h=$2 row=$3 ep=$4
 #   exp6 -> s8000000 with barrett / wuji / allegro, and s9100000 with wuji only (exp-6 live gate; Aryan 2026-12-01: "stop
 #   s9000000" ~23:08, so s9000000 is never used; s9100000 stopped ~23:10, then "yes generate it" ~23:50 for Wuji's second 100).
 #   nhs1 -> shipped episodes 0-5 with an external hand only (NH stage 1: F4 on eps 0-4, the F2/F3 recorded run on ep 5).
-#   (bw1-train docs/fs_finger_starts_proposal.md) fs -> s12000000 with barrett / wuji / allegro, s12100000 with wuji only.
-#   (FS v2 live readout, amendment 2026-12-02 ~04:00) fs rows: fs2_s0/s1/s2_100k_raw, bw1_s0/s1/s2_100k_raw, bnew_tail_s0,
-#   bnew_tail_s0_wrist15, cf3e_s0, kite, and one exp-6 reference row (e6_open_s0 | e6_open_s1 | e6_open_s2); nothing else.
+#   (bw1-train docs/fs_finger_starts_proposal.md) fs -> s12000000 / s12100000 REPLACED (~04:13 live readout change): fs ->
+#   s8000000 with barrett / wuji / allegro + inspire / aero / sharpa / metahand / schunk, s9100000 with wuji only.
+#   (FS v2 live readout, amendment 2026-12-02 ~04:00; rows narrowed ~07:45 to the new runs only, see the fs row block below.)
 #   (Aryan, 2026-12-01 ~22:22 / ~22:42) newhand and nhs1 also took the 3 recorded stage-2b LEAP bodies; REMOVED (Aryan,
 #   2026-12-02 ~03:44, "remove that from the plan": NH stage 2b cancelled): newhand / nhs1 are the 7 external hands only and
 #   refuse every LEAP body name.
@@ -38,15 +38,21 @@ case "${BW1_JOB:-}:$set_" in
                      *) echo "REFUSED: BW1_JOB=exp6: s8000000 is for barrett / wuji / allegro only, not '$h'" >&2; exit 3;; esac;;
   exp6:9100000) case $h in wuji) ;;
                      *) echo "REFUSED: BW1_JOB=exp6: s9100000 is for wuji only, not '$h'" >&2; exit 3;; esac;;
-  fs:12000000) case $h in barrett|wuji|allegro) ;;
-                     *) echo "REFUSED: BW1_JOB=fs: s12000000 is for barrett / wuji / allegro only, not '$h'" >&2; exit 3;; esac;;
-  fs:12100000) case $h in wuji) ;;
-                     *) echo "REFUSED: BW1_JOB=fs: s12100000 is for wuji only, not '$h'" >&2; exit 3;; esac;;
+  fs:8000000) case $h in barrett|wuji|allegro|inspire|aero|sharpa|metahand|schunk) ;;
+                     *) echo "REFUSED: BW1_JOB=fs: s8000000 is for barrett / wuji / allegro + the 5 NH stage-2 hands only, not '$h'" >&2; exit 3;; esac;;
+  fs:9100000) case $h in wuji) ;;
+                     *) echo "REFUSED: BW1_JOB=fs: s9100000 is for wuji only, not '$h'" >&2; exit 3;; esac;;
   *) echo "REFUSED: BW1_JOB='${BW1_JOB:-}' may not use episode set s$set_" >&2; exit 3;;
 esac
-if [ "${BW1_JOB:-}" = fs ]; then case $row in  # FS v2 live readout rows only
-  fs2_s[012]_100k_raw|bw1_s[012]_100k_raw|bnew_tail_s0|bnew_tail_s0_wrist15|cf3e_s0|kite|e6_open_s[012]) ;;
-  *) echo "REFUSED: BW1_JOB=fs: row '$row' is not an FS v2 readout row" >&2; exit 3;; esac; fi
+# (FS v2 live readout on s8000000 / s9100000, bw1-train fs_finger_starts_proposal.md ~04:13 + amendment ~07:45) fs runs ONLY
+# the rows that do not exist yet; every other readout row is reused from exp-6 / NH stage 2 / the exp-6 addendum:
+#   fs2_s0-s2_100k_raw and bw1_s0 / s1_100k_raw on all 8 hands; bw1_s2_100k_raw, cf3e_s0 and bnew_tail_s0_wrist15 on
+#   barrett / wuji / allegro only (NH stage 2 has them on the 5 NH hands). Anything else is refused under fs.
+if [ "${BW1_JOB:-}" = fs ]; then case $row in
+  fs2_s[012]_100k_raw|bw1_s[01]_100k_raw) ;;
+  bw1_s2_100k_raw|cf3e_s0|bnew_tail_s0_wrist15) case $h in barrett|wuji|allegro) ;;
+      *) echo "REFUSED: BW1_JOB=fs: row '$row' on '$h' is reused from NH stage 2, not rerun" >&2; exit 3;; esac;;
+  *) echo "REFUSED: BW1_JOB=fs: row '$row' is not an FS v2 new-run row (reused rows are not rerun)" >&2; exit 3;; esac; fi
 # (exp-6 new-hand addendum, amendment 2026-12-02 ~05:45) newhand may run the 6 exp-6 finals e6_open_s0-s2 / e6_ctl_s0-s2 on
 # inspire / aero / sharpa / metahand / schunk only (the NH stage-2 hands); any other e6_* row is refused under newhand.
 if [ "${BW1_JOB:-}" = newhand ]; then case $row in

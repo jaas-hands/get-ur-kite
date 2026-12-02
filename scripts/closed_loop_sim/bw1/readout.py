@@ -400,9 +400,81 @@ def e6nh(a):
     print("\n".join(md))
 
 
+FS2_BWA = ("barrett", "wuji", "allegro")
+
+
+def fs2(a):
+    """FS v2 live readout (bw1-train docs/fs_finger_starts_proposal.md, ~04:13 change + amendment ~07:45), REPORT ONLY, fixed
+    before any FS live run. --out-root: the ASSEMBLED s8000000 root (bw1/fs2_assemble.py: new fs runs + reused exp-6 / NH
+    stage-2 / exp-6 addendum runs, one checkpoint sha256 per row); --extra-root wuji=<assembled s9100000 root>:9100000
+    (Wuji 200 per row, paired by set and episode). Barrett / Wuji / Allegro: probe A run metrics with the same set's KITE run
+    as lag reference (load_sets); the 5 NH hands: nh_metrics (no KITE row, no lag).
+      MAIN: FS v2 s<k> vs its paired control BW-1 100k raw s<k> (k = 0-2), exact McNemar, paired by (set, episode),
+            discordant pairs summed over the 3 seeds: one line per hand, then pooled over B / W / A, over the 5 NH hands and
+            over all 8 hands.
+      Alongside: the same per seed (per hand and pooled over all 8 hands).
+      Reference (report only): each FS v2 seed vs bnew_tail_s0, bnew_tail_s0_wrist15, CF-3e s0, the exp-6 reference row
+            (--e6-ref) and KITE (B / W / A only), per hand.
+      Mechanism (CTL.md style): per-hand table on every row (failure stages c/g/l/ca/s - Allegro's breakdown - touch->close
+            median + never, max flex after touch, max wrist step, c2_pen, d_clamp) and overshoot flags (a_push, b_tilt,
+            c1_pen5, c2_pen). The 30 % wide-arm flag is n/a (F30 not triggered). No pass / fail line."""
+    FS = [f"fs2_s{k}_100k_raw" for k in range(3)]; CT = [f"bw1_s{k}_100k_raw" for k in range(3)]
+    refs = ["bnew_tail_s0", "bnew_tail_s0_wrist15", "cf3e_s0", a.e6_ref]
+    md = [f"# {a.title}", "", "Report only: no automatic verdict (Anushka decides). 30 % wide arm: n/a (F30 not triggered).", ""]
+    crashed, per_run, G, res = [], [], {}, {"main": {}, "per_seed": {}, "refs": {}}
+    for h in a.hands:
+        G[h] = {}; rows = FS + CT + refs + (["kite"] if h in FS2_BWA else [])
+        for row in rows:
+            if h in FS2_BWA:
+                g, c = load_sets(a, h, row)
+            else:
+                g0, c = nh_load(a.out_root / "runs", h, row); g = {(a.set_name, e): m for e, m in g0.items()}
+            G[h][row] = g; crashed += [f"{h} {x}" for x in c]
+            per_run += [{"hand": h, "row": row, "set": s_, "episode": e, **{k: v for k, v in m.items() if k != "cb"}} for (s_, e), m in g.items()]
+        sets = sorted({s_ for row in rows for s_, _ in G[h][row]})
+        md += (table if h in FS2_BWA else nh_table)(h + f" (sets: {', '.join(map(str, sets))})", G[h], rows)
+        md += ["", f"Overshoot flags ({h}; rate over runs):", "", "| row | a_push | b_tilt | c1_pen5 | c2_pen |", "|---|---|---|---|---|"]
+        for row in rows:
+            g = G[h][row]; n = len(g)
+            md.append(f"| {row} | " + " | ".join(f"{sum(m[f] for m in g.values()) / n:.2f}" if n else "-" for f in ("a_push", "b_tilt", "c1_pen5", "c2_pen")) + " |")
+        md.append("")
+
+    def pooled(pairs, hands):
+        n = x = y = b10 = b01 = 0
+        for h in hands:
+            for ra, rb in pairs:
+                nn, xa, yb, c10, c01, _ = paired(G[h][ra], G[h][rb]); n += nn; x += xa; y += yb; b10 += c10; b01 += c01
+        return {"pairs": n, "a_ok": x, "b_ok": y, "n10": b10, "n01": b01, "p": PA.mcnemar(b10, b01)}
+    nh = [h for h in a.hands if h not in FS2_BWA]; bwa = [h for h in a.hands if h in FS2_BWA]
+    groups = [(h, [h]) for h in a.hands] + [("pooled B/W/A", bwa), ("pooled 5 NH hands", nh), ("pooled all 8 hands", list(a.hands))]
+    line = lambda name, r: f"| {name} | {r['pairs']} | {r['a_ok']} | {r['b_ok']} | {r['n10']} | {r['n01']} | {r['p']:.4g} |"
+    md += ["## MAIN: FS v2 vs BW-1 100k raw, seed-paired, pooled over seeds s0-s2 (exact McNemar, paired by set and episode)", "",
+           "| hand | pairs | FS ok | BW-1 ok | n10 (FS only) | n01 (BW-1 only) | p |", "|---|---|---|---|---|---|---|"]
+    for name, hs in groups:
+        r = pooled(list(zip(FS, CT)), [h for h in hs]); res["main"][name] = r; md.append(line(name, r))
+    md += ["", "## Per seed (alongside)", "", "| seed | hand | pairs | FS ok | BW-1 ok | n10 | n01 | p |", "|---|---|---|---|---|---|---|---|"]
+    for k in range(3):
+        for name, hs in [(h, [h]) for h in a.hands] + [("pooled all 8 hands", list(a.hands))]:
+            r = pooled([(FS[k], CT[k])], hs); res["per_seed"][f"s{k} | {name}"] = r; md.append(f"| s{k} " + line(name, r))
+    md += ["", "## Reference rows (report only): each FS v2 seed vs reference, per hand", "",
+           "| comparison | hand | pairs | FS ok | ref ok | n10 | n01 | p |", "|---|---|---|---|---|---|---|---|"]
+    for ref in refs + ["kite"]:
+        for k in range(3):
+            for h in (bwa if ref == "kite" else a.hands):
+                r = pooled([(FS[k], ref)], [h]); res["refs"][f"{FS[k]} vs {ref} | {h}"] = r
+                md.append(f"| {FS[k]} vs {ref} " + line(h, r))
+    md += ["", "## Crashes", ""] + ([f"- {x}" for x in crashed] or ["- none"])
+    a.report.write_text("\n".join(md) + "\n"); json.dump(res | {"crashed": crashed}, open(a.report.with_suffix(".json"), "w"), indent=1, default=float)
+    with open(a.report.parent / (a.report.stem + "_per_run.csv"), "w", newline="") as f:
+        if per_run:
+            keys = list(dict.fromkeys(k for r in per_run for k in r))
+            w = csv.DictWriter(f, fieldnames=keys); w.writeheader(); w.writerows(per_run)
+    print("\n".join(md))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=["select", "report", "part2", "part3", "exp6", "newhand", "e6nh"]); ap.add_argument("--out-root", type=Path, required=True)
+    ap.add_argument("mode", choices=["select", "report", "part2", "part3", "exp6", "newhand", "e6nh", "fs2"]); ap.add_argument("--out-root", type=Path, required=True)
     ap.add_argument("--report", type=Path, required=True); ap.add_argument("--rows", nargs="*", default=[])
     ap.add_argument("--ref", default="bnew_tail_s0"); ap.add_argument("--candidate", default=None)
     ap.add_argument("--hands", nargs="+", default=["barrett", "wuji", "allegro"]); ap.add_argument("--title", default="BW-1 report (s5000000)")
@@ -411,8 +483,9 @@ def main():
     ap.add_argument("--set-name", default="8000000", help="exp6: name of the --out-root episode set")
     ap.add_argument("--offline", default=None, help="newhand: offline guard json (corr_mm) for the exploratory link")
     ap.add_argument("--base-root", default=None, help="e6nh: NH stage 2 output root (its bnew_tail_s0 runs = the base)")
+    ap.add_argument("--e6-ref", default="e6_open_s1", help="fs2: the exp-6 reference row (amendment ~07:45: e6_open_s1)")
     a = ap.parse_args()
-    {"select": select, "report": report, "part2": part2, "part3": part2, "exp6": exp6, "newhand": newhand, "e6nh": e6nh}[a.mode](a)
+    {"select": select, "report": report, "part2": part2, "part3": part2, "exp6": exp6, "newhand": newhand, "e6nh": e6nh, "fs2": fs2}[a.mode](a)
 
 
 if __name__ == "__main__":

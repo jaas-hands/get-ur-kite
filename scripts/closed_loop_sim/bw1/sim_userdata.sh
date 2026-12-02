@@ -3,7 +3,8 @@
 # environment (CF-3S's simenv.tar.gz, same absolute paths; platform-checked bit-identical to local runs), fetches the
 # episode set and the checkpoints listed in $P/env/ckpts.txt ("<name> <s3 key>"), runs its share of $P/env/list_<SHARE>.txt
 # ("<set> <hand> <row> <ep>") with bw1/one.sh, syncs outputs every 5 min, then terminates itself.
-# NH (docs/newhand_live_proposal.md): BW1_JOB=nhs1 / newhand also fetch $P/env/nh_inputs.tar.gz (sha256 = newhand/nh_inputs.sha256)
+# NH (docs/newhand_live_proposal.md): BW1_JOB=nhs1 / newhand / fs (FS v2 live readout: 5 NH hands + B / W / A, which take
+# v1's code path under the patch, F0) also fetch $P/env/nh_inputs.tar.gz (sha256 = newhand/nh_inputs.sha256)
 # and apply the KITE patch + hand files (newhand/apply_kite_patch.sh). Both copy KITE's surface artifacts from $P/env/nh_artifacts/
 # and check them against newhand/kite_artifacts.json (built off-box: a box build was killed at 32 vCPU, 2026-12-01 23:19).
 # (2b) F3 of a LEAP body compares against the offline pool's hand dir: GETKITE_DATASET=$NHI/leap (inputs v2: leap/hands/<id>).
@@ -34,7 +35,7 @@ for f in 100_franka_robotiq_object_suite_pick_place_high_level_fresh_s$SET.pt ob
 ( cd "$H" && sha256sum -c SHA256SUMS ) || { st "FAILED data sha"; bye; }
 fi
 NHB=$S/wt_bundle/scripts/closed_loop_sim/newhand; NHI=$S/nh_in/nh_inputs
-if [ "$BW1_JOB" = nhs1 ] || [ "$BW1_JOB" = newhand ]; then
+if [ "$BW1_JOB" = nhs1 ] || [ "$BW1_JOB" = newhand ] || [ "$BW1_JOB" = fs ]; then
   aws s3 cp --quiet "$P/env/nh_inputs.tar.gz" /root/nh_inputs.tar.gz || { st "FAILED nh inputs"; bye; }
   echo "$(cat $NHB/nh_inputs.sha256)  /root/nh_inputs.tar.gz" | sha256sum -c --quiet || { st "FAILED nh inputs sha"; bye; }
   mkdir -p $S/nh_in && tar -xzf /root/nh_inputs.tar.gz -C $S/nh_in || { st "FAILED nh inputs untar"; bye; }
@@ -66,7 +67,7 @@ grep -q "rc=0" "$OUT/runs/$first/done" || { aws s3 sync --quiet "$OUT/runs" "$P/
 st "preflight run ok: $first"
 fi
 NP=$(nproc)
-if [ "$BW1_JOB" = nhs1 ] || [ "$BW1_JOB" = newhand ]; then  # NH sims peak ~1.8 GB each (measured): 1 per 2.5 GB of RAM
+if [ "$BW1_JOB" = nhs1 ] || [ "$BW1_JOB" = newhand ] || [ "$BW1_JOB" = fs ]; then  # NH sims peak ~1.8 GB each (measured): 1 per 2.5 GB of RAM
   M=$(awk '/MemTotal/{print int($2 / 1048576 / 2.5)}' /proc/meminfo); [ "$M" -lt "$NP" ] && NP=$M; st "nh: $NP parallel sims"; fi
 xargs -P "$NP" -L 1 bash "$S/wt_bundle/scripts/closed_loop_sim/bw1/one.sh" < /root/list.txt
 if [ "$BW1_JOB" = nhs1 ]; then
