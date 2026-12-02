@@ -1,4 +1,4 @@
-# Press probe (probe B): run-time post-contact finger press (approved by Aryan; pending Anushka's side)
+# Press probe (probe B): run-time post-contact finger press (approved by Aryan and Anushka's side)
 
 Draft 2026-12-02 ~03:45 UTC for Aryan's approval. Nothing runs until it is approved and pushed. Amendments are appended at
 the end with time and reason.
@@ -89,3 +89,16 @@ A run-time option in getkite.closed_loop.j1_rollout_adapter, `--press-frac P` (d
   - OPEN (reported, not changed): the plan says "P = 0.02 / 0.04 is about 1.5 / 3 deg on Wuji". With the joint range as
     written, P x range is 2.3 / 4.6 deg on Wuji's flexion joints (ranges 98-117 deg; median 2.32 / 4.64 deg) and 1.9 / 3.8 deg
     on Barrett's (140 / 48 deg). Either the P values or the stated degrees need a decision before launch.
+
+- 2026-12-02 ~03:42 UTC, BOTH APPROVALS (relayed by the coordinator), logged before any probe-B run. Anushka: "OK the plan"
+  (this document at fce6231). Aryan: "yes approve the press probe". Header changed to "approved by Aryan and Anushka's
+  side"; the plan body is unchanged.
+  - Launch: after the exp-6 readout, once tests (i) and (ii) pass, from the pushed commit; no further OK needed.
+  - Her two readout notes, added to the readout spec as written (no plan change):
+    1. KITE already presses one step BEFORE touch (+0.83 deg at t0-1), while this probe presses only from t0; so a modest
+       effect does not rule out the press as a lever. The readout's reading states this.
+    2. The overshoot flags (push, slip, drop) go right NEXT TO success in the main table, since a harder press can knock
+       objects.
+  - Results go to the coordinator, who relays them to the main session (for Aryan) and to Anushka's side together.
+  - Still OPEN (see the ~04:00 entry): P x joint range is 2.3 / 4.6 deg on Wuji (1.9 / 3.8 deg on Barrett), not the plan's
+    "about 1.5 / 3 deg on Wuji"; nothing launches until that is decided.
