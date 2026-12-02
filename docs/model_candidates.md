@@ -3,7 +3,9 @@
 This page is the starting point for evaluating our current decoders in KITE's live simulator. It covers the four candidates, what we already know about each, and what we need measured. It is written for Simon (and his Claude) and anyone else running these evaluations.
 
 - **Branch:** `eval/live-candidates`, cut from `main`. Branch off it for your own work and PR back into it.
-- **Weights:** Google Drive. `bash scripts/fetch_checkpoints.sh '<run_dir>'` downloads and verifies them (`checkpoints/manifest.tsv`).
+- **Weights:** Google Drive, folder [`get-kite-model-pts`](https://drive.google.com/drive/folders/1Qqa8gqtpcQxto_cuS5Pb3khcqYTLst8z) (weights and SHA256SUMS only). `bash scripts/fetch_checkpoints.sh '<run_dir>'` downloads and verifies them (`checkpoints/manifest.tsv`).
+- **Results so far:** Drive folder `get-kite-live-results` in the team folder [CS 6758 DL Project](https://drive.google.com/drive/folders/1KVTWFgzDljdvTinnz2hiuj0GtIRSOahE). It holds Aryan's side's per-episode table of every live run (`D_live_results/live_results_all.csv`), the closed-loop fine-tune vs control readout (`E2_ctl_readout/CTL.md`) and the offline new-hand guard (`E1_guard_p23/`). Use it to compare new runs with existing ones.
+- **Tools from Aryan's side (on this branch):** live readouts (`scripts/closed_loop_sim/bw1/readout.py`), how to make a fresh episode set (`scripts/closed_loop_sim/fresh_set/README.md`), replay and divergence scripts (`scripts/closed_loop_sim/vendor_gklag_bbda2de/`), the offline new-hand guard (`scripts/decoder/benchmark/bw1_guards.py`) and the new-hand live study plan ([newhand_live_proposal.md](newhand_live_proposal.md)).
 - **List of things to run:** `checkpoints/candidates.tsv`, one row per model and run-time setting.
 - **How to run the live sim:** [closed_loop_sim.md](closed_loop_sim.md).
 - **Model architecture:** [HANDOVER_decoder_project.md](HANDOVER_decoder_project.md) §4.
@@ -12,11 +14,11 @@ This page is the starting point for evaluating our current decoders in KITE's li
 
 | Model | Drive file (`get-kite-model-pts`) | `run_dir` (manifest) | Run-time setting |
 |---|---|---|---|
-| CF-3e s0 (delivered) | already on Drive (manifest row `cf3e_long_hf`) | `cf3e_long_hf` | none |
-| B-new + tail s0 | `bnew_tail_s0.pt` | `eval/bnew_tail_s0` | none |
-| B-new + tail s0, wrist 1.5x | `bnew_tail_s0.pt` (same file) | `eval/bnew_tail_s0` | `--alpha-wrist 1.5` |
-| B-new + tail s1, s2 (seed spread, with and without wrist 1.5x) | `bnew_tail_s1.pt`, `bnew_tail_s2.pt` | `eval/bnew_tail_s1`, `eval/bnew_tail_s2` | none / `--alpha-wrist 1.5` |
-| BW-1 s0-s3 | `bw1_s0.pt`, `bw1_s1.pt`, `bw1_s2.pt`, `bw1_s3.pt` | `eval/bw1_s0` ... `eval/bw1_s3` | none |
+| CF-3e s0 (delivered) | [`cf3e_long_hf_best.pt`](https://drive.google.com/file/d/1K5jxdkRelC0OSyc-QuLbj6RFwHOvJ--K/view) | `cf3e_long_hf` | none |
+| B-new + tail s0 | [`bnew_tail_s0.pt`](https://drive.google.com/file/d/1-ps_l9f0yuUgX2so65OgMb_kg2yOJU7L/view) | `eval/bnew_tail_s0` | none |
+| B-new + tail s0, wrist 1.5x | [`bnew_tail_s0.pt`](https://drive.google.com/file/d/1-ps_l9f0yuUgX2so65OgMb_kg2yOJU7L/view) (same file) | `eval/bnew_tail_s0` | `--alpha-wrist 1.5` |
+| B-new + tail s1, s2 (seed spread, with and without wrist 1.5x) | [`bnew_tail_s1.pt`](https://drive.google.com/file/d/1QzXme9muFpr5gje2Cp47cQlOyEFYgWck/view), [`bnew_tail_s2.pt`](https://drive.google.com/file/d/13nrjfxHVeemEr6mZDHM_tTtVvD1ZlJq9/view) | `eval/bnew_tail_s1`, `eval/bnew_tail_s2` | none / `--alpha-wrist 1.5` |
+| BW-1 s0-s3 | [`bw1_s0.pt`](https://drive.google.com/file/d/1QPgKzEDotaOPT4bMoFXYbEj2VifwP3u_/view), [`bw1_s1.pt`](https://drive.google.com/file/d/1dEUOihrSMzB8sLWUNiTrSmanPInJUU1i/view), [`bw1_s2.pt`](https://drive.google.com/file/d/11dDQngoYKo_Nl32NLEIOt7YCYtjWKXTD/view), [`bw1_s3.pt`](https://drive.google.com/file/d/1y5z9Y-m4qzKd-juG7vMRd5wc6w4M4dfO/view) | `eval/bw1_s0` ... `eval/bw1_s3` | none |
 | KITE (reference) | KITE's release, nothing to download | - | `run_episode.sh ... kite` |
 
 The main comparison is **CF-3e s0, B-new + tail s0, B-new + tail s0 with wrist 1.5x, and BW-1** (all seeds, reported
