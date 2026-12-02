@@ -43,10 +43,24 @@ def bundle_files(bundle: Path) -> list[tuple[str, str]]:
     return rows
 
 
+def linked(rel: str) -> bool:
+    """Only the policy weights are symlinked. Everything else is copied: the evaluators find KITE's root
+    from their own resolved path, and the placing test episodes name their source episodes by a path
+    relative to their own resolved location (experiment/data/high_level_policy/, which only KITE has)."""
+    return rel.startswith("experiment/checkpoints/")
+
+
 def is_ours(src: Path, dst: Path, digest: str) -> bool:
+    """dst is what this script installs for src (any form: used for uninstall)."""
     if dst.is_symlink():
         return dst.resolve() == src.resolve()
-    return dst.is_file() and src.suffix != ".pt" and sha256(dst) == digest
+    return dst.is_file() and sha256(dst) == digest
+
+
+def installed_right(src: Path, dst: Path, rel: str, digest: str) -> bool:
+    if linked(rel):
+        return dst.is_symlink() and dst.resolve() == src.resolve()
+    return not dst.is_symlink() and dst.is_file() and sha256(dst) == digest
 
 
 def sha256(path: Path) -> str:
@@ -62,7 +76,7 @@ def main() -> int:
     ap.add_argument("--bundle", default=os.environ.get("GETKITE_TASK_POLICY_BUNDLE"))
     ap.add_argument("--check", action="store_true", help="verify only")
     ap.add_argument("--uninstall", action="store_true", help="remove the links this script made")
-    ap.add_argument("--skip-hash", action="store_true", help="skip SHA256 (3.4 GB read)")
+    ap.add_argument("--skip-hash", action="store_true", help="skip SHA256 of the bundle (1.9 GB read)")
     args = ap.parse_args()
     if not args.bundle:
         ap.error("pass --bundle or set GETKITE_TASK_POLICY_BUNDLE")
@@ -89,8 +103,10 @@ def main() -> int:
             print(f"HASH MISMATCH {rel}", file=sys.stderr)
             bad += 1
             continue
-        if is_ours(src, dst, digest):
+        if installed_right(src, dst, rel, digest):
             continue
+        if not args.check and is_ours(src, dst, digest):
+            dst.unlink()  # installed by an older version of this script in the other form (link vs copy)
         if dst.exists() or dst.is_symlink():
             print(f"CONFLICT {dst} exists and is not our link; leaving it", file=sys.stderr)
             bad += 1
@@ -100,12 +116,12 @@ def main() -> int:
             bad += 1
             continue
         dst.parent.mkdir(parents=True, exist_ok=True)
-        if src.suffix == ".pt":
+        if linked(rel):
             dst.symlink_to(src)
         else:
             shutil.copyfile(src, dst)
 
-    verb = "removed" if args.uninstall else ("checked" if args.check else "linked")
+    verb = "removed" if args.uninstall else ("checked" if args.check else "installed")
     print(f"{verb} {len(rows)} bundle files into {kite} ({bad} problems)")
     return 1 if bad else 0
 

@@ -84,7 +84,9 @@ case $STAGE in
     "$GETKITE_PY" -c "import mujoco, hydra, omegaconf, pytorch3d; print('mujoco', mujoco.__version__)"
     "$GETKITE_PY" -c "import mjlab" 2>/dev/null && echo "mjlab ok" || echo "mjlab MISSING (Barrett placing needs it)"
     for p in checkpoints/decoder/release.pt experiment/assets/object_suite_convex_decomposition_128 \
-             experiment/data/high_level_policy/barrett_start_pose.pt assets/dro_urdf_robot/barrett; do
+             experiment/data/high_level_policy/barrett_start_pose.pt \
+             experiment/data/high_level_policy/100_franka_robotiq_object_suite_pick_place_high_level_test_v2.pt \
+             assets/dro_urdf_robot/barrett; do
       [ -e "$KITE_ROOT/$p" ] && echo "ok $p" || { echo "MISSING $KITE_ROOT/$p (run KITE's download_assets.py)"; exit 1; }
     done
     "$GETKITE_PY" scripts/install_kite_task_policies.py --bundle "$GETKITE_TASK_POLICY_BUNDLE"
