@@ -389,3 +389,8 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
   equality of j1_actions / rollout_trace arrays and success / failed_at / score with the synced scored run (a mismatch is
   reported and not used; --video checked not to change the arrays on one episode). Video-only: outputs only in a separate
   local root and checks/fs2-explore/; nothing from them is scored or read by fs2_assemble / the readout.
+- 2026-12-02 ~16:22 UTC (coordinator decision ~16:20; infra only, no result looked at or changed): 3rd Spot reclaim of the
+  s8000000 box at 16:16 (instance-terminated-no-capacity, ~10 min after start; 778 runs synced and kept). New s8 rule: once
+  the s91 On-Demand box is DONE and gone, no more Spot for s8: with no Spot s8 box running, s8 moves to On-Demand at once; a
+  running Spot s8 box continues and any further loss goes On-Demand. Never two boxes on the s8 task; done files kept,
+  unsynced runs redone as a crash resume, sha check first.
