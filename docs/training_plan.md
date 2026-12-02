@@ -257,11 +257,33 @@ Allegro fallback skips gates G1–G4 and starts at the baselines.
     `contact_metrics` the predictions give the same numbers (at most 0.002 mm per hand; no movement identical), so
     the columns are comparable. The checkpoint stores KITE paths of Anushka's machine; a wrapper maps them to
     `$KITE_ROOT` without touching the checkpoint. Per hand on the 12 B3 hands, CF-3e zero-shot beats B3 at 16k on 11
-    and ties on I3-M3-R2-T2_g0 (8.40 vs 8.41); B4 beats CF-3e by 1.1–3.5 mm on its 4 hands (worst: combined
-    I0-M0-R2-T2_g1, 10.23 vs 6.72). CF-3e is multi-family (48 LEAP hands in training); the earlier LEAP-only GET
+    and ties on I3-M3-R2-T2_g0 (8.40 vs 8.41); B4 beats CF-3e on all 12 B3 hands (next bullet). CF-3e is multi-family (48 LEAP hands in training); the earlier LEAP-only GET
     reached ~7.5 mm. Seeds 1 / 2 (same procedure, `outputs/cf3e_s{1,2}_kite_code/`; judged separately, not averaged):
     finger_subset 8.64 / 8.42, joint_count 8.47 / 8.26, geometry 8.39 / 8.19, combined 8.58 / 8.38 mm; val 8.70 / 8.48.
     All three seeds lie within 0.2 mm, and our metric again agrees with CF-3e's own.
+  - **B4 on all 12 B3 hands** (cluster, Dec 1, `submit_kite_baselines.sh --b4-all`; same recipe: 200k examples of
+    the hand, 20 epochs, official test examples, one seed per hand). Contact mm, B4 vs CF-3e (mean of 3 seeds):
+
+    | Split | Hand | B1 | B3 16k | B4 200k | CF-3e |
+    |---|---|---:|---:|---:|---:|
+    | finger_subset | I2-M0-R4-T4_g0 | 16.33 | 12.61 | 7.31 | 8.57 |
+    | finger_subset | I4-M0-R4-T3_g0 | 16.33 | 12.60 | 7.33 | 8.59 |
+    | finger_subset | I4-M0-R4-T4_g0 | 15.92 | 12.33 | 7.21 | 8.60 |
+    | joint_count | I3-M0-R0-T2_g0 | 15.10 | 11.66 | 6.55 | 7.77 |
+    | joint_count | I3-M3-R2-T2_g0 | 9.36 | 8.41 | 7.16 | 8.41 |
+    | joint_count | I3-M4-R4-T4_g6 | 12.45 | 10.04 | 7.15 | 8.61 |
+    | geometry | I0-M2-R2-T0_g7 | 13.02 | 10.18 | 6.51 | 7.50 |
+    | geometry | I2-M3-R2-T3_g7 | 11.65 | 9.91 | 7.32 | 8.88 |
+    | geometry | I4-M3-R2-T3_g10 | 13.10 | 9.84 | 7.41 | 8.51 |
+    | combined | I0-M0-R2-T2_g1 | 16.68 | 12.92 | 6.72 | 10.15 |
+    | combined | I3-M0-R2-T2_g1 | 16.58 | 12.17 | 7.07 | 7.98 |
+    | combined | I4-M0-R4-T4_g6 | 17.95 | 12.67 | 7.15 | 8.66 |
+
+    B4 beats CF-3e on all 12 hands, by 0.9–3.4 mm (mean 7.08 vs 8.52 mm; success 51–66 % vs 25–53 %). B4 is
+    nearly hand-independent (6.5–7.4 mm, about B0 on the nominal hand, 6.63), CF-3e varies (7.5–10.2; worst on the
+    ring+thumb hand with new geometry). Ranking per hand, without exception: B1 < B3 16k < CF-3e zero-shot < B4.
+    So CF-3e beats everything KITE gets from up to 16k examples of a new hand; matching B4 costs 200k examples and
+    ~45 GPU-minutes per hand. B4 seeds 1–2 would add error bars; with 12/12 they will not change the ranking.
 - **Scale:** KITE's budget is 1M examples per hand; its buffer is ~18 GB in RAM (369 MB per 20k), so the
   full run is a cluster job. Generation runs at ~380 examples/s (1M ≈ 45 min).
 
