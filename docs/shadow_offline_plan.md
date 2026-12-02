@@ -97,4 +97,11 @@ fails; anything would require looking at stage-2 records before the readout.
   those four are compared only within this run. Stage-2 records generated: shadow_test_s20261202_n2000.npz, SHA256
   48de0be11b4c6ebd40daa39e59e876f6ae4e0cc46954e09f495a1b6244580ca3, generator check passed; not scored. The stage-2 readout
   waits until stage 3 has produced its KITE rows or Simon decides to read out without them.
+- 2026-12-02 02:55 (record of facts): stage 3a gate passed. DRO-Grasp shadowhand installed into KITE's assets
+  (scripts/eval_new_models/install_kite_dro_hand.py, 89 files). Same joint names, order and limits as the Menagerie adapter;
+  DRO adds WRJ2 / WRJ1 (held at 0) and keeps FF/MF/RF/LF J1 independent (set J1 := J2 to match the adapter's coupling).
+  64 random poses, link origins in each model's palm frame, one fitted rigid transform (0.02 mm, 0.01 deg): every link within
+  0.08 mm (gate 3 mm). Remaining for 3b/3c: KITE's surface template for shadowhand_right (~10 GB RAM build, run after the
+  closed-loop jobs), the palm <- KITE base transform at WRJ = 0, a Shadow version of getkite/kite_head.py's adapter, and
+  200k training records (generator, seed 20261203).
 
