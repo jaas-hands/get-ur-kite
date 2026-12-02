@@ -18,6 +18,8 @@ set_=$1 h=$2 row=$3 ep=$4
 #   s9000000" ~23:08, so s9000000 is never used; s9100000 stopped ~23:10, then "yes generate it" ~23:50 for Wuji's second 100).
 #   nhs1 -> shipped episodes 0-5 with an external hand only (NH stage 1: F4 on eps 0-4, the F2/F3 recorded run on ep 5).
 #   (bw1-train docs/fs_finger_starts_proposal.md) fs -> s12000000 with barrett / wuji / allegro, s12100000 with wuji only.
+#   (FS v2 live readout, amendment 2026-12-02 ~04:00) fs rows: fs2_s0/s1/s2_100k_raw, bw1_s0/s1/s2_100k_raw, bnew_tail_s0,
+#   bnew_tail_s0_wrist15, cf3e_s0, kite, and one exp-6 reference row (e6_open_s0 | e6_open_s1 | e6_open_s2); nothing else.
 #   (Aryan, 2026-12-01 ~22:22 / ~22:42) newhand and nhs1 also took the 3 recorded stage-2b LEAP bodies; REMOVED (Aryan,
 #   2026-12-02 ~03:44, "remove that from the plan": NH stage 2b cancelled): newhand / nhs1 are the 7 external hands only and
 #   refuse every LEAP body name.
@@ -42,6 +44,9 @@ case "${BW1_JOB:-}:$set_" in
                      *) echo "REFUSED: BW1_JOB=fs: s12100000 is for wuji only, not '$h'" >&2; exit 3;; esac;;
   *) echo "REFUSED: BW1_JOB='${BW1_JOB:-}' may not use episode set s$set_" >&2; exit 3;;
 esac
+if [ "${BW1_JOB:-}" = fs ]; then case $row in  # FS v2 live readout rows only
+  fs2_s[012]_100k_raw|bw1_s[012]_100k_raw|bnew_tail_s0|bnew_tail_s0_wrist15|cf3e_s0|kite|e6_open_s[012]) ;;
+  *) echo "REFUSED: BW1_JOB=fs: row '$row' is not an FS v2 readout row" >&2; exit 3;; esac; fi
 out=$PA_OUT/runs/$h/$row/$ep; [ -f $out/done ] && exit 0; mkdir -p $out
 HERE=$(cd "$(dirname "$0")" && pwd)
 C=$PA_DATA/object_suite_main_paper_contacts_v1_fresh_s$set_.pt; R=$PA_DATA/100_franka_robotiq_object_suite_pick_place_high_level_fresh_s$set_.pt
