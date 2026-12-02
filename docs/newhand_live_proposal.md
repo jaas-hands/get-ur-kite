@@ -462,3 +462,38 @@ decide which seeds come here. Our side runs only the live gate as she specified,
   - No FLOOR hand. Secondary / mechanism tables and the exploratory Spearman link (pooled rho 0.255, p 0.174) in the report.
   - FS wide-share rule (bw1-train docs/fs_finger_starts_proposal.md): P1 does NOT show BW-1 significantly worse -> F30 is not
     added.
+
+- 2026-12-02 ~05:40 UTC, EXP-6 LIVE RESULT (report only, no verdict; readout bw1/readout.py exp6 at 98e12ac, as fixed;
+  files checks/exp6-readout/EXP6.md / .json / per_run.csv; each row vs KITE in VS_KITE.md (vs_kite.py: the same loader and
+  exact McNemar, paired by set and episode), as the ~02:45 GO's readout lists).
+  - Runs: exp6-s8000000 3000 / 3000 rc=0 (i-01bf118abafae2c91, done 05:05); exp6-s9100000 (Wuji) 1000 / 1000 rc=0
+    (i-0d0f6f54cf20d1e0c, done 05:29). 0 crashes; nothing excluded or rerun.
+  - Success, open / control / base (bnew_tail_s<k>): Barrett s0 39 / 48 / 44, s1 50 / 56 / 54, s2 57 / 62 / 65 (KITE 75);
+    Wuji (200) s0 54 / 63 / 52, s1 75 / 74 / 65, s2 37 / 41 / 39 (KITE 127); Allegro s0 12 / 10 / 9, s1 8 / 22 / 22,
+    s2 4 / 9 / 13 (KITE 22).
+  - Open vs control per seed: only Allegro s1 differs (p 0.0094, control better). Pooled over seeds (secondary): Barrett
+    146 vs 166 p 0.049, Wuji 166 vs 178 p 0.39, Allegro 24 vs 41 p 0.030 (control better where significant).
+  - Vs base (secondary): e6_open below base on Allegro s1 (p 0.0094) and s2 (p 0.035); no control row differs from its base.
+
+- 2026-12-02 ~05:45 UTC, EXP-6 NEW-HAND ADDENDUM LAUNCH (as authorized in the ~02:45 exp-6 GO: "after the main readout ...
+  guard extended to these 6 row names; amendment logged and pushed before it runs"; the coordinator confirmed no separate OK
+  is needed; the main session can still say STOP). Logged and pushed before any addendum run; REPORT ONLY.
+  - Runs: e6_open_s0-s2 / e6_ctl_s0-s2 on inspire / aero / sharpa / metahand / schunk, s8000000 eps 0-99 = 3000 runs,
+    BW1_JOB=newhand, task checks/exp6-nh-s8000000, one CPU Spot box once the exp-6 slot is free (it is: both exp-6 boxes
+    done). NH env = this commit's: inputs v2 (sha256 6aac122a..., = v1 + the LEAP files) + the 10 KITE artifacts + KITE patch
+    v2 (NH stage 2 ran v1 from ebebaa0). v2 takes v1's code path for every non-LEAP hand (entry ~02:18). Checked locally
+    before launch: bnew_tail_s0 ep 0 on s8000000 on the 5 hands under v2 -> rollout_trace / execution_trace / j1_actions /
+    kite_results byte-identical to NH stage 2's runs (5 / 5).
+  - Checkpoints: the same 6 finals as the main exp-6 runs (dropbox/anushka/e6_finals/{open,ctl}/s{0,1,2}/best.pt). No loader
+    pre-check episode again (same files). The box checks every sha256 against env/ckpt_sha_expected.txt (the shas the exp-6
+    boxes recorded) before any run and stops on a mismatch (new optional step in sim_userdata.sh; no other job sets it).
+  - Guard (bw1/one.sh): under newhand, e6_open_s0-s2 / e6_ctl_s0-s2 run on inspire / aero / sharpa / metahand / schunk only;
+    any other e6_* row is refused under newhand. Tested: the 6 rows pass the guard on the 5 hands; refused on ability / xhand
+    (external, not stage-2 hands), on barrett / wuji, for e6_open_s3 / e6_foo, and under newhand on s9100000. Other jobs
+    unchanged.
+  - Readout, fixed now: bw1/readout.py e6nh (NH run metrics, no KITE row): per-hand table; per seed open vs its control
+    (exact McNemar, paired by hand and episode, discordant pairs summed over hands) and per hand; pooled over seeds and
+    hands (secondary); each e6 row vs NH stage 2's bnew_tail_s0 (same hands and episodes; --base-root) pooled over hands.
+    No pass / fail line. Checked on stand-in data only (NH stage-2 rows symlinked under e6 names); existing modes
+    unchanged (exp6 output byte-identical to checks/exp6-readout; newhand identical to NH stage 2 up to the run-path
+    normalisation of its crash line).

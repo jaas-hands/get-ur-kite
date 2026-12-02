@@ -352,9 +352,57 @@ def newhand(a):
     print("\n".join(md))
 
 
+def e6nh(a):
+    """Exp-6 new-hand addendum (docs/newhand_live_proposal.md, amendment 2026-12-02 ~05:45), REPORT ONLY, fixed before any
+    addendum result. Rows e6_open_s0-s2 / e6_ctl_s0-s2 on --hands (inspire aero sharpa metahand schunk), s8000000 x 100, NH
+    run metrics (nh_metrics: no KITE row, no lag). --base-root DIR: NH stage 2's output root; its bnew_tail_s0 runs (same
+    hands, same episodes) are the base. Reported: per-hand table (nh_table) + crashes; per seed open vs its control (exact
+    McNemar, paired by hand and episode, discordant pairs summed over hands) and per hand; pooled over seeds and hands
+    (secondary); each e6 row vs bnew_tail_s0 per seed pooled over hands. No pass / fail line."""
+    R = a.out_root / "runs"; rows = [f"e6_{k}_s{s}" for s in range(3) for k in ("open", "ctl")]
+    md = [f"# {a.title}", "", "Report only: no automatic verdict (exp-6 addendum).", ""]; crashed = []; per_run = []; G = {}; res = {}
+    for h in a.hands:
+        G[h] = {}
+        for row in rows:
+            G[h][row], c = nh_load(R, h, row); crashed += [f"{h} {x}" for x in c]
+            per_run += [{"hand": h, "row": row, "episode": e, **{k: v for k, v in m.items() if k != "cb"}} for e, m in G[h][row].items()]
+        if a.base_root:
+            G[h]["bnew_tail_s0"], c = nh_load(Path(a.base_root) / "runs", h, "bnew_tail_s0"); crashed += [f"{h} [base] {x}" for x in c]
+        md += nh_table(h, G[h], rows + (["bnew_tail_s0"] if a.base_root else [])) + [""]
+
+    def pooled(pairs, hands):
+        n = x = y = b10 = b01 = 0
+        for h in hands:
+            for ra, rb in pairs:
+                nn, xa, yb, c10, c01, _ = paired(G[h][ra], G[h][rb]); n += nn; x += xa; y += yb; b10 += c10; b01 += c01
+        return {"pairs": n, "a_ok": x, "b_ok": y, "n10": b10, "n01": b01, "p": PA.mcnemar(b10, b01)}
+    md += ["## Per seed: open vs control (exact McNemar, paired by hand and episode)", "",
+           "| comparison | hand | pairs | open ok | ctl ok | n10 | n01 | p |", "|---|---|---|---|---|---|---|---|"]
+    for s in range(3):
+        pr = [(f"e6_open_s{s}", f"e6_ctl_s{s}")]
+        for h in a.hands + ["pooled"]:
+            r = pooled(pr, a.hands if h == "pooled" else [h]); res.setdefault("per_seed", {})[f"s{s} | {h}"] = r
+            md.append(f"| open_s{s} vs ctl_s{s} | {h} | {r['pairs']} | {r['a_ok']} | {r['b_ok']} | {r['n10']} | {r['n01']} | {r['p']:.4g} |")
+    r = pooled([(f"e6_open_s{s}", f"e6_ctl_s{s}") for s in range(3)], a.hands); res["pooled"] = r
+    md += ["", "## Secondary: open vs control pooled over seeds and hands", "", "| pairs | open ok | ctl ok | n10 | n01 | p |",
+           "|---|---|---|---|---|---|", f"| {r['pairs']} | {r['a_ok']} | {r['b_ok']} | {r['n10']} | {r['n01']} | {r['p']:.4g} |"]
+    if a.base_root:
+        md += ["", "## Secondary: vs bnew_tail_s0 (NH stage 2 runs, same episodes), pooled over hands", "",
+               "| row | pairs | row ok | base ok | n10 | n01 | p |", "|---|---|---|---|---|---|---|"]
+        for row in rows:
+            r = pooled([(row, "bnew_tail_s0")], a.hands); res.setdefault("vs_base", {})[row] = r
+            md.append(f"| {row} | {r['pairs']} | {r['a_ok']} | {r['b_ok']} | {r['n10']} | {r['n01']} | {r['p']:.4g} |")
+    md += ["", "## Crashes", ""] + ([f"- {x}" for x in crashed] or ["- none"])
+    a.report.write_text("\n".join(md) + "\n"); json.dump(res | {"crashed": crashed}, open(a.report.with_suffix(".json"), "w"), indent=1, default=float)
+    with open(a.report.parent / (a.report.stem + "_per_run.csv"), "w", newline="") as f:
+        if per_run:
+            w = csv.DictWriter(f, fieldnames=list(per_run[0].keys())); w.writeheader(); w.writerows(per_run)
+    print("\n".join(md))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=["select", "report", "part2", "part3", "exp6", "newhand"]); ap.add_argument("--out-root", type=Path, required=True)
+    ap.add_argument("mode", choices=["select", "report", "part2", "part3", "exp6", "newhand", "e6nh"]); ap.add_argument("--out-root", type=Path, required=True)
     ap.add_argument("--report", type=Path, required=True); ap.add_argument("--rows", nargs="*", default=[])
     ap.add_argument("--ref", default="bnew_tail_s0"); ap.add_argument("--candidate", default=None)
     ap.add_argument("--hands", nargs="+", default=["barrett", "wuji", "allegro"]); ap.add_argument("--title", default="BW-1 report (s5000000)")
@@ -362,8 +410,9 @@ def main():
     ap.add_argument("--extra-root", nargs="*", default=[], help="exp6: HAND=DIR:SET, a second episode set for that hand")
     ap.add_argument("--set-name", default="8000000", help="exp6: name of the --out-root episode set")
     ap.add_argument("--offline", default=None, help="newhand: offline guard json (corr_mm) for the exploratory link")
+    ap.add_argument("--base-root", default=None, help="e6nh: NH stage 2 output root (its bnew_tail_s0 runs = the base)")
     a = ap.parse_args()
-    {"select": select, "report": report, "part2": part2, "part3": part2, "exp6": exp6, "newhand": newhand}[a.mode](a)
+    {"select": select, "report": report, "part2": part2, "part3": part2, "exp6": exp6, "newhand": newhand, "e6nh": e6nh}[a.mode](a)
 
 
 if __name__ == "__main__":

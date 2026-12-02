@@ -47,6 +47,13 @@ esac
 if [ "${BW1_JOB:-}" = fs ]; then case $row in  # FS v2 live readout rows only
   fs2_s[012]_100k_raw|bw1_s[012]_100k_raw|bnew_tail_s0|bnew_tail_s0_wrist15|cf3e_s0|kite|e6_open_s[012]) ;;
   *) echo "REFUSED: BW1_JOB=fs: row '$row' is not an FS v2 readout row" >&2; exit 3;; esac; fi
+# (exp-6 new-hand addendum, amendment 2026-12-02 ~05:45) newhand may run the 6 exp-6 finals e6_open_s0-s2 / e6_ctl_s0-s2 on
+# inspire / aero / sharpa / metahand / schunk only (the NH stage-2 hands); any other e6_* row is refused under newhand.
+if [ "${BW1_JOB:-}" = newhand ]; then case $row in
+  e6_open_s[012]|e6_ctl_s[012]) case $h in inspire|aero|sharpa|metahand|schunk) ;;
+      *) echo "REFUSED: BW1_JOB=newhand: exp-6 row '$row' is for inspire / aero / sharpa / metahand / schunk only, not '$h'" >&2; exit 3;; esac;;
+  e6_*) echo "REFUSED: BW1_JOB=newhand: row '$row' is not an exp-6 addendum row" >&2; exit 3;;
+esac; fi
 out=$PA_OUT/runs/$h/$row/$ep; [ -f $out/done ] && exit 0; mkdir -p $out
 HERE=$(cd "$(dirname "$0")" && pwd)
 C=$PA_DATA/object_suite_main_paper_contacts_v1_fresh_s$set_.pt; R=$PA_DATA/100_franka_robotiq_object_suite_pick_place_high_level_fresh_s$set_.pt
