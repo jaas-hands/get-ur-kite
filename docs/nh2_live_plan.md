@@ -77,4 +77,11 @@ own hands on the same episodes?
   check). The fresh-set job (independent of the hand files) was resubmitted on its own.
 - 2026-12-02 13:25 (Simon decided): ask Aryan for his generated hand files and built KITE artifacts; Parts A and C wait for
   them and must then pass the byte check unchanged. Part B and the fresh set go ahead.
+- 2026-12-02 15:30 (record of facts; no NH2 result exists): Aryan sent the files NH stage 2 ran on (`nh_kite_files.tar.gz`,
+  sha256 0ff23ff7…, 466 files + per-file SHA256SUMS; `nh_inputs_v1.tar.gz`, sha256 ab589a37… = newhand/nh_inputs.sha256;
+  VERSIONS.txt: Python 3.10.20, torch 2.9.1+cpu, trimesh 4.10.1, numpy 2.2.6, scipy 1.15.3, mujoco 3.8.0). Both downloads
+  match his SHA256SUMS. Install as his VERSIONS.txt says (patch, extract, apply_kite_patch.sh must print NH_KITE_READY with
+  the byte check unchanged), after the F0 "before" runs on the unpatched KITE. Part A goes ahead on the laptop sim root.
+  Part C (Shadow live) stays on hold: his files cover the 7 external hands only, so a Shadow build cannot pass a byte check;
+  it needs its own decision before any Shadow live run.
 
