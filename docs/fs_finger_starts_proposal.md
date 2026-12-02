@@ -182,3 +182,16 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
   the ~02:32 design change: 3 seeds s0-s2 with the existing BW-1 100k raw checkpoints as the seed-paired controls. It is the
   design only: the HOLD above stays (no FS launch until her exp-6 checks are in AND her explicit go, then Aryan reconfirms
   compute).
+
+- 2026-12-02 ~02:55 UTC, noise-floor result (evidence for the ~02:32 entry; not a gate; FS stays on HOLD). Job
+  fs_nf_08d9b00, one g6e.xlarge (i-0e58af2042fe652b7), code a2d1998 (BW-1's own), config bw1_hf_s2, run twice on the same
+  box, steps 100-1000 (outputs: checks/fs-tests/08d9b00.../noise_floor/). Max relative difference (as test (f)):
+  | comparison | train/loss | train/root | train/joint |
+  |---|---|---|---|
+  | run 1 vs run 2 (same code, same box) | 0.287 | 0.0138 | 0.0082 |
+  | run 1 vs BW-1's log | 0.330 | 0.0226 | 0.0103 |
+  | run 2 vs BW-1's log | 0.204 | 0.0215 | 0.0105 |
+  | test (f), port flag-off vs BW-1's log, s2 (s0-s3) | 0.217 (0.217-0.429) | 0.018-0.029 | 0.011-0.025 |
+  At step 100, run 2 matches BW-1's log to ~2e-7 on loss / root / joint while run 1 already differs (loss 47.658 vs 47.724,
+  rel 1.4e-3); the largest gaps are at step 200 (run 1 vs run 2: 0.58 on some logged train/* term). BW-1's own code on one
+  GPU does not reproduce itself, by the same order as test (f)'s port-vs-BW-1 gap: consistent with GPU nondeterminism.
