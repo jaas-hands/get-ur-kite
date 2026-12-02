@@ -45,6 +45,14 @@ f0cmp)
   ( . "$R/env.sh"; python "$REPO/scripts/closed_loop_sim/newhand/f0_compare.py" "$OUT/f0" ); tail -5 "$OUT/f0/f0_compare.json" ;;
 verify55)
   bash "$REPO/scripts/closed_loop_sim/verify_ep55.sh" "$R" "$R/ckpt/cf3e_s0.pt" ;;
+checks)  # F1-F4 on the 5 live new hands with NH2's rows, shipped eps 0-5 only (guard job nhs1); never the fresh set
+  C=$OUT/checks; mkdir -p "$C"; HS=(inspire aero sharpa metahand schunk)
+  ( . "$R/env.sh"; export PYTHONPATH=$REPO/src:$PYTHONPATH; cd "$R/kite" && python "$REPO/scripts/closed_loop_sim/newhand/check_f1.py" "$C/f1.json" $(printf 'nh_%s_right ' "${HS[@]}") > "$C/f1.log" 2>&1 ) || true
+  export PA_ROOT=$R PA_OUT=$C BW1_JOB=nhs1 PA_DATA=$DATA
+  { for h in "${HS[@]}"; do for r in "${ROWS[@]}"; do for e in 0 1 2 3 4; do echo "$h $r $e"; done; done; echo "$h bnew_tail_s0 5"; done; } \
+    | xargs -P "$J" -L 1 bash -c 'bash '"$REPO"'/scripts/closed_loop_sim/bw1/one.sh shipped "$0" "$1" "$2"'
+  for h in "${HS[@]}"; do ( . "$R/env.sh"; export PYTHONPATH=$REPO/src:$PYTHONPATH; python "$REPO/scripts/closed_loop_sim/check_j1_adapter.py" --run "$C/runs/$h/bnew_tail_s0/5" > "$C/f23_$h.log" 2>&1 ) || true; done
+  python3 "$HERE/nh2_checks_report.py" "$C" ;;
 run)
   shift; hands=("$@"); export PA_ROOT=$R PA_OUT=$OUT/s11000000 PA_DATA=$DATA BW1_JOB=nh2; mkdir -p "$PA_OUT"
   for f in object_suite_main_paper_contacts_v1_fresh_s11000000.pt 100_franka_robotiq_object_suite_pick_place_high_level_fresh_s11000000.pt; do

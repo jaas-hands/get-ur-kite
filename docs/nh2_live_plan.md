@@ -84,4 +84,10 @@ own hands on the same episodes?
   the byte check unchanged), after the F0 "before" runs on the unpatched KITE. Part A goes ahead on the laptop sim root.
   Part C (Shadow live) stays on hold: his files cover the 7 external hands only, so a Shadow build cannot pass a byte check;
   it needs its own decision before any Shadow live run.
+- 2026-12-02 16:00 (record of facts): laptop sim root (setup_sim.sh with uv-managed Python 3.10.22; torch 2.9.1+cpu, trimesh
+  4.10.1, numpy 2.2.6, scipy 1.15.3, mujoco 3.8.0 as Aryan's VERSIONS.txt). verify_ep55: PASS (KITE 100 %, 22.835 / 32.496;
+  CF-3e 2.83 %, 96.171 / 161.920). F0 before / after Aryan's files: 15 / 15 runs each, every npz / csv byte-identical, all 15
+  scores json equal after normalising the output path (f0_compare.py normalises only /nh/f0/ paths; ours are /nh2/f0/).
+  apply_kite_patch.sh with Aryan's files: NH_KITE_READY (459 files + 7 artifacts). Next: F1-F4 on the 5 hands with NH2's 8
+  rows on shipped eps 0-5 (job nhs1), reported by scripts/eval_new_models/nh2_checks_report.py.
 
