@@ -104,4 +104,12 @@ fails; anything would require looking at stage-2 records before the readout.
   0.08 mm (gate 3 mm). Remaining for 3b/3c: KITE's surface template for shadowhand_right (~10 GB RAM build, run after the
   closed-loop jobs), the palm <- KITE base transform at WRJ = 0, a Shadow version of getkite/kite_head.py's adapter, and
   200k training records (generator, seed 20261203).
+- 2026-12-02 03:05 (Simon: "train B4-Shadow on the cluster"; no stage-3 result exists): 3b is done in two steps, mirroring
+  how LEAP's B4 heads were made (KITE-data head b0-trunk -> B0-ds -> B4):
+  3b-1 KITE's own trainer and data generator for `shadowhand_right` (scripts/train_leap_head.py with GETKITE_B0_HAND,
+  GETKITE_B0_INIT=source, GETKITE_B0_UNFREEZE=trunk: ψ frozen, trunk and per-hand parameters trained), 200k KITE-generated
+  examples (synthetic_data.train_samples=200000), KITE's settings otherwise, epoch cap 100; a 2k-example smoke job first.
+  3b-2 = B4-Shadow: continue the 3b-1 head with KITE's loss on 200k records of our Shadow generator (seed 20261203),
+  trunk trained, epoch chosen on a held-out 5 % of those records (never on stage-1 or stage-2 records).
+  Both are scored with the same adapter on the stage-1 records (validation) and once on the stage-2 records.
 

@@ -38,6 +38,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 KITE = Path(os.environ.get("KITE_ROOT", REPO / "third_party" / "KITE")).resolve()
 LEAP_NAME = "leaphand_right"
+# GETKITE_B0_HAND: another hand in KITE's registry (e.g. shadowhand_right, docs/shadow_offline_plan.md stage 3b-1).
+HAND = os.environ.get("GETKITE_B0_HAND", LEAP_NAME)
 
 
 def _patch_trimesh_closest_point(chunk: int = 1024) -> None:
@@ -197,7 +199,7 @@ def _log_metrics_to_file(argv, defaults) -> None:
 
 
 def main() -> None:
-    if not (KITE / "assets" / "dro_urdf_robot" / "leaphand" / "leap_hand_right_extended.urdf").is_file():
+    if HAND == LEAP_NAME and not (KITE / "assets" / "dro_urdf_robot" / "leaphand" / "leap_hand_right_extended.urdf").is_file():
         sys.exit("LEAP is not in KITE's assets yet: run `python scripts/install_kite_leap.py` first.")
     os.chdir(KITE)  # KITE's configs use paths relative to its root
     sys.path.insert(0, str(KITE))
@@ -205,7 +207,8 @@ def main() -> None:
 
     import runpy
 
-    _patch_leap_regions()
+    if HAND == LEAP_NAME:
+        _patch_leap_regions()
 
     import networks.contact_probe_policy_paired_cotrain as cotrain
 
@@ -215,8 +218,8 @@ def main() -> None:
         cotrain.ContactProbePolicyPairedCoTrain, cotrain._ALWAYS_SHARED_SUBMODULE_NAMES
     )
     defaults = [
-        f"decoder_bank.embodiments=[{LEAP_NAME}]",
-        f"+surface_template.per_embodiment.{LEAP_NAME}=4096",
+        f"decoder_bank.embodiments=[{HAND}]",
+        f"+surface_template.per_embodiment.{HAND}=4096",
         "run_tag=leap_head_b0",
         "wandb.name=leap_head_b0",
         f"training.save_dir={REPO / 'outputs' / 'leap_head' / 'b0'}",
