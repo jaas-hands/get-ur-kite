@@ -425,3 +425,9 @@ decide which seeds come here. Our side runs only the live gate as she specified,
   - Addendum, report only, after the main readout: e6_open / e6_ctl s0-s2 on the NH stage-2 hands (inspire, aero, sharpa,
     metahand, schunk), s8000000 x 100, BW1_JOB=newhand; the guard is extended to these 6 row names and that amendment is
     logged and pushed before it runs.
+
+- 2026-12-02 ~02:50 UTC, exp-6 pre-check gap (no exp-6 sim on s8000000 / s9100000 has run): j1_adapter.json recorded
+  canonical_frame but not canonical_origin (the adapter reads it from the checkpoint config and wraps the model with
+  CanonicalFrame(origin=...); False for all 9 checkpoints, from their configs). Decided (coordinator): the field is added to
+  j1_adapter.json (j1_rollout_adapter.py, metadata only; behaviour unchanged), checked by one loader-check episode from the
+  pushed commit (field written false; j1_actions.npz byte-identical to the pre-check episode of the same row).

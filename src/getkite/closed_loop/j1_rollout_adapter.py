@@ -163,6 +163,7 @@ class J1RolloutAdapter:
             "intent": "KITE saved oracle latent, unmodified",
             "frame": "KITE dataset-shifted frame; rollout restores world translation",
             "canonical_frame": bool(ck["config"].get("canonical_frame")),
+            "canonical_origin": bool(ck["config"].get("canonical_origin")),  # exp-6 pre-check 2026-12-02: recorded, as the check names it
             "finger_clamping": "none in adapter; existing KITE controller unchanged",
             "fk_check": self.check_fk(runtime.robot_model),
         }
