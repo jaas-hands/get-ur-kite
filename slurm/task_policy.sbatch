@@ -92,11 +92,16 @@ case $STAGE in
     # Episode 0 of each matches the authors' one-episode validation in TASK_POLICY_MANIFEST.json.
     if [ "$GPU_ALLOC" = 1 ]; then CT=placing; else CT=keyboard; fi
     DECS="kite"; [ -n "${GETKITE_CF3E_CKPT:-}" ] && DECS="kite cf3e" || echo "GETKITE_CF3E_CKPT unset: checking KITE's decoder only"
-    for dec in $DECS; do
+    echo "GETKITE_CF3E_CKPT=${GETKITE_CF3E_CKPT:-<unset>}"
+    RC=0
+    for dec in $DECS; do  # run every decoder even if one fails; the job fails at the end if any did
       CK=(); [ "$dec" != kite ] && CK=(--checkpoint "$GETKITE_CF3E_CKPT")
+      echo "=== check: $CT barrett decoder=$dec device=$DEVICE"
       "$GETKITE_PY" scripts/run_task_policy.py --task $CT --hand barrett --seed 1 --decoder $dec "${CK[@]}" --count 1 \
-        --device "$DEVICE" --out "$GETKITE_RUNS/task_policy/check/${CT}_barrett_${dec}_$([ "$GPU_ALLOC" = 1 ] && echo gpu || echo cpu)"
+        --device "$DEVICE" --out "$GETKITE_RUNS/task_policy/check/${CT}_barrett_${dec}_$([ "$GPU_ALLOC" = 1 ] && echo gpu || echo cpu)" \
+        || { echo "=== check FAILED for decoder=$dec"; RC=1; }
     done
+    [ "$RC" = 0 ] || exit 1
     ;;
   run)
     TASK=$1 HAND=$2 DECODER=$3 SEED=$4 CHUNK=${5:-10}
