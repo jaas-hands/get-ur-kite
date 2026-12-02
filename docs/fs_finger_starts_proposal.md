@@ -308,3 +308,13 @@ blocks, from the start as drawn so far, with its own draws: a finger start can s
   - If g6e.xlarge capacity returns, it is used, two at a time, only when the G quota allows (never above 8 vCPU).
   - No other GPU families. Same code, configs, commit 002d150, watcher and auto-resume; the instance type does not change the
     recipe; each run's instance type is recorded in the launch report. Mixed types across seeds are OK (same GPU model).
+
+- 2026-12-02 ~04:50 UTC, FS v2 CAPACITY + WATCHER LOG (Aryan, relayed by the coordinator; amendment only, no runs touched).
+  - Aryan's words: "keep retrying for L40s only". s1 (and s2 when a G slot frees) keep retrying g6e.xlarge Spot in every AZ,
+    every 5 min. No other GPU families. The g6e.2xlarge fallback (after ~05:20 UTC) applies only when the whole 8-vCPU G quota
+    is free, unchanged.
+  - Status at 04:50: s0 (fs2_hf) on i-0e905b2d02167f2cf g6e.xlarge, training since 04:33:15 UTC. s1 launch at 04:44:45 failed
+    (InsufficientInstanceCapacity for g6e.xlarge in all AZs); retrying.
+  - Training watcher (scratchpad tooling, not in this repo) crashed at ~04:38 UTC parsing an S3 timestamp (RFC-1123 date, not
+    ISO). Fixed to parse both formats, with each watch round wrapped so one error cannot stop it; restarted 04:43:40 UTC. No
+    runs, configs or code were touched; s0 trained throughout. Gap in watching: ~5 min (no milestone or alert was due).
