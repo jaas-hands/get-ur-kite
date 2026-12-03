@@ -10,6 +10,7 @@ episode as the lag reference. Crashes are listed and left out of every test, nev
       pooled CL vs base exact McNemar per hand (primary), each CL vs its base / wrist-only alpha 1.5 / bnew_tail_s0.
   part3 (s7000000):     same as part2 with --pairs PF:BASE ...; decision = REACH KEPT (pooled PF not significantly worse
       than its base on any hand); the precision criterion is the offline guard (bw1_guards.py).
+  d1bv (s7000000):      python readout.py d1bv --out-root ASSEMBLED --report D1BV.md --title ...  (D1-bv live check, report only)
   report (s5000000):    python readout.py report --out-root OUT --report REPORT.md --rows ROW ... --ref bnew_tail_s0
                           --candidate ROW
       per hand: success, Wilson 95 %, exact McNemar of every row vs the reference (paired, same episodes), failure stages,
@@ -161,15 +162,62 @@ def part2(a):
     print("\n".join(md))
 
 
+D1 = ["d1bv_s0", "d1bv_s1", "d1bv_s2"]
+
+
+def d1bv(a):
+    """D1-bv live check (bw1-train docs/bw1_part2_proposal.md amendment 2026-12-03, Aryan's go), REPORT ONLY, fixed before any
+    run. s7000000, Barrett / Wuji / Allegro, eps 0-99. --out-root: the ASSEMBLED root (d1bv_assemble.py: the new d1bv rows +
+    the part-2 rows kite / bnew_tail_s0 / bw1_s2_100k_raw / bw1_s3_100k_raw, reused, one checkpoint sha per row).
+    Rows d1bv_s0-s2 = d1_bv_long_hf{,_s1,_s2} best.pt, picked on SOURCE VALIDATION (val macro success, then macro contact_mm;
+    steps 92.5k / 97.5k / 87.5k); BW-1 rows are fixed 100k raw snapshots, B-new+tail s0 its predeclared final step.
+      Per hand: the per-row table (success, Wilson, failure stages c/g/l/ca/s, touch->close, flex after touch, wrist step,
+      c2_pen, d_clamp), each D1-bv seed and the 3-seed mean.
+      Exact McNemar, paired by episode, vs bw1_s2_100k_raw, bnew_tail_s0 and KITE: each D1-bv seed; D1-bv pooled over the 3
+      seeds (discordant pairs summed over seeds; each reference episode then enters 3 times); per hand and pooled over B / W / A.
+      Crashes listed and left out. No pass / fail line."""
+    R = a.out_root / "runs"; refs = ["bw1_s2_100k_raw", "bnew_tail_s0", "kite"]
+    rows = D1 + ["bw1_s2_100k_raw", "bw1_s3_100k_raw", "bnew_tail_s0", "kite"]
+    md = [f"# {a.title}", "", "Report only: no automatic verdict. D1-bv rows are best.pt picked on SOURCE VALIDATION (val macro "
+          "success, then macro contact_mm; steps 92.5k / 97.5k / 87.5k); BW-1 rows are fixed 100k raw snapshots; B-new+tail s0 is "
+          "its predeclared final step.", ""]
+    crashed, res, per_run, G = [], {}, [], {}
+    for h in a.hands:
+        G[h] = {}
+        for row in rows:
+            G[h][row], c = load(R, h, row); crashed += [f"{h} {x}" for x in c]
+            per_run += [{"hand": h, "row": row, "episode": e, **{k: v for k, v in m.items() if k != "cb"}} for e, m in G[h][row].items()]
+        md += table(h, G[h], rows)
+        ks = [sum(m["success"] for m in G[h][r].values()) for r in D1]
+        res.setdefault(h, {})["d1bv_mean"] = float(np.mean(ks)); md += ["", f"D1-bv 3-seed mean: {np.mean(ks):.1f} successes (seeds {ks})", ""]
+    md += ["## Exact McNemar, paired by episode (report only)", "",
+           "| reference | hand(s) | D1-bv | pairs | D1-bv ok | ref ok | n10 (D1 only) | n01 (ref only) | p |", "|---|---|---|---|---|---|---|---|---|"]
+    for ref in refs:
+        for name, hs in [(h, [h]) for h in a.hands] + [("pooled B/W/A", list(a.hands))]:
+            for d1 in D1 + ["pooled s0-s2"]:
+                n = x = y = n10 = n01 = 0
+                for h in hs:
+                    for r in (D1 if d1 == "pooled s0-s2" else [d1]):
+                        nn, xx, yy, b10, b01, _ = paired(G[h][r], G[h][ref]); n += nn; x += xx; y += yy; n10 += b10; n01 += b01
+                p = PA.mcnemar(n10, n01); res.setdefault("mcnemar", {})[f"{ref}|{name}|{d1}"] = {"pairs": n, "d1_ok": x, "ref_ok": y, "n10": n10, "n01": n01, "p": p}
+                md.append(f"| {ref} | {name} | {d1} | {n} | {x} | {y} | {n10} | {n01} | {p:.4g} |")
+    md += ["", "## Crashes", ""] + ([f"- {x}" for x in crashed] or ["- none"])
+    a.report.write_text("\n".join(md) + "\n"); json.dump(res | {"crashed": crashed}, open(a.report.with_suffix(".json"), "w"), indent=1, default=float)
+    with open(a.report.parent / (a.report.stem + "_per_run.csv"), "w", newline="") as f:
+        if per_run:
+            w = csv.DictWriter(f, fieldnames=list(per_run[0].keys())); w.writeheader(); w.writerows(per_run)
+    print("\n".join(md))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=["select", "report", "part2", "part3"]); ap.add_argument("--out-root", type=Path, required=True)
+    ap.add_argument("mode", choices=["select", "report", "part2", "part3", "d1bv"]); ap.add_argument("--out-root", type=Path, required=True)
     ap.add_argument("--report", type=Path, required=True); ap.add_argument("--rows", nargs="*", default=[])
     ap.add_argument("--ref", default="bnew_tail_s0"); ap.add_argument("--candidate", default=None)
     ap.add_argument("--hands", nargs="+", default=["barrett", "wuji", "allegro"]); ap.add_argument("--title", default="BW-1 report (s5000000)")
     ap.add_argument("--pairs", nargs="*", default=[]); ap.add_argument("--ref2", default="bnew_tail_s0_wrist15")
     a = ap.parse_args()
-    {"select": select, "report": report, "part2": part2, "part3": part2}[a.mode](a)
+    {"select": select, "report": report, "part2": part2, "part3": part2, "d1bv": d1bv}[a.mode](a)
 
 
 if __name__ == "__main__":

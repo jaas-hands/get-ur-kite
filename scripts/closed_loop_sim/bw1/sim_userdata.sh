@@ -27,6 +27,10 @@ for f in 100_franka_robotiq_object_suite_pick_place_high_level_fresh_s$SET.pt ob
 mkdir -p "$E/ckpt" "$OUT"; aws s3 cp --quiet "$P/env/ckpts.txt" /root/ckpts.txt || { st "FAILED ckpts.txt"; bye; }
 while read -r name key; do [ -n "$name" ] && { aws s3 cp --quiet "s3://$BUCKET/$key" "$E/ckpt/$name.pt" || { st "FAILED ckpt $name"; bye; }; }; done < /root/ckpts.txt
 sha256sum "$E"/ckpt/*.pt | sed "s#$E/ckpt/##" > /root/ckpt_sha.txt; aws s3 cp --quiet /root/ckpt_sha.txt "$P/boxes/$SHARE/ckpt_sha.txt"
+# optional: $P/env/ckpt_sha_expected.txt ("<sha256>  <name>.pt"); when present every listed checkpoint must match before any run
+# (lines as in extender 834e317 / 437608e; added here for the D1-bv live check, 2026-12-03)
+if aws s3 cp --quiet "$P/env/ckpt_sha_expected.txt" /root/ckpt_exp.txt 2>/dev/null; then
+  ( cd "$E/ckpt" && sha256sum -c --quiet /root/ckpt_exp.txt ) || { st "FAILED ckpt sha"; bye; }; st "ckpt sha ok: $(wc -l < /root/ckpt_exp.txt) checkpoints"; fi
 aws s3 cp --quiet "$P/env/list_$SHARE.txt" /root/list.txt || { st "FAILED list"; bye; }
 # resume: runs already finished (done files) from a previous box of this share are restored and skipped
 aws s3 sync --quiet "$P/runs" "$OUT/runs" --exclude '*' --include '*/done' || true

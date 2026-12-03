@@ -5,16 +5,25 @@
 #   <set>  4000000 | 5000000 | 7000000 | 3000000 (fresh episode set; see the guard);  <row>  kite | <name> with checkpoint $PA_ROOT/ckpt/<name>.pt
 #          | bnew_tail_s0_wrist15
 # Env: PA_ROOT (closed-loop-sim root: env.sh, kite/, ckpt/), PA_OUT (output root), PA_DATA (dir with the fresh set files),
-#      BW1_JOB (selection | report | part2 | part3 | check; see the guard below)
+#      BW1_JOB (selection | report | part2 | part3 | check | d1bv; see the guard below)
 set -u
 set_=$1 h=$2 row=$3 ep=$4
 # Episode-set guard (Aryan, 2026-12-01): BW1_JOB must name the job, and each job may use only its set:
 #   selection -> s4000000 (BW-1 snapshots before the report); report -> s5000000 (final BW-1 report only);
 #   part2 / part3 -> s7000000 (part-2 / part-3 readouts only; s6000000 retired by Aryan, 2026-12-01);
 #   check -> s3000000 (loader / adapter checks).
+#   (D1-bv live check, Aryan 2026-12-03, bw1-train docs/bw1_part2_proposal.md amendment) d1bv -> s7000000 with barrett /
+#   wuji / allegro and ONLY the rows d1bv_s0 / d1bv_s1 / d1bv_s2 (d1_bv_long_hf{,_s1,_s2} best.pt); the d1bv_* rows exist for
+#   d1bv only. Reference rows (kite, bnew_tail_s0, bw1_s2 / s3_100k_raw) are reused from part 2, never rerun under d1bv.
 case "${BW1_JOB:-}:$set_" in
   selection:4000000|report:5000000|part2:7000000|part3:7000000|check:3000000) ;;
+  d1bv:7000000) case $h in barrett|wuji|allegro) ;;
+                  *) echo "REFUSED: BW1_JOB=d1bv: s7000000 is for barrett / wuji / allegro only, not '$h'" >&2; exit 3;; esac;;
   *) echo "REFUSED: BW1_JOB='${BW1_JOB:-}' may not use episode set s$set_" >&2; exit 3;;
+esac
+case $row in
+  d1bv_s[012]) [ "${BW1_JOB:-}" = d1bv ] || { echo "REFUSED: row '$row' is for BW1_JOB=d1bv only" >&2; exit 3; };;
+  *) [ "${BW1_JOB:-}" = d1bv ] && { echo "REFUSED: BW1_JOB=d1bv runs only d1bv_s0 / d1bv_s1 / d1bv_s2, not '$row'" >&2; exit 3; };;
 esac
 out=$PA_OUT/runs/$h/$row/$ep; [ -f $out/done ] && exit 0; mkdir -p $out
 HERE=$(cd "$(dirname "$0")" && pwd)
