@@ -143,3 +143,12 @@ Information only, every 2.5k steps and at 10k / 25k / 50k: near-goal val, 3x val
   success rule are unchanged. The chosen-snapshot rows (s0 100k EMA, s1 60k EMA, s2 80k raw, s3 80k raw) were in flight
   on the report box (~230 of 300 per row synced at 13:03) and finish as report-only rows. Part 2: the base rule stays,
   within 100k raw; the BW-1 branch bases are seeds 2 and 3 at 100k raw (supersedes the seed 1 / seed 3 tie-break).
+- 2026-12-03 ~19:55 UTC: larger-decoder capacity probe for Anushka, Step 1A/1B, one seed, report only (approved by Aryan;
+  launch only after Anushka's OK of the config sha256s). Configs made from configs/decoder/scratch/bw1_hf.json (sha256
+  2c91f4b427f12fd416a55df20c65a523cc5590c5726793f52677441b9216a874) by plain text substitution only, nothing else changed
+  (seed 0, snapshots 60k / 80k / 100k raw + EMA, EMA 0.999, no FS starts, data / schedule / wide starts as BW-1):
+  - A big_a384x8_hf.json: d_model 256 -> 384, n_layers 6 -> 8, out_dir big_a384x8_hf; sha256
+    c8b27ab30a690597adf831f5f780028c05a45cb96267a2c0313081bfb424632d; 16,319,668 params (decoder 15,559,818).
+  - B big_b512x12_hf.json: d_model 256 -> 512, n_layers 6 -> 12, out_dir big_b512x12_hf; sha256
+    ab33e91d2676089a2d715bbf54863b2ee863cedc63f4104d6d8b91e160f5bcd1; 40,932,020 params (decoder 40,172,170).
+  n_heads 8 divides both (head dim 48 / 64). BW-1 bw1_hf for reference: 6,145,908 params (decoder 5,386,058).
