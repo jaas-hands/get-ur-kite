@@ -98,4 +98,9 @@ own hands on the same episodes?
   Validator passed. SHA256: trajectories 88653381…, contacts e730e047… (full values in outputs/nh2_data/SHA256SUMS on the
   laptop and getkite_runs/nh2/genset_s11000000/SHA256SUMS on the cluster). Only these were read. Launch: Part B, then Part A,
   on the laptop (10 processes), from commit below.
+- 2026-12-02 22:05 (record of facts; no NH2 result read): the laptop runner (xargs, 10 processes) was stopped at 21:47 when the
+  Claude session ended. Done at that point: Part B 2,700 / 2,700 and Aero 800 / 800 (all rc=0). The 10 Inspire runs in
+  flight kept running and finished at 21:57 (each: scores json exit_code 0, 120 steps, no failure, full traces), but their
+  `done` markers were never written; the markers were restored from that evidence (no rerun). The remaining queue
+  (Inspire, Sharpa, MetaHand, Schunk) is restarted from the same snapshot (2172d16) with setsid, detached from the session.
 
