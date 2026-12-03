@@ -107,4 +107,11 @@ own hands on the same episodes?
   out-of-memory killer at 23:05:40 (laptop 15.5 GB, 10 parallel runs of ~1.4 GB plus contact_lag). It stays a crash in the
   readout (reported, left out of the tests, not rerun), as NH's precedent. To lower the risk, the runner's parallelism was
   reduced from 10 to 8 with SIGUSR2 to xargs (no run interrupted). Plan stop point: more than 2 % crashes.
+- 2026-12-03 01:25 (record of facts; no NH2 result read): correction to the 23:15 entry: the SIGUSR2 never reached xargs (the
+  runner kept 10 processes). A second out-of-memory crash followed: inspire / cf3e_s0 / ep 13, rc=137 (2 crashes in 5,290
+  finished runs, 0.04 %). Paused at 01:21 because Simon needs the laptop: runner, wrappers and simulations stopped (wrappers
+  first, so no `done` marker was written by the stop). Finished: Barrett / Wuji / Allegro 900 each, Aero / Inspire / MetaHand
+  800 each, Schunk 190. Interrupted without any output (scores file absent): schunk / bnew_tail_s1 / eps 90-99; their
+  folders are deleted before resuming, so they run once from the start. Not started: Schunk 600 more, Sharpa 800.
+  Resume with NH2_JOBS=8 (memory), from the same snapshot 2172d16, detached (setsid).
 
