@@ -103,4 +103,8 @@ own hands on the same episodes?
   flight kept running and finished at 21:57 (each: scores json exit_code 0, 120 steps, no failure, full traces), but their
   `done` markers were never written; the markers were restored from that evidence (no rerun). The remaining queue
   (Inspire, Sharpa, MetaHand, Schunk) is restarted from the same snapshot (2172d16) with setsid, detached from the session.
+- 2026-12-02 23:15 (record of facts; no NH2 result read): one crash so far, inspire / bw1_s3 / ep 6, rc=137: the kernel's
+  out-of-memory killer at 23:05:40 (laptop 15.5 GB, 10 parallel runs of ~1.4 GB plus contact_lag). It stays a crash in the
+  readout (reported, left out of the tests, not rerun), as NH's precedent. To lower the risk, the runner's parallelism was
+  reduced from 10 to 8 with SIGUSR2 to xargs (no run interrupted). Plan stop point: more than 2 % crashes.
 
