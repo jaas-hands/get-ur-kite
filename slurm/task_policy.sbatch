@@ -133,6 +133,20 @@ case $STAGE in
     "$GETKITE_PY" scripts/run_task_policy.py --task "$TASK" --hand "$HAND" --seed "$SEED" --decoder "$DECODER" \
       "${CK[@]}" --start-index "$START" --count "$CHUNK" --device "$DEVICE" --out "$OUT"
     ;;
+  shadow)
+    # Diagnostic D1 (docs/task_policy_diagnostics_plan.md): KITE's decoder drives, ours (GETKITE_SHADOW_ROWS="name=ckpt,...")
+    # are logged. SOURCE=policy|recorded; SEED is the policy seed (ignored for recorded).
+    SOURCE=$1 HAND=$2 SEED=$3 CHUNK=${4:-10}
+    START=$(( ${SLURM_ARRAY_TASK_ID:-0} * CHUNK ))
+    : "${GETKITE_SHADOW_ROWS:?set GETKITE_SHADOW_ROWS=name=ckpt,...}"
+    OUT=$GETKITE_RUNS/task_policy_shadow/$SOURCE/$HAND/seed_$SEED/chunk_$(printf %03d $START)_n$CHUNK
+    if [ -f "$OUT/run_manifest.json" ] && grep -q '"status": "ok"' "$OUT/run_manifest.json"; then
+      echo "done already: $OUT"; exit 0
+    fi
+    for kv in ${GETKITE_SHADOW_ROWS//,/ }; do echo "row=${kv%%=*} sha256=$(sha256sum "${kv#*=}" | cut -c1-16)"; done
+    "$GETKITE_PY" scripts/run_decoder_shadow.py --source "$SOURCE" --hand "$HAND" --seed "$SEED" \
+      --rows "$GETKITE_SHADOW_ROWS" --start-index "$START" --count "$CHUNK" --device "$DEVICE" --out "$OUT"
+    ;;
   *) echo "unknown stage $STAGE"; exit 2 ;;
 esac
 echo "end=$(date -Is)"
