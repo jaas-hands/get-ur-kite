@@ -512,3 +512,4 @@ decide which seeds come here. Our side runs only the live gate as she specified,
   2687 (normals); template / graph points and normals in world frame, graph neighbours and union mesh are identical. The
   box-built set stays pinned (newhand/kite_artifacts.json).
 - 2026-12-02 ~20:20 UTC (Aryan's go, relayed by the coordinator): KITE vs bnew_tail_s0 vs bw1_s2 videos rendered by deterministic re-run on s7000000, Aryan's go; no effect on any readout.
+- 2026-12-03 ~18:15 UTC (Aryan's go): D1-bv live check on s7000000, report only, logged in bw1-train docs/bw1_part2_proposal.md; its guard (BW1_JOB=d1bv), readout mode d1bv and d1bv_assemble.py are on extender branch d1bv-live (c9632da, on 9afc62f; sim / adapter path identical to 9afc62f).
