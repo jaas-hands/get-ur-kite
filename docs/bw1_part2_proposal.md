@@ -175,3 +175,25 @@ fingers-only did nothing and clamped fingers.
   s2+s3, exact McNemar: Barrett 133 vs 141 (p .30), Wuji 76 vs 67 (p .27), Allegro 17 vs 13 (p .52): no significant difference
   on any hand. Secondary: control vs base Barrett 141 vs 139 (p .88), Wuji 67 vs 62 (p .36), Allegro 13 vs 13 (p 1); Wuji
   touch->close median CL 44.5 / 40.0 vs control 75.0 / 61.0 steps (s2 / s3); max wrist step CL <= control on every hand.
+- 2026-12-03 ~18:15 UTC, D1-BV LIVE CHECK ON s7000000 (Aryan's go, relayed by the coordinator; REPORT ONLY, nothing decided on
+  it; design fixed before any run). New rows d1bv_s0 / s1 / s2 = d1_bv_long_hf{,_s1,_s2} best.pt (sha256 b81a21a6... /
+  6761a20a... / 62b162ca...; steps 92500 / 97500 / 87500): best-on-SOURCE-VALIDATION picks ("val macro success, then macro
+  contact_mm"), whereas BW-1 rows are fixed 100k raw snapshots and B-new+tail s0 its predeclared final step (marked in the
+  readout). Native wrist frame (canonical_frame false): the live J1 adapter loads them unchanged (model built from the
+  checkpoint's model_config / set_config, all state-dict keys match; CanonicalFrame only when canonical_frame is true).
+  - Hands Barrett / Wuji / Allegro, s7000000 eps 0-99: 900 new runs. Code and settings identical to the scored part-2 rows
+    (9afc62f, --adapter ours, no scaling). Launch commit extender c9632da (branch d1bv-live, on 9afc62f): diff to 9afc62f is
+    ONLY scripts/closed_loop_sim/bw1/{one.sh (guard), sim_userdata.sh (expected-sha check, lines as 437608e), readout.py
+    (mode d1bv), d1bv_assemble.py (new)}; empty on the sim / adapter path (src/, run_episode.sh, demo_task_j1.py and the other
+    closed_loop_sim/*.py, probe_a/, launch_sims.sh). Checked before any run: the D1-bv s0 smoke (Barrett, s3000000 ep 0) at
+    9afc62f is identical to the 437608e smoke (j1_actions / rollout_trace / execution_trace / kite_results / scores).
+  - Guard: BW1_JOB=d1bv -> s7000000, B / W / A, rows d1bv_s0-s2 only; d1bv rows refused for every other job (25 / 25 accept /
+    refuse tests). The box checks env/ckpt_sha_expected.txt before any run.
+  - References REUSED, not rerun: part-2 rows kite, bnew_tail_s0 (669553ce...), bw1_s2_100k_raw (3bc906fb...),
+    bw1_s3_100k_raw (dcae3e90...), each sha-checked by d1bv_assemble.py (one source per run, one sha per row, eps 0-99).
+  - Readout (readout.py d1bv, report only): per hand the per-row table (success, Wilson, failure stages, touch->close, flex
+    after touch, wrist step, c2_pen, d_clamp) and the D1-bv 3-seed mean; exact McNemar paired by episode vs bw1_s2_100k_raw,
+    bnew_tail_s0 and KITE, for each D1-bv seed and D1-bv pooled over seeds (discordant pairs summed over seeds), per hand and
+    pooled over B / W / A. Crashes listed, nothing rerun after results. Checked on stand-in data (part-2 rows symlinked as
+    d1bv rows): the McNemar counts reproduce the part-2 readout exactly (9 / 9).
+  - Infra as before: Spot box, auto-resume (max 3), On-Demand fallback, never two boxes on one task, $340 alert unchanged.
