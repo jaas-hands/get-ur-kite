@@ -147,6 +147,26 @@ case $STAGE in
     "$GETKITE_PY" scripts/run_decoder_shadow.py --source "$SOURCE" --hand "$HAND" --seed "$SEED" \
       --rows "$GETKITE_SHADOW_ROWS" --start-index "$START" --count "$CHUNK" --device "$DEVICE" --out "$OUT"
     ;;
+  variant|probe)
+    # T1-T3 (docs/task_policy_grasp_tests_plan.md). variant: our decoder (GETKITE_DECODER_CKPT) modified by
+    # GETKITE_VARIANT_ARGS (e.g. "--fingers-from kite" or "--alpha-fingers 2"); probe: gain probe with GETKITE_SHADOW_ROWS
+    # and GETKITE_CLOSING_JSON. NAME names the output folder.
+    NAME=$1 HAND=$2 SEED=$3 CHUNK=${4:-10}
+    START=$(( ${SLURM_ARRAY_TASK_ID:-0} * CHUNK ))
+    OUT=$GETKITE_RUNS/task_policy_${STAGE}s/$HAND/$NAME/seed_$SEED/chunk_$(printf %03d $START)_n$CHUNK
+    if [ -f "$OUT/run_manifest.json" ] && grep -q '"status": "ok"' "$OUT/run_manifest.json"; then
+      echo "done already: $OUT"; exit 0
+    fi
+    if [ "$STAGE" = variant ]; then
+      : "${GETKITE_DECODER_CKPT:?}"; echo "variant=$NAME args=${GETKITE_VARIANT_ARGS:-} sha256=$(sha256sum "$GETKITE_DECODER_CKPT" | cut -c1-16)"
+      "$GETKITE_PY" scripts/run_decoder_variant.py variant --hand "$HAND" --seed "$SEED" --checkpoint "$GETKITE_DECODER_CKPT" \
+        ${GETKITE_VARIANT_ARGS:-} --start-index "$START" --count "$CHUNK" --device "$DEVICE" --out "$OUT"
+    else
+      : "${GETKITE_SHADOW_ROWS:?}" "${GETKITE_CLOSING_JSON:?}"
+      "$GETKITE_PY" scripts/run_decoder_variant.py probe --hand "$HAND" --seed "$SEED" --rows "$GETKITE_SHADOW_ROWS" \
+        --closing-json "$GETKITE_CLOSING_JSON" --start-index "$START" --count "$CHUNK" --device "$DEVICE" --out "$OUT"
+    fi
+    ;;
   *) echo "unknown stage $STAGE"; exit 2 ;;
 esac
 echo "end=$(date -Is)"
