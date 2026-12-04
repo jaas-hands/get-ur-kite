@@ -65,3 +65,9 @@ other than KITE's point-cloud check.
   the unprobed runs): the probe's extra calls of KITE's decoder advance the global random-number generators that the
   policy's diffusion sampling also uses. Fix: the probe now saves and restores the torch (CPU, CUDA), numpy and random
   generator states around its calls (`_rng_isolated`, tested). The smoke is repeated before T1 starts.
+- Dec 4 18:40 (before any T1 result): after the RNG fix the probed Wuji episode 0 still differs from KITE's unprobed run
+  at float level on the same machine (laptop, CPU): same steps (92) and success, final object position ~2 mm apart, while
+  two unprobed runs are bit-identical. So the probe's extra calls of KITE's decoder touch some state of KITE's runtime
+  beyond the RNGs. T1 continues: it measures decoder responses at the states of KITE-driven episodes, which this does
+  not change in kind; T1 is not used to compare episode outcomes. Noted in the readout. (Cluster smoke: 92 vs 91 steps
+  was across different nodes; cluster CPU nodes are not bit-identical to each other either.)
