@@ -58,3 +58,10 @@ Code and this plan pushed first. Smoke (one episode per test and hand), then T1 
 fang partition is full until tomorrow) and T2/T3 on the cluster (gpu partition with fang where free). Stop and ask if a
 smoke shows a KITE-driven episode changed by the probe, if an FK guard fails, or if > 2 % of episodes error for a reason
 other than KITE's point-cloud check.
+
+## Amendment log
+
+- Dec 4 18:10 (smoke, before any T1-T3 result): the probe smoke changed KITE's Wuji episode 0 by one step (92 vs 91 in
+  the unprobed runs): the probe's extra calls of KITE's decoder advance the global random-number generators that the
+  policy's diffusion sampling also uses. Fix: the probe now saves and restores the torch (CPU, CUDA), numpy and random
+  generator states around its calls (`_rng_isolated`, tested). The smoke is repeated before T1 starts.

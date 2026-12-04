@@ -65,3 +65,19 @@ def test_gain_probe_logs_every_perturbation(tmp_path):
     # fingers fully opened: open limit for closing sign +1 is the lower limit
     assert np.allclose(z["start"][2][6:], -1.0)
     assert np.allclose(z["iterates"][0, 1, 2], z["start"][0] + 3.0)  # ours iterated 3x from the start
+
+
+def test_gain_probe_does_not_move_global_rng():
+    import torch
+
+    def noisy_kite(**k):
+        torch.rand(3); np.random.rand(3)  # a decoder that consumes RNG
+        return np.asarray(k["q_prev"], np.float32) * 0 + 5.0
+
+    g = GainProbe(noisy_kite, {"a": "x"}, None, closing_sign=np.ones(D - 6), every=1, iters=2)
+    torch.manual_seed(0); np.random.seed(0)
+    call(g)  # one normal decoder call (consumes once) + the probe (must not consume)
+    a = (torch.rand(1).item(), np.random.rand())
+    torch.manual_seed(0); np.random.seed(0)
+    torch.rand(3); np.random.rand(3)
+    assert a == (torch.rand(1).item(), np.random.rand())

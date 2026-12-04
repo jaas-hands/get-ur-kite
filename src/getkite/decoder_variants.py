@@ -76,6 +76,28 @@ class VariantDecoder:
         (out / "variant.json").write_text(json.dumps(meta, indent=2, default=str) + "\n")
 
 
+import contextlib
+
+
+@contextlib.contextmanager
+def _rng_isolated():
+    """Restore torch (CPU and CUDA), numpy and random generator states afterwards."""
+    import random
+
+    import torch
+
+    states = (torch.get_rng_state(), torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
+              np.random.get_state(), random.getstate())
+    try:
+        yield
+    finally:
+        torch.set_rng_state(states[0])
+        if states[1] is not None:
+            torch.cuda.set_rng_state_all(states[1])
+        np.random.set_state(states[2])
+        random.setstate(states[3])
+
+
 class GainProbe:
     def __init__(self, original, rows: dict[str, str], kite_root, closing_sign, *, every=10, iters=5, seed=0):
         self.original, self.rows, self.kite_root = original, dict(rows), kite_root
@@ -115,6 +137,13 @@ class GainProbe:
             lo, hi = runtime.robot_model.pk_chain.get_joint_limits()
             self.lo, self.hi = np.asarray(lo, np.float32), np.asarray(hi, np.float32)
         if self.step % self.every == 0:
+            with _rng_isolated():  # KITE's decoder may draw random numbers; the policy must see the same RNG stream
+                self._probe(runtime, contact_feature, q_prev, seed, q)
+        self.step += 1
+        return q
+
+    def _probe(self, runtime, contact_feature, q_prev, seed, q):
+        if True:
             qp = np.asarray(q_prev, dtype=np.float32).reshape(-1)
             decs = {"kite": lambda s: np.asarray(self.original(runtime=runtime, contact_feature=contact_feature,
                                                                 q_prev=s, seed=seed), np.float32).reshape(-1)}
@@ -133,8 +162,6 @@ class GainProbe:
                 L["episode"].append(self.episode); L["step"].append(self.step); L["pert"].append(p)
                 L["start"].append(s0); L["ref"].append(np.asarray(q, np.float32).reshape(-1)); L["q_prev"].append(qp)
                 L["iterates"].append(its)
-        self.step += 1
-        return q
 
     def save(self, out):
         out = Path(out)
