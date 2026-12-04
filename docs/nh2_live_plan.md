@@ -115,3 +115,12 @@ own hands on the same episodes?
   folders are deleted before resuming, so they run once from the start. Not started: Schunk 600 more, Sharpa 800.
   Resume with NH2_JOBS=8 (memory), from the same snapshot 2172d16, detached (setsid).
 
+- 2026-12-04 (record of facts, then Simon's decision): the runner finished all 6,700 runs on 2026-12-03 (resumed 03:28 with 8
+  processes from snapshot 2172d16; the 10 interrupted schunk / bnew_tail_s1 / eps 90-99 folders were deleted first and ran
+  once). Crashes: the 2 out-of-memory runs only. The committed `nh2_readout.py` (0fd8d8f) accepts a done marker only if it is
+  exactly `rc=0`, so it counted the 10 Inspire bnew_tail_s0 runs whose markers were restored on 2026-12-02 22:05 (eps 0, 1,
+  10-17; marker text `rc=0 (marker restored ...)`) as crashes, contrary to that amendment. Both readouts were shown to Simon:
+  as committed, P1 979 pairs, 149 vs 103, p 0.0045; with the 10 runs counted, 999 pairs, 151 vs 103, p 0.0031 (all 10 runs
+  failed; every success count is the same). Simon chose the second as the record: `nh2_readout_restored.py` runs
+  `nh2_readout.py` unchanged and reads only those 10 markers as `rc=0` (no file on disk changed). The as-committed output is
+  kept next to it (docs/nh2_readout_as_committed.md). s11000000 is now selection data for all 8 hands.
