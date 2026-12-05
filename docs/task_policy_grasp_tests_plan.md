@@ -71,3 +71,9 @@ other than KITE's point-cloud check.
   beyond the RNGs. T1 continues: it measures decoder responses at the states of KITE-driven episodes, which this does
   not change in kind; T1 is not used to compare episode outcomes. Noted in the readout. (Cluster smoke: 92 vs 91 steps
   was across different nodes; cluster CPU nodes are not bit-identical to each other either.)
+- Dec 4 22:00 (T5, added after the T2/T3 readout, before any T5 run): `calls3`, the T3 variant that needs no
+  second decoder at run time, with both rows (B-new + tail s1, BW-1 s3) on policy seeds 1 and 3, all three hands, same
+  machines (Barrett on fang/gpu A6000s excluding marschner-compute-01/02, which do not mount /home; Wuji and Allegro on
+  CPU nodes). Same readout (`readout_grasp_tests.py variants --seed 1|3`), paired against the same row unmodified on
+  that seed; seeds reported separately. Purpose: check a T3 variant on policy seeds that were not used to look at it.
+  Descriptive; a training change is still confirmed with recorded intents on fresh episodes.

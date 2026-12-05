@@ -67,16 +67,18 @@ def variants(a):
     rep = {}
     for h in HANDS:
         base = a.runs / "task_policy" / "placing" / h
-        kite = load(base / KITE_DIR[h] / "seed_2")
+        kite = load(base / KITE_DIR[h] / f"seed_{a.seed}")
         table = {"kite": kite}
         for r in ROWS:
-            table[r] = load(base / r / "seed_2")
+            table[r] = load(base / r / f"seed_{a.seed}")
             for v in VARIANTS:
-                table[f"{v}_{r}"] = load(a.runs / "task_policy_variants" / h / f"{v}_{r}" / "seed_2")
+                if not (a.runs / "task_policy_variants" / h / f"{v}_{r}" / f"seed_{a.seed}").is_dir():
+                    continue
+                table[f"{v}_{r}"] = load(a.runs / "task_policy_variants" / h / f"{v}_{r}" / f"seed_{a.seed}")
         everything = [t for t in table.values() if t]
         rest = {e: min(t[e][1] for t in everything if e in t) for e in kite}
         H = rep[h] = {}
-        print(f"\n== {h} (policy seed 2)   KITE {sum(s for s, _ in kite.values())}/{len(kite)}")
+        print(f"\n== {h} (policy seed {a.seed})   KITE {sum(s for s, _ in kite.values())}/{len(kite)}")
         print(f"  {'row':24} {'succ/n':>8} {'wilson95':>11} | {'vs same row unmodified':>26} | {'vs KITE':>20} | stages: never lifted / lifted, failed")
         for name, t in table.items():
             if name == "kite" or not t:
@@ -146,6 +148,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("mode", choices=("variants", "probe"))
     ap.add_argument("--runs", type=Path)
+    ap.add_argument("--seed", type=int, default=2, help="policy seed (variants mode)")
     ap.add_argument("--probe-root", type=Path)
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
