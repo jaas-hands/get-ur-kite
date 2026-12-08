@@ -5,7 +5,8 @@ Edit `main.tex`; `main.pdf` is the current eight-page review draft. This folder 
 - `references.bib`: research citations.
 - `figures/`: architecture diagram and repeated-call plot.
 - `corl_2024.sty` and `corlabbrvnat.bst`: course template files; keep unchanged.
-- `REVIEW_NOTES.md`: remaining teammate confirmations, including the AI disclosure.
+- `REVIEW_NOTES.md`: remaining teammate confirmations and pending evaluations.
+- `RESULT_SOURCES.md`: readouts for the RT1 and Shadow update.
 
 ## Build and review
 
@@ -17,4 +18,4 @@ tectonic -X compile main.tex --outdir . --keep-logs
 
 Check the PDF before committing both source changes and the updated PDF. Keep the final submission within 4–8 pages and resolve the brown review notes. Overleaf is optional; no ZIP is needed for this workflow.
 
-The imported draft was checked against the Google Doc, its result tables were checked against the saved evidence, and all eight PDF pages were inspected. Evidence snapshots, temporary conversions, and ZIP exports remain outside this folder.
+The current draft includes RT1 contact and task policy results, completed Shadow recorded intent runs, and the collision settings limitation. Additional hand policy evaluations and the proposed RT1 robustness training remain pending. Results were checked against the team readouts, and all eight PDF pages were inspected. The Google Doc contains the same report text and tables; its review highlighting and page layout differ from the submission PDF.
