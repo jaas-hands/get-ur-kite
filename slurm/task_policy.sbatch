@@ -43,6 +43,8 @@ resubmit_excluding_node() {
   host=$(hostname -s)
   if [ -z "${SLURM_JOB_ID:-}" ] || [ "$n" -ge 5 ]; then echo "$why on $host; not resubmitting (resubmits=$n)"; exit 3; fi
   orig=$(scontrol show job "$SLURM_JOB_ID" 2>/dev/null | grep -o 'ExcNodeList=[^ ]*' | cut -d= -f2 || true); [ "$orig" = "(null)" ] && orig=""
+  # ExcNodeList is compressed (e.g. snavely-compute-[04,07]); expand it before joining with commas
+  [ -n "$orig" ] && orig=$(scontrol show hostnames "$orig" 2>/dev/null | paste -sd, || true)
   excl=$(echo "${GETKITE_EXCLUDE:-},${orig},${host}" | tr ',' '\n' | grep -v '^$' | sort -u | paste -sd,)
   tl=$(scontrol show job "$SLURM_JOB_ID" 2>/dev/null | grep -o 'TimeLimit=[^ ]*' | cut -d= -f2 || true)
   part=$(scontrol show job "$SLURM_JOB_ID" 2>/dev/null | grep -o ' Partition=[^ ]*' | cut -d= -f2 || true)
