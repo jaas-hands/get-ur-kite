@@ -29,7 +29,8 @@ from getkite.decoder.train_scratch import FrozenPsi, build_bank, load_config, lo
 
 ROWS = {"cf3e_s0": "cf3e_long_hf", "cf3e_s1": "cf3e_long_hf_s1", "cf3e_s2": "cf3e_long_hf_s2",
         "bnew_tail_s0": "eval/bnew_tail_s0", "bnew_tail_s1": "eval/bnew_tail_s1", "bnew_tail_s2": "eval/bnew_tail_s2",
-        "bw1_s0": "eval/bw1_s0", "bw1_s1": "eval/bw1_s1", "bw1_s2": "eval/bw1_s2", "bw1_s3": "eval/bw1_s3"}
+        "bw1_s0": "eval/bw1_s0", "bw1_s1": "eval/bw1_s1", "bw1_s2": "eval/bw1_s2", "bw1_s3": "eval/bw1_s3",
+        "rt1_s0": "eval/rt1_s0", "rt1_s2": "eval/rt1_s2"}  # rt1: docs/rt1_eval_plan.md
 METRICS = ("corr_mm", "corr_success", "compat_success", "wrist_mm", "wrist_deg")
 REFS = ("cf3e_s0", "bnew_tail_s0")
 
@@ -45,6 +46,8 @@ def main():
     ap.add_argument("--rows", nargs="+", default=list(ROWS))
     ap.add_argument("--external", action="store_true", help="also the 7 external hands whose adapters exist")
     ap.add_argument("--mults", nargs="+", type=float, default=[1.0, 3.0])
+    ap.add_argument("--refs", nargs="+", default=list(REFS), help="rows each other row is paired against (bootstrap)")
+    ap.add_argument("--plan", default="docs/shadow_offline_plan.md")
     a = ap.parse_args()
     B = json.loads((REPO / "configs/decoder/benchmark/transfer_v1_leapval105.json").read_text())
     dev = torch.device("cuda")
@@ -58,7 +61,7 @@ def main():
     scfg = {"success_pos_mm": POS_MM, "success_normal_deg": ANG_DEG}
     pools = {"shadow": [{"kind": "kite", "robot": "shadow_hand_right", "npz": a.pool}]}
     pools.update({h: [{"kind": "kite", "robot": f"{h}_right", "npz": str(X.EXT / f"{h}_adapter" / f"{h}_eval.npz")}] for h in hands})
-    R = {"plan": "docs/shadow_offline_plan.md", "rows": {n: {"run_dir": ROWS[n], "sha256": sha(ck[n])} for n in a.rows},
+    R = {"plan": a.plan, "rows": {n: {"run_dir": ROWS[n], "sha256": sha(ck[n])} for n in a.rows},
          "pool_files": {p: {"npz": s[0]["npz"], "sha256": sha(s[0]["npz"])} for p, s in pools.items()},
          "psi": {"kite_ckpt": cfg["kite_ckpt"], "sha256_16": sha(paths.expand(cfg["kite_ckpt"]))[:16]},
          "start": {"val_start_seed": cfg["val_start_seed"], "noise_x1": noise}, "results": {}}
@@ -79,7 +82,7 @@ def main():
             F = {"n": len(rec)}
             for n, p in per.items():
                 F[n] = {k: round(float(np.mean(p[k])), 4) for k in METRICS if k in p}
-                for ref in REFS:
+                for ref in a.refs:
                     if n != ref and ref in per and n != "no_movement":
                         F[n][f"minus_{ref}"] = paired_boot(p["corr_mm"], per[ref]["corr_mm"])
             R["results"].setdefault(pn, {})[f"x{m:g}"] = F

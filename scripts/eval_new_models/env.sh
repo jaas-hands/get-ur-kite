@@ -10,5 +10,6 @@ OUT=$MAIN/outputs/new_models
 # name -> run_dir (checkpoints/manifest.tsv)
 declare -A RUN=([bnew_tail_s0]=eval/bnew_tail_s0 [bnew_tail_s1]=eval/bnew_tail_s1 [bnew_tail_s2]=eval/bnew_tail_s2
                 [bw1_s0]=eval/bw1_s0 [bw1_s1]=eval/bw1_s1 [bw1_s2]=eval/bw1_s2 [bw1_s3]=eval/bw1_s3
+                [rt1_s0]=eval/rt1_s0 [rt1_s2]=eval/rt1_s2
                 [cf3e_s0_check]=cf3e_long_hf)
 ROWS=(bnew_tail_s0 bnew_tail_s1 bnew_tail_s2 bw1_s0 bw1_s1 bw1_s2 bw1_s3)
