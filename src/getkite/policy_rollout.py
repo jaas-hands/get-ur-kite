@@ -74,11 +74,20 @@ class _SwappedDecoder:
         return np.asarray(out, dtype=np.float32).reshape(-1)
 
 
+def _nh_task_config(prefix, hand) -> bool:
+    """An NH hand (nh_<name>) whose task-policy config scripts/setup_nh_task_policy_root.py wrote into the KITE root."""
+    if not str(hand).startswith("nh_"):
+        return False
+    from getkite.kite_bridge import add_kite_to_path
+    return (add_kite_to_path() / "experiment" / "conf" / "task_policies" / f"{prefix}_{hand}.yaml").is_file()
+
+
 def hydra_overrides(*, task, hand, seed, out, count=None, start_index=None, indices=None,
                     device=None, extra=()):
     module, prefix, hands = TASKS[task]
-    if hand not in hands:
-        raise ValueError(f"{task} has configs for {hands}, not {hand!r}")
+    if hand not in hands and not _nh_task_config(prefix, hand):
+        raise ValueError(f"{task} has configs for {hands} (plus NH hands set up by "
+                         f"scripts/setup_nh_task_policy_root.py), not {hand!r}")
     ov = [f"policy_seed={int(seed)}",
           f"policy_eval.save_results_npz={Path(out).resolve() / 'results.npz'}",
           # The decoder swap lives in this process; worker processes would not see it.
