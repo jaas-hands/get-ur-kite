@@ -2,10 +2,10 @@
 F1 check_f1.py pass; F2 geometry <= 2e-5 m and F3 adapter identity from <h>/bnew_tail_s0/5/j1_check.json; F4 all 40
 rollouts (8 rows x shipped eps 0-4) finished with finite traces and score. Lift / success counts are information only.
     python nh2_checks_report.py <checks dir> -> <checks dir>/checks.json and prints a table"""
-import json, sys
+import json, os, sys
 from pathlib import Path
 import numpy as np
-HANDS = ("inspire", "aero", "sharpa", "metahand", "schunk")
+HANDS = tuple(os.environ.get("NH2_CHECK_HANDS", "inspire aero sharpa metahand schunk").split())  # Part C: shadow
 ROWS = ("bnew_tail_s0", "bnew_tail_s1", "bnew_tail_s2", "bw1_s0", "bw1_s1", "bw1_s2", "bw1_s3", "cf3e_s0")
 C = Path(sys.argv[1]); runs = C / "runs"; f1 = json.loads((C / "f1.json").read_text())
 def rollout(d):

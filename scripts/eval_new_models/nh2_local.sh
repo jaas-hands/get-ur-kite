@@ -8,6 +8,7 @@
 #   bash scripts/eval_new_models/nh2_local.sh run <hand...>        # NH2 runs on s11000000 via bw1/one.sh (BW1_JOB=nh2)
 # Env: NH2_ROOT (sim root, default outputs/nh2_sim of the main checkout), NH2_OUT (runs), NH2_DATA (fresh-set files),
 #      NH2_HANDOVER (Aryan's two tarballs), NH2_JOBS (parallel processes, default 10).
+#      Part C (Shadow): NH2_CHECK_HANDS=shadow NH2_CHECKS_OUT=<dir> NH2_EXT=<staged adapters> with NH2_ROOT=<Shadow sim root>.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(cd "$HERE/../.." && pwd); MAIN=${GETKITE_MAIN:-/home/simte/GETyourKITE}
 R=${NH2_ROOT:-$MAIN/outputs/nh2_sim}; OUT=${NH2_OUT:-$MAIN/outputs/new_models/nh2}; DATA=${NH2_DATA:-$MAIN/outputs/nh2_data}
@@ -46,12 +47,12 @@ f0cmp)
 verify55)
   bash "$REPO/scripts/closed_loop_sim/verify_ep55.sh" "$R" "$R/ckpt/cf3e_s0.pt" ;;
 checks)  # F1-F4 on the 5 live new hands with NH2's rows, shipped eps 0-5 only (guard job nhs1); never the fresh set
-  C=$OUT/checks; mkdir -p "$C"; HS=(inspire aero sharpa metahand schunk)
+  C=${NH2_CHECKS_OUT:-$OUT/checks}; mkdir -p "$C"; HS=(${NH2_CHECK_HANDS:-inspire aero sharpa metahand schunk})
   ( . "$R/env.sh"; export PYTHONPATH=$REPO/src:$PYTHONPATH; cd "$R/kite" && python "$REPO/scripts/closed_loop_sim/newhand/check_f1.py" "$C/f1.json" $(printf 'nh_%s_right ' "${HS[@]}") > "$C/f1.log" 2>&1 ) || true
   export PA_ROOT=$R PA_OUT=$C BW1_JOB=nhs1 PA_DATA=$DATA
   { for h in "${HS[@]}"; do for r in "${ROWS[@]}"; do for e in 0 1 2 3 4; do echo "$h $r $e"; done; done; echo "$h bnew_tail_s0 5"; done; } \
     | xargs -P "$J" -L 1 bash -c 'bash '"$REPO"'/scripts/closed_loop_sim/bw1/one.sh shipped "$0" "$1" "$2"'
-  export GETKITE_EXTERNAL=$R/nh_inputs_dir/nh_inputs/external  # Aryan's adapters (the live bank uses these)
+  export GETKITE_EXTERNAL=${NH2_EXT:-$R/nh_inputs_dir/nh_inputs/external}  # Aryan's adapters (the live bank uses these); Part C: staged Shadow
   for h in "${HS[@]}"; do ( . "$R/env.sh"; export PYTHONPATH=$REPO/src:$PYTHONPATH; python "$REPO/scripts/closed_loop_sim/check_j1_adapter.py" --run "$C/runs/$h/bnew_tail_s0/5" > "$C/f23_$h.log" 2>&1 ) || true; done
   ( . "$R/env.sh"; python "$HERE/nh2_checks_report.py" "$C" ) ;;
 run)

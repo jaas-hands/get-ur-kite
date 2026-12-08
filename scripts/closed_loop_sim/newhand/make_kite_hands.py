@@ -29,7 +29,8 @@ import numpy as np
 import torch
 
 HANDS = ["ability", "inspire", "xhand", "schunk", "metahand", "sharpa", "aero"]
-MENAGERIE = {"sharpa": ("sharpa_wave", "right_hand.xml"), "aero": ("tetheria_aero_hand_open", "right_hand.xml")}
+MENAGERIE = {"sharpa": ("sharpa_wave", "right_hand.xml"), "aero": ("tetheria_aero_hand_open", "right_hand.xml"),
+             "shadow": ("shadow_hand", "right_hand.xml")}  # shadow: docs/nh2_live_plan.md Part C (not in HANDS: by name only)
 CAM_BODIES = ("g_base", "fr3_flange", "right_wuji_palm", "right_palm", "Link7_R", "base_link", "bh_base_link")  # perception.py hand_cam
 ROOT_JOINTS = [("right_pos_x", "slide", "1 0 0", "-1.0 1.0"), ("right_pos_y", "slide", "0 1 0", "-1.0 1.0"),
                ("right_pos_z", "slide", "0 0 1", "-1.0 1.0"), ("right_rot_x", "hinge", "1 0 0", "-6.28 6.28"),

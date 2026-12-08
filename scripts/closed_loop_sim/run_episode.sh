@@ -33,8 +33,8 @@ ROOT=${1:?usage: run_episode.sh <ROOT> <episode> <out_dir> [ckpt|kite] [--video]
 DECODER=${4:-kite}; SIZE=320x240; [ "${5:-}" = --video ] && SIZE=960x640
 # NH (docs/newhand_live_proposal.md): the 7 external hands, registered in the sim root's KITE by newhand/apply_kite_patch.sh;
 # run as KITE config object_suite_nh_<h> through our adapter only (KITE's released decoder has no head for them)
-NH=0; case "$HAND" in barrett|wuji|allegro) ;; ability|inspire|xhand|schunk|metahand|sharpa|aero) NH=1;;
-  *) echo "--hand must be barrett, wuji, allegro or an NH hand (ability inspire xhand schunk metahand sharpa aero)" >&2; exit 2;; esac
+NH=0; case "$HAND" in barrett|wuji|allegro) ;; ability|inspire|xhand|schunk|metahand|sharpa|aero|shadow) NH=1;;
+  *) echo "--hand must be barrett, wuji, allegro or an NH hand (ability inspire xhand schunk metahand sharpa aero shadow)" >&2; exit 2;; esac
 [ "$NH" = 0 ] || [ "$DECODER" != kite ] || { echo "KITE's released decoder has no head for NH hand $HAND (per-manipulator heads)" >&2; exit 2; }
 [ "$NH" = 0 ] || [ -z "$ADAPTER" ] || [ "$ADAPTER" = ours ] || { echo "NH hands use our adapter" >&2; exit 2; }
 DEMOHAND=$HAND; [ "$NH" = 0 ] || DEMOHAND=nh_$HAND

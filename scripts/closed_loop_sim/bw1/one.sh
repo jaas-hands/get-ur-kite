@@ -23,7 +23,7 @@ case "${BW1_JOB:-}:$set_" in
   selection:4000000|report:5000000|part2:7000000|part3:7000000|check:3000000) ;;
   newhand:8000000) case $h in ability|inspire|xhand|schunk|metahand|sharpa|aero) ;;
                      *) echo "REFUSED: BW1_JOB=newhand: s8000000 is for the 7 external hands only (NH stage 2b cancelled), not '$h'" >&2; exit 3;; esac;;
-  nhs1:shipped) case $h:$ep in ability:[0-5]|inspire:[0-5]|xhand:[0-5]|schunk:[0-5]|metahand:[0-5]|sharpa:[0-5]|aero:[0-5]) ;;
+  nhs1:shipped) case $h:$ep in ability:[0-5]|inspire:[0-5]|xhand:[0-5]|schunk:[0-5]|metahand:[0-5]|sharpa:[0-5]|aero:[0-5]|shadow:[0-5]) ;;
                      *) echo "REFUSED: BW1_JOB=nhs1: shipped eps 0-5 with an external hand only, not '$h' ep '$ep'" >&2; exit 3;; esac;;
   nh2:11000000) case $h in inspire|aero|sharpa|metahand|schunk|barrett|wuji|allegro|shadow) ;;
                      *) echo "REFUSED: BW1_JOB=nh2: s11000000 is for docs/nh2_live_plan.md's hands only, not '$h'" >&2; exit 3;; esac;;
