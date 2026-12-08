@@ -39,6 +39,11 @@ PATCHES = {
         ('{"allegro_right", "barrett", "wujihand_right"}', f'({{"allegro_right", "barrett", "wujihand_right"}} | {NH_SET})', 4),
         ('{"wujihand_right", "allegro_right", "barrett"}', f'({{"wujihand_right", "allegro_right", "barrett"}} | {NH_SET})', 1),
         ('{"allegro_right", "barrett"}', f'({{"allegro_right", "barrett"}} | {NH_SET})', 8),
+        # the two reset-source checks in _validate_runtime_matches_env (multi-line sets)
+        ('_kind == "robot_model_q" and env_embodiment not in {',
+         f'_kind == "robot_model_q" and env_embodiment not in {NH_SET} and env_embodiment not in {{', 1),
+        ('_kind == "latent_source_object_pose" and env_embodiment not in {',
+         f'_kind == "latent_source_object_pose" and env_embodiment not in {NH_SET} and env_embodiment not in {{', 1),
     ],
     PIPE: [
         ("            selected_manipulator=str(low_level_manipulator),\n            cotrain_meta=cotrain_meta,\n        )\n",
