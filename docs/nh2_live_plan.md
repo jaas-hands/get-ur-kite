@@ -124,3 +124,17 @@ own hands on the same episodes?
   failed; every success count is the same). Simon chose the second as the record: `nh2_readout_restored.py` runs
   `nh2_readout.py` unchanged and reads only those 10 markers as `rc=0` (no file on disk changed). The as-committed output is
   kept next to it (docs/nh2_readout_as_committed.md). s11000000 is now selection data for all 8 hands.
+- 2026-12-08 (Simon's decision; no Shadow live result exists): Part C goes ahead with option (a). Shadow cannot pass a byte
+  check (Aryan's files cover only the 7 external hands, so no reference build exists); its gate is NH's functional checks
+  F1-F4 plus the lift entry rule, unchanged. The KITE row (B4-Shadow in the live sim) is deferred: Simon may train or add it
+  later; it would get its own amendment and identity check, and it would come after the GET Shadow results exist (stated
+  here so that this order is on record). Build, as NH's fixed rules: Menagerie `shadow_hand/right_hand.xml` (commit 370c439,
+  outputs/external_assets), root `rh_palm`, Wuji's floating-hand builder (`make_kite_hands.py`, unchanged rules; Shadow added
+  as a Menagerie hand), no per-hand tuning. The adapter is the offline one of docs/shadow_offline_plan.md (URDF, template,
+  J1 = J2 couplings), staged under NH's file names with identical bytes (`scripts/eval_new_models/stage_shadow_nh.py`).
+  Separate sim root `outputs/nh2_sim_shadow` (a copy of the NH2 root's KITE clone; the NH2 root and Aryan's 7 hands stay
+  untouched); KITE's own surface artifact for Shadow built on the laptop with `build_kite_artifacts.py`, sha256 recorded.
+  Then stage 1 (job nhs1, shipped eps 0-5, 8 rows: F1-F4 and the entry rule), and if Shadow enters, the 8 rows x 100 eps of
+  s11000000 (job nh2, which already lists shadow). Readout per row: successes / 100, Wilson 95 %, failure stages
+  (bw1/readout.py nh_table); exploratory: Spearman of offline corr_mm x1 (docs/shadow_stage1_all.json) vs live success. No
+  primary test: Part C is exploratory and s11000000 is selection data.
