@@ -158,3 +158,8 @@ own hands on the same episodes?
   F1 pass, F2 max 4.7e-8 m, F3 pass, F4 40 / 40 finished; 1 lift in 40 rollouts, 0 successes (docs/nh2_shadow_checks.json).
   Shadow enters by the rule (a row lifts in at least 1 of 5). Next, as planned: the 8 rows x 100 eps of s11000000 on the
   cluster (job nh2, slurm/nh2_shadow.sbatch runs, same snapshot), then nh2c_readout.py.
+- 2026-12-08 08:45 (record of facts; exploratory, s11000000 is selection data): the 800 Shadow runs (job 711879, snapshot
+  e116ad5, lil-compute-01, 2 h 12 min) all finished, 0 crashes. nh2c_readout.py (docs/nh2_shadow_readout.md / .json):
+  B-new + tail s0 / s1 / s2 0 / 9 / 10, BW-1 s0 / s1 / s2 / s3 6 / 4 / 1 / 4, CF-3e s0 3 (of 100 each). Most failures are at
+  the lift stage. Spearman of offline corr_mm x1 vs live success over the 8 rows: rho 0.19, p 0.65. No primary test, no
+  claim; the KITE row stays deferred.
