@@ -144,3 +144,13 @@ own hands on the same episodes?
   (KITE builds the missing artifact at every load), no score file exists, and the laptop was unusable until 04:30. These
   folders are not results; they are deleted before the checks run again. Next: the artifact is built on a cluster CPU node
   (as for Aryan's 7 hands), sha256-recorded, copied to the Shadow sim root; the checks then run only if it exists.
+- 2026-12-08 06:30 (record of facts, then Simon's decision; no Shadow live result exists): on the cluster, KITE's Shadow surface
+  artifact built on a 400 GB node (job 709553, 27 min, peak RSS 334 GB; 64 GB was not enough, job 708931), sha256 656a6504…
+  (getkite_runs/nh2_shadow/shadow_kite_artifact.json). The checks (job 709554) then failed at load for every run: KITE's robot
+  model replaces any robot whose name contains "shadow" by a generated `<stem>_nobase.urdf` (forearm removed;
+  robot_model.ensure_base_removed_asset), and our adapter accepted only our URDF path. Our URDF has no forearm; the copy has
+  the same 29 links and 28 joints, element for element (sha256 12dfa4dd… vs ours 68601abd…: serialisation only). Simon chose to
+  accept KITE's copy: `J1RolloutAdapter` (NH hands only; Barrett / Wuji / Allegro unchanged) accepts `<stem>_nobase.urdf` only
+  if it is structurally identical to our URDF (`urdf_same_structure`), records both files (`urdf` = the bank's, `kite_urdf` =
+  the one KITE loaded), and F2 / F3 still check the hand. The failed check folders hold no result and are deleted; the checks
+  run again from the new commit.
