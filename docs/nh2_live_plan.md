@@ -138,3 +138,9 @@ own hands on the same episodes?
   s11000000 (job nh2, which already lists shadow). Readout per row: successes / 100, Wilson 95 %, failure stages
   (bw1/readout.py nh_table); exploratory: Spearman of offline corr_mm x1 (docs/shadow_stage1_all.json) vs live success. No
   primary test: Part C is exploratory and s11000000 is selection data.
+- 2026-12-08 04:45 (record of facts; no Shadow live result exists): on the laptop, KITE's surface-artifact build for Shadow
+  was killed by the out-of-memory killer (rc 137, 02:41, ~11 GB were free). My chained script then started the stage-1 checks
+  anyway (a script error: it did not stop on the failed build): check_f1 and all 41 check rollouts were killed the same way
+  (KITE builds the missing artifact at every load), no score file exists, and the laptop was unusable until 04:30. These
+  folders are not results; they are deleted before the checks run again. Next: the artifact is built on a cluster CPU node
+  (as for Aryan's 7 hands), sha256-recorded, copied to the Shadow sim root; the checks then run only if it exists.

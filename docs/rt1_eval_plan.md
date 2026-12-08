@@ -53,3 +53,6 @@ Stop and ask Simon if: a SHA256 differs; the parents' rescored B numbers differ 
 2 % of closed-loop episodes crash; anything would need a change to this plan.
 
 ## Amendment log
+- 2026-12-08 04:45 (record of facts): A, B, C finished from snapshot cbc25b6 (A 00:54-01:39, B 01:39, C 01:39-02:30; all rc=0,
+  Barrett 100 / 100 episodes per row, no crash). B identity check passed: bw1_s0 / bw1_s2 rescored equal
+  docs/shadow_stage1_all.json on all 8 hands and both starts. Readout docs/rt1_readout.md (rt1_readout.py, unchanged).
