@@ -79,7 +79,10 @@ def nh_config(wuji: str, emb: str, hand: str) -> str:
         if wuji.count(old) != 1:
             raise SystemExit(f"Wuji config: {old!r} found {wuji.count(old)} times, expected 1")
         wuji = wuji.replace(old, new)
-    return f"# {MARK}: object_suite_wuji.yaml with embodiment {emb}, its start pose and output paths.\n" + wuji
+    head, rest = wuji.split("\n", 1)  # keep Hydra's "# @package _global_" header as the first line
+    if head.strip() != "# @package _global_":
+        raise SystemExit(f"Wuji config: unexpected first line {head!r}")
+    return f"{head}\n# {MARK}: object_suite_wuji.yaml with embodiment {emb}, its start pose and output paths.\n" + rest
 
 
 def main() -> None:
