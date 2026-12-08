@@ -1,0 +1,14 @@
+{
+ "shadow": {
+  "F1": true,
+  "F2_max_m": 4.720994556395297e-08,
+  "F2": true,
+  "F3": true,
+  "F4_finished": 40,
+  "F4": true,
+  "lift_info": 1,
+  "success_info": 0,
+  "problems": {},
+  "pass": true
+ }
+}

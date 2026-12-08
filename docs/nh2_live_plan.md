@@ -154,3 +154,7 @@ own hands on the same episodes?
   if it is structurally identical to our URDF (`urdf_same_structure`), records both files (`urdf` = the bank's, `kite_urdf` =
   the one KITE loaded), and F2 / F3 still check the hand. The failed check folders hold no result and are deleted; the checks
   run again from the new commit.
+- 2026-12-08 06:30 (record of facts): Shadow stage 1 on the cluster (job 711708, snapshot e116ad5, shipped eps 0-5, 8 rows):
+  F1 pass, F2 max 4.7e-8 m, F3 pass, F4 40 / 40 finished; 1 lift in 40 rollouts, 0 successes (docs/nh2_shadow_checks.json).
+  Shadow enters by the rule (a row lifts in at least 1 of 5). Next, as planned: the 8 rows x 100 eps of s11000000 on the
+  cluster (job nh2, slurm/nh2_shadow.sbatch runs, same snapshot), then nh2c_readout.py.
