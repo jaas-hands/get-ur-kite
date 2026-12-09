@@ -30,7 +30,7 @@ def main() -> int:
         argv, extra = argv[:i], argv[i + 1:]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("mode", choices=("variant", "probe"))
-    ap.add_argument("--hand", choices=("barrett", "wuji", "allegro"), required=True)
+    ap.add_argument("--hand", required=True, help="barrett, wuji, allegro, or an NH hand nh_<name> (task-policy NH root)")
     ap.add_argument("--seed", type=int, choices=(1, 2, 3), default=2)
     ap.add_argument("--checkpoint")
     ap.add_argument("--fingers-from", choices=("ours", "kite"), default="ours")
@@ -45,6 +45,8 @@ def main() -> int:
     ap.add_argument("--device")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
+    if a.hand.startswith("nh_") and "kite" in (getattr(a, "fingers_from", "ours"), getattr(a, "wrist_from", "ours")):
+        ap.error("NH hands have no KITE decoder: --fingers-from/--wrist-from kite are not available")
     if a.mode == "variant":
         if not a.checkpoint or not Path(a.checkpoint).is_file():
             ap.error("variant needs an existing --checkpoint")

@@ -46,8 +46,8 @@ resubmit_excluding_node() {
   # ExcNodeList is compressed (e.g. snavely-compute-[04,07]); expand it before joining with commas
   [ -n "$orig" ] && orig=$(scontrol show hostnames "$orig" 2>/dev/null | paste -sd, || true)
   excl=$(echo "${GETKITE_EXCLUDE:-},${orig},${host}" | tr ',' '\n' | grep -v '^$' | sort -u | paste -sd,)
-  tl=$(scontrol show job "$SLURM_JOB_ID" 2>/dev/null | grep -o 'TimeLimit=[^ ]*' | cut -d= -f2 || true)
-  part=$(scontrol show job "$SLURM_JOB_ID" 2>/dev/null | grep -o ' Partition=[^ ]*' | cut -d= -f2 || true)
+  tl=$(scontrol show job "$SLURM_JOB_ID" 2>/dev/null | grep -o 'TimeLimit=[^ ]*' | head -1 | cut -d= -f2 || true)
+  part=$(scontrol show job "$SLURM_JOB_ID" 2>/dev/null | grep -o ' Partition=[^ ]*' | head -1 | cut -d= -f2 || true)
   arr=${SLURM_ARRAY_TASK_ID:+--array=$SLURM_ARRAY_TASK_ID}
   gres=""; [ "$GPU_ALLOC" = 1 ] && gres=--gres=${GETKITE_GPU_GRES:-gpu:1}
   echo "$why on $host; resubmitting with --exclude=$excl (resubmit $((n+1))/5)"
