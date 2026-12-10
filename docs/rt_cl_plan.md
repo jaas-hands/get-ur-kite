@@ -95,3 +95,8 @@ many times, so this is descriptive; a claim needs the fresh recorded-intent set 
   So the fine-tune sees records from the same generators, seeds and plans, but not rt1's exact records, and possibly
   not the same generated bodies. No held-out hand is involved. Training continues on this data; the gate's offline
   accuracy check (item 3) uses the kite_code test splits, which are unaffected.
+- Dec 9, 21:20 EST, before any snapshot exists: gate item 3 made exact: on each of the 4 kite_code test splits
+  separately (finger_subset, joint_count, geometry, combined), our metric's mean contact error (`ours_mm`,
+  `score_ours.py`) at most rt1_s0's + 0.2 mm. rt1_s0 rescored on the cluster with the gate pipeline reproduces
+  `docs/rt1_readout.json` (eval/new-models) exactly: 10.803 / 10.057 / 10.104 / 10.512 mm. Items 1-2 read
+  `readout_grasp_tests.py probe` (policy/interaction), median of `after5` for `fingers:0.25` and `wrist:0.01`.
