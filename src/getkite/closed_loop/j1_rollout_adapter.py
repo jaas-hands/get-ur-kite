@@ -63,6 +63,21 @@ def nh_entry(kite_root, manip):
     return json.loads(p.read_text()).get(str(manip)) if p.exists() else None
 
 
+def urdf_same_structure(a, b):
+    """NH Part C (docs/nh2_live_plan.md, Simon 2026-12-08): KITE's robot model swaps any robot whose name contains "shadow" for
+    a generated <stem>_nobase.urdf (forearm link removed; robot_model.ensure_base_removed_asset). Our Shadow URDF has no forearm,
+    so that copy must be structurally identical: the same links (full XML of each) and joints (type, parent, child, origin, axis,
+    limit, mimic). Only then is it accepted in place of ours."""
+    import xml.etree.ElementTree as ET
+
+    def canon(p):
+        r = ET.parse(p).getroot()
+        links = sorted((l.get("name"), ET.tostring(l)) for l in r.findall("link"))
+        joints = sorted(ET.tostring(j) for j in r.findall("joint"))
+        return links, joints
+    return canon(a) == canon(b)
+
+
 def hand_bank(runtime, kite_root, device="cpu"):
     """RobotBank with the one hand KITE's runtime drives, in KITE's action order. Returns (bank, desc, joint names, expand):
     expand is None for Barrett / Wuji / Allegro (unchanged path); for an NH hand it maps the bank's independent coordinates
@@ -74,14 +89,18 @@ def hand_bank(runtime, kite_root, device="cpu"):
     if manip not in HANDS and nh is None:
         raise ValueError(f"No J1 hand description for KITE manipulator {manip!r}; known: {sorted(HANDS)}")
     root = Path(kite_root).resolve()
-    if nh is not None:
-        urdf, template = root / f"assets/spider_robots/nh_{nh['hand']}/{nh['hand']}_right_extended.urdf", root / nh["template"]
+    if nh is not None:  # LEAP hands (docs/leap_live_plan.md): the bank is the dataset description the decoders were trained on
+        urdf = root / f"assets/spider_robots/nh_{nh['hand']}/{nh['hand']}_right_extended.urdf"
+        template = root / nh["leap_hand_dir"] / "template.npz" if nh.get("leap_hand_dir") else root / nh["template"]
     else:
         urdf, template = (root / p for p in HANDS[manip])
     rm = runtime.robot_model
     if nh is not None:  # NH: KITE's robot model on our URDF; the bank on our adapter template (KITE's own artifact unused by J1)
-        if Path(rm.robot_path).resolve() != urdf or not template.exists():
+        kite_urdf = Path(rm.robot_path).resolve()
+        if kite_urdf != urdf and not (kite_urdf == urdf.with_name(f"{urdf.stem}_nobase.urdf") and urdf_same_structure(kite_urdf, urdf)):
             raise ValueError(f"KITE loads {rm.robot_path} for {manip}, expected {urdf} (template {template})")
+        if not template.exists():
+            raise ValueError(f"{manip}: template {template} missing")
     elif Path(rm.robot_path).resolve() != urdf or Path(rm.surface_artifact_path).resolve() != template:
         raise ValueError(f"KITE loads {rm.robot_path} / {rm.surface_artifact_path} for {manip}, expected {urdf} / {template}")
     if len(list(getattr(rm, "fixed_zero_joint_indices", None) or [])):
@@ -90,14 +109,19 @@ def hand_bank(runtime, kite_root, device="cpu"):
     if names[:6] != VIRTUAL or len(names) != runtime.local_dof:
         raise ValueError(f"Unexpected KITE action order: {names}")
     if nh is not None:  # NH: independent coordinates; KITE's runtime keeps every joint (it never parses <mimic>)
-        desc = urdf_desc(urdf, template, manip, manip, ignore_mimic=False)
+        if nh.get("leap_hand_dir"):  # LEAP: leap_desc (locked joints fixed; the dataset's surface sampling), as in training
+            from getkite.decoder.robots import leap_desc
+            desc = leap_desc(root / nh["leap_hand_dir"])
+        else:
+            desc = urdf_desc(urdf, template, manip, manip, ignore_mimic=False)
         full = list(names[6:])
         if not set(desc.coords) <= set(full) or len(full) != len(set(full)):
             raise ValueError(f"{manip}: bank coordinates {desc.coords} do not map onto KITE's joints {full}")
         cpl = [(full.index(j.name), full.index(j.mimic[0]), float(j.mimic[1]), float(j.mimic[2])) for j in desc.joints if j.mimic is not None]
         if any(p not in [full.index(c) for c in desc.coords] for _, p, _, _ in cpl):
             raise ValueError(f"{manip}: a coupling's source is not an independent coordinate")
-        expand = {"idx": [full.index(c) for c in desc.coords], "couplings": cpl, "n_full": len(full), "bank_template": str(template)}
+        expand = {"idx": [full.index(c) for c in desc.coords], "couplings": cpl, "n_full": len(full), "bank_template": str(template),
+                  "bank_urdf": str(urdf), "kite_urdf": str(kite_urdf), "kite_urdf_is_nobase_copy": kite_urdf != urdf}
         return RobotBank([desc], device=device, surface_sampling="hand_frame"), desc, names, expand
     desc = urdf_desc(urdf, template, manip, manip, coords=names[6:], ignore_mimic=True)
     if any(j.mimic is not None for j in desc.joints):
@@ -140,7 +164,8 @@ class J1RolloutAdapter:
         self.rows = []
         self.meta = {
             "decoder": "J1", "manipulator": str(runtime.low_level_manipulator),
-            "urdf": str(runtime.robot_model.robot_path), "surface_template": str(runtime.robot_model.surface_artifact_path),
+            "urdf": str(self.expand["bank_urdf"]) if self.expand is not None else str(runtime.robot_model.robot_path),
+            "kite_urdf": str(runtime.robot_model.robot_path), "surface_template": str(runtime.robot_model.surface_artifact_path),
             "checkpoint": str(checkpoint), "checkpoint_sha256": hashlib.sha256(Path(checkpoint).read_bytes()).hexdigest(),
             "checkpoint_step": ck.get("step"), "joint_order": names,
             "mimic": ("ignored (KITE's robot model never parses <mimic>)" if self.expand is None else
