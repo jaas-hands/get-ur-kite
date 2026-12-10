@@ -88,3 +88,8 @@ task-policy session in its own sim root from the files built here (paths + SHA25
   before the dijkstra step. A memory trace (job 766128) put the growth (~13 GB/min) in trimesh's ray broad phase called
   by KITE's surface sampler (`mesh.contains`). `build_kite_artifacts.py` now runs trimesh's ray_triangle_id on ray chunks;
   checked identical (contains with a fixed seed, all hits, first hits) to the original on a 16k-face watertight mesh.
+- 2026-12-10 11:45 (before any s13000000 run; no LEAP live result exists): artifacts built per hand (jobs 770219-770223,
+  10-16 GB peak each, 38-90 min), merged (770229); leap_kite_artifacts.json SHA256 bccd3858c248659d... Checks (770230,
+  checks/checks.json): all 5 hands pass F1-F4 (F2 max 4.9e-8 to 5.8e-8 m). Entry rule (any row lifts in at least 1 of
+  the 5 check episodes; 40 check runs per hand = 8 rows x 5): lifts / successes are leapnom 3 / 2, leapfs 1 / 0,
+  leapjc 10 / 7, leapgeo 17 / 14, leapcomb 1 / 0. All 5 hands enter; s13000000 runs submitted for all 5 x 4 rows.
