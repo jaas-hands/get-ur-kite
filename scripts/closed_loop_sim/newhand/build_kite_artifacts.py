@@ -7,10 +7,15 @@ Memory: KITE's builder takes torch.cdist(samples, link_template).argmin(dim=1), 
 During this build only, torch.cdist returns a lazy object whose argmin(dim=1) is computed over row chunks of the same
 cdist call: each row's distances do not depend on other rows, so the assignment (first index on ties) is the same. Checked
 by rebuilding Ability's artifact with it (sha256 must equal the unchunked build); any other use of the result raises.
+Likewise the surface graph's scipy dijkstra(indices=<4096 samples>) over the union mesh returns a dense 4096 x V float64
+matrix (LEAP: V large enough to exceed 400 GB) that is only read as [:, sample_vidx]; here it returns a lazy object that
+computes source chunks and keeps those columns. Each source row is independent, so the values are identical (checked:
+Ability's artifact sha256 must be unchanged).
 Usage: python build_kite_artifacts.py <out json> [registry keys...]"""
 import hashlib, json, resource, sys, time
 from pathlib import Path
 
+import numpy as np
 import torch
 
 sys.path.insert(0, ".")
@@ -40,6 +45,30 @@ def _patched(a, b, *args, **kw):
 
 
 torch.cdist = _patched
+
+
+class _LazyDijkstra:
+    def __init__(self, kw):
+        self.kw = kw
+
+    def __getitem__(self, key):
+        assert isinstance(key, tuple) and len(key) == 2 and key[0] == slice(None), "lazy dijkstra supports only [:, cols]"
+        idx = np.asarray(self.kw["indices"]); cols = key[1]
+        print(f"lazy dijkstra: {idx.size} sources x {self.kw['csgraph'].shape[0]} vertices", flush=True)
+        return np.concatenate([_dijkstra(**{**self.kw, "indices": idx[i:i + 256]})[:, cols] for i in range(0, idx.size, 256)])
+
+    def __getattr__(self, name):
+        raise RuntimeError(f"lazy dijkstra: unsupported use .{name}")
+
+
+def _dijkstra_patched(**kw):
+    return _LazyDijkstra(kw)
+
+
+import robot_model.robot_model_process as _rmp  # noqa: E402
+
+_dijkstra = _rmp.dijkstra
+_rmp.dijkstra = _dijkstra_patched
 
 reg = json.loads(Path("experiment/conf/nh_hands_registry.json").read_text())
 keys = sys.argv[2:] or list(reg)

@@ -76,3 +76,11 @@ task-policy session in its own sim root from the files built here (paths + SHA25
   surface-sampling indices), so for LEAP hands the live bank and the F3 check use leap_desc (the description the decoders
   were trained with), and F2 then checks KITE's URDF against it. F1-F4 check runs use NH2's 8 rows (as NH stage 1); the
   s13000000 runs use this plan's 4 rows. Guards: BW1_JOB=leapc (shipped eps 0-5), leap13 (s13000000), LEAP hands only.
+- 2026-12-10 02:00 (before any s13000000 run; no LEAP live result exists): named test fixed by Simon: the proposal above,
+  no margin. The claim per variant is the paired drop from nominal (CF-3e s0 and BW-1 s2) with its 95 % interval; no
+  pass / fail threshold. KITE row as written if it exists. Tooling: KITE's surface-artifact builder ran out of memory for
+  the LEAP hands at 160 GB (job 754032) and 400 GB (job 756471, first hand). Cause: its surface graph runs scipy dijkstra
+  from all 4096 samples and keeps a dense 4096 x V float64 matrix, read only at the sample columns. `build_kite_artifacts.py`
+  now computes it in source chunks keeping those columns (identical values: each source row is independent; checked
+  equal to the dense result on a test mesh). s13000000 generated (job 753660); SHA256 f18df25e... (episodes), aec0a537...
+  (contacts).
