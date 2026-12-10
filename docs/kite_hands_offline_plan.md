@@ -55,3 +55,15 @@ Wuji, CF-3e s0 vs KITE released: the paired difference in corr_mm with its 95 % 
 choice for LEAP live, 2026-12-10). The other rows and hands are reported descriptively with the same intervals.
 
 ## Amendments
+- 2026-12-10 04:30 (before any fresh record exists): identity gate result and a correction of the gate's Allegro / Barrett
+  references. Scorer `scripts/eval_new_models/kite_hands_offline.py` on the old pools (laptop, RTX 5050):
+  Wuji eval: KITE released 3.1598, CF-3e s0 7.3386, no movement 14.1914 (recorded 3.16 / 7.34 / 14.19): **passes**, end to
+  end under the benchmark protocol. Allegro / Barrett val: KITE released 4.0744 / 3.8437 vs the listed 4.09 / 3.70. The
+  listed values are from `kite_reference.py` with configs/decoder/scratch/c3_small.json (legacy link-local surface
+  sampling and its pose_metrics contact_mm), not from the benchmark protocol: rerun here unchanged, that script gives
+  4.0865 / 3.7042, so the KITE path is reproduced and the gap is the protocol, as written in this plan, not the scorer.
+  The gate's Allegro / Barrett references were mis-specified; the readout uses the benchmark protocol for every hand as
+  planned. Records: the Allegro / Barrett val pools are the cluster originals (hashes as listed); Barrett val regenerated
+  on the laptop is byte-identical. The Wuji eval pool regenerated on the laptop has SHA256 prefix 145189b55ca29d0a (not
+  c45f1eb507739eb0; the original file was not found), but reproduces all three recorded Wuji numbers to 4 decimals.
+  Fresh records are generated on the laptop with the same generator (dataset main 6c6fc1b, KITE 1361595, torch 2.9.1).
