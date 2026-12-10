@@ -87,3 +87,11 @@ many times, so this is descriptive; a claim needs the fresh recorded-intent set 
   multifamily_10x LEAP pool). Both dropped from the config (`make_rtcl.py`); they never enter the loss, the snapshot
   choice or the gate. Training jobs request RTX A6000s (`--gres=gpu:nvidia_rtx_a6000:1`): the first smoke landed on a
   TITAN X, which this torch build does not support.
+- Dec 9, 20:45 EST (training job 755258 launched 20:43 from 46c53fb, config sha256 6c9d78c9...; no result seen yet):
+  the regenerated data is not byte-identical to the originals. Against CF-3e's recorded data hashes
+  (`checkpoints/cf3e/s*/provenance.json`), all 850 checked `prim` record files, the 4 `multifamily_pilot` and the 2
+  `multifamily_10x` Allegro/Barrett files differ (no recorded hashes exist for `prim_x`). The documented byte-identical
+  environment is Python 3.12.7 / torch 2.15.0 / numpy 2.4.6; the cluster has Python 3.10.19 / torch 2.9.1 / numpy 2.2.6.
+  So the fine-tune sees records from the same generators, seeds and plans, but not rt1's exact records, and possibly
+  not the same generated bodies. No held-out hand is involved. Training continues on this data; the gate's offline
+  accuracy check (item 3) uses the kite_code test splits, which are unaffected.
