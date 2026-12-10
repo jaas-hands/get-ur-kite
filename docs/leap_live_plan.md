@@ -84,3 +84,7 @@ task-policy session in its own sim root from the files built here (paths + SHA25
   now computes it in source chunks keeping those columns (identical values: each source row is independent; checked
   equal to the dense result on a test mesh). s13000000 generated (job 753660); SHA256 f18df25e... (episodes), aec0a537...
   (contacts).
+- 2026-12-10 03:30 (tooling only; no LEAP live result exists): the 200 GB artifact job (765336) also ran out of memory,
+  before the dijkstra step. A memory trace (job 766128) put the growth (~13 GB/min) in trimesh's ray broad phase called
+  by KITE's surface sampler (`mesh.contains`). `build_kite_artifacts.py` now runs trimesh's ray_triangle_id on ray chunks;
+  checked identical (contains with a fixed seed, all hits, first hits) to the original on a 16k-face watertight mesh.

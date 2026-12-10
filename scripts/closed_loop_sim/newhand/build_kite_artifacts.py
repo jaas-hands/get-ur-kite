@@ -11,6 +11,11 @@ Likewise the surface graph's scipy dijkstra(indices=<4096 samples>) over the uni
 matrix (LEAP: V large enough to exceed 400 GB) that is only read as [:, sample_vidx]; here it returns a lazy object that
 computes source chunks and keeps those columns. Each source row is independent, so the values are identical (checked:
 Ability's artifact sha256 must be unchanged).
+Likewise trimesh's ray_triangle_id (used by mesh.contains and KITE's ray projections): its broad phase lists every (ray,
+candidate triangle) pair for all rays at once in Python lists (LEAP: > 200 GB, memory trace 2026-12-10). Here it runs on
+ray chunks and concatenates with the ray index offset; every later step is per ray in ascending ray order (multi-hit:
+element-wise filters; first hit: grouped by sorted ray index), so the arrays are identical, and contains_points draws the
+same random numbers.
 Usage: python build_kite_artifacts.py <out json> [registry keys...]"""
 import hashlib, json, resource, sys, time
 from pathlib import Path
@@ -64,6 +69,29 @@ class _LazyDijkstra:
 def _dijkstra_patched(**kw):
     return _LazyDijkstra(kw)
 
+
+import trimesh.ray.ray_triangle as _rt  # noqa: E402
+
+_rtid = _rt.ray_triangle_id
+RAY_CHUNK = 256
+
+
+def _rtid_chunked(triangles, ray_origins, ray_directions, triangles_normal=None, tree=None, multiple_hits=True):
+    ro, rd = np.asanyarray(ray_origins, dtype=np.float64), np.asanyarray(ray_directions, dtype=np.float64)
+    if len(ro) <= RAY_CHUNK:
+        return _rtid(triangles, ro, rd, triangles_normal=triangles_normal, tree=tree, multiple_hits=multiple_hits)
+    parts = []
+    for i in range(0, len(ro), RAY_CHUNK):
+        t, r, loc = _rtid(triangles, ro[i:i + RAY_CHUNK], rd[i:i + RAY_CHUNK], triangles_normal=triangles_normal,
+                          tree=tree, multiple_hits=multiple_hits)
+        if len(t):
+            parts.append((t, r + i, loc))
+    if not parts:
+        return np.array([], dtype=np.int64), np.array([], dtype=np.int64), np.array([], dtype=np.float64)
+    return tuple(np.concatenate(x) for x in zip(*parts))
+
+
+_rt.ray_triangle_id = _rtid_chunked
 
 import robot_model.robot_model_process as _rmp  # noqa: E402
 
