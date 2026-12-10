@@ -67,3 +67,6 @@ choice for LEAP live, 2026-12-10). The other rows and hands are reported descrip
   on the laptop is byte-identical. The Wuji eval pool regenerated on the laptop has SHA256 prefix 145189b55ca29d0a (not
   c45f1eb507739eb0; the original file was not found), but reproduces all three recorded Wuji numbers to 4 decimals.
   Fresh records are generated on the laptop with the same generator (dataset main 6c6fc1b, KITE 1361595, torch 2.9.1).
+- 2026-12-10 04:40 (before scoring): fresh records generated (outputs/kite_hands_offline/fresh, read-only), SHA256 prefixes
+  barrett c2e86af83a411366, allegro_right 7e360300c21946a3, wujihand_right 30fbe129bbfaebae (n 2000 each, seed 20261210).
+  Only the generator summary lines were read.
