@@ -16,7 +16,7 @@ BASE_SHA = "2c91f4b427f12fd416a55df20c65a523cc5590c5726793f52677441b9216a874"
 OVERRIDES = {
     "out_dir": "${GETKITE_RUNS}/rtcl_s0",
     "seed": 0,
-    "init_ckpt": "${GETKITE_RUNS}/eval/rt1_s0/best.pt",  # rt1_s0 raw weights, 100k (eval file sha256 7703640a...)
+    "init_ckpt": "${GETKITE_RUNS}/eval/rt1_s0/best.pt",  # rt1_s0 raw weights, 100k (cluster eval file sha256 d6b9eade...)
     "set_config_from": "${GETKITE_RUNS}/rtcl_set_config_stub.pt",  # rt1_s0's stored set_config (config only; weights never read)
     "lr": 1e-4, "contacts_lr": 3.3e-4,  # spec lr 1e-4; contact lr keeps rt1's ratio (1e-3 / 3e-4)
     "warmup_steps": 500, "total_steps": 20000, "snapshot_steps": [10000, 15000, 20000],

@@ -20,7 +20,7 @@ record's own grasp as the label, so it needs no KITE labels.
 - Config: `configs/decoder/scratch/rtcl_s0.json` from `scripts/decoder/dlevels/make_rtcl.py` = `bw1_hf.json`
   (sha256 2c91f4b4...) plus the overrides listed there. `bw1_hf.json` is rt1's recipe without the trajectory tuples
   (rt1_s0's stored config differs from it only in `traj_pool`/`traj_frac`/`traj_val`, `out_dir` and defaults).
-- Init: rt1_s0 raw weights, step 100k (`eval/rt1_s0/best.pt`, sha256 7703640a...). Optimiser and EMA fresh.
+- Init: rt1_s0 raw weights, step 100k (`eval/rt1_s0/best.pt`, sha256 d6b9eade... on the cluster). Optimiser and EMA fresh.
 - Steps and rates: 20k steps, batch 256, lr 1e-4 (contacts 3.3e-4, rt1's ratio), 500 warmup, cosine, EMA 0.999;
   snapshots (raw) at 10k, 15k, 20k.
 - Starts: half of each batch keeps rt1's starts (KITE noise, 50 % at 3x). The other half starts near the grasp, from
