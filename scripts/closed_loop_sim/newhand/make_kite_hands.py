@@ -121,6 +121,8 @@ def main():
     for h in hands:
         key = f"nh_{h}_right"; ad = ext / f"{h}_adapter"; info = json.loads((ad / "adapter_info.json").read_text())
         src = (men / MENAGERIE[h][0] / MENAGERIE[h][1]) if h in MENAGERIE else (spider / h / "right.xml")
+        if (ad / "source.xml").exists():  # LEAP (docs/leap_live_plan.md): the staged dataset hand.xml (stage_leap_nh.py)
+            src = ad / "source.xml"
         sim_dir = kite / "assets/nh_sim" / h
         if sim_dir.exists():
             raise SystemExit(f"refusing: {sim_dir} exists")
@@ -134,6 +136,9 @@ def main():
         shutil.copytree(ad / "meshes", rm_dir / "meshes")
         tpl_dst = rm_dir / f"{h}_surface_template_n4096.pt"  # our adapter template (the J1 bank's, as offline)
         shutil.copy2(ad / f"{h}_surface_template_n4096.pt", tpl_dst)
+        leap_dir = rm_dir / "leap" if (ad / "leap").exists() else None  # LEAP: the training description for the J1 bank
+        if leap_dir is not None:
+            shutil.copytree(ad / "leap", leap_dir)
         urdf_j = [j.get("name") for j in ET.parse(ad / f"{h}_right_extended.urdf").getroot().findall("joint")
                   if j.get("type") != "fixed" and not j.get("name").startswith("virtual_joint")]
         if urdf_j != hand_j:
@@ -157,7 +162,8 @@ def main():
         reg[key] = {"hand": h, "sim_xml": f"assets/nh_sim/{h}/right.xml", "root_body": info["root"], "root_joints": root_j, "hand_joints": hand_j,
                     "robot_model_name": f"spider/nh_{h}/{h}_right_extended", "start_pose": f"experiment/data/high_level_policy/nh_{h}_start_pose.pt",
                     "template": str(tpl_dst.relative_to(kite)), "trace_name": h, "couplings": info["couplings"], "source_mjcf": str(src.relative_to(src.parents[2])),
-                    "n_actuators": int(m.nu), "n_geoms_group3": int((m.geom_group == 3).sum())}
+                    "n_actuators": int(m.nu), "n_geoms_group3": int((m.geom_group == 3).sum()),
+                    **({"leap_hand_dir": str(leap_dir.relative_to(kite)), "leap_id": info["leap_id"]} if leap_dir is not None else {})}
         manifest[key] = {"sim_xml_sha256": sha(xml), "urdf_sha256": sha(rm_dir / f"{h}_right_extended.urdf"),
                          "template_sha256": sha(tpl_dst), "template_path": str(tpl_dst.relative_to(kite)),
                          "start_pose_sha256": sha(sp), "config_sha256": sha(kite / f"experiment/conf/rollout_gt_contacts/object_suite_nh_{h}.yaml")}

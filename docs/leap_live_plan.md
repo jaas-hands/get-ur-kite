@@ -69,3 +69,10 @@ The same registered hands under KITE's task policy, shipped episodes, 3 seeds (d
 task-policy session in its own sim root from the files built here (paths + SHA256 handed over).
 
 ## Amendments
+- 2026-12-09 21:30 (record of facts; no LEAP live run yet): tooling. `stage_leap_nh.py` stages the 5 hands (dataset files,
+  values unchanged; MJCF geoms put in group 3, the NH builder's collision group, since the dataset MJCF holds only collision
+  geoms in group 0). Offline, before any sim run: the staged URDFs' FK equals the training description (leap_desc) within
+  1.5e-8 m on all 5 hands; but decoder outputs on urdf_desc (URDF + converted template) differ from leap_desc (no dataset
+  surface-sampling indices), so for LEAP hands the live bank and the F3 check use leap_desc (the description the decoders
+  were trained with), and F2 then checks KITE's URDF against it. F1-F4 check runs use NH2's 8 rows (as NH stage 1); the
+  s13000000 runs use this plan's 4 rows. Guards: BW1_JOB=leapc (shipped eps 0-5), leap13 (s13000000), LEAP hands only.

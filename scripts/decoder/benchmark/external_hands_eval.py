@@ -45,6 +45,9 @@ METRICS = ("corr_mm", "compat_success", "wrist_mm", "wrist_deg")
 
 def spec(h):
     ad = EXT / f"{h}_adapter"
+    if (ad / "leap" / "hand.json").exists():  # LEAP hand staged by stage_leap_nh.py (docs/leap_live_plan.md): the training description
+        return {"kind": "leap", "hand_dir": str(ad / "leap"), "robot": f"{h}_right", "family": "leap",
+                "urdf": str(ad / f"{h}_right_extended.urdf"), "template": str(ad / "leap" / "template.npz")}
     return {"kind": "kite", "robot": f"{h}_right", "family": h, "urdf": str(ad / f"{h}_right_extended.urdf"),
             "template": str(ad / f"{h}_surface_template_n4096.pt"), "ignore_mimic": False}
 

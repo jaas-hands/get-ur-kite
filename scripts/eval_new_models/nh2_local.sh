@@ -15,7 +15,7 @@ R=${NH2_ROOT:-$MAIN/outputs/nh2_sim}; OUT=${NH2_OUT:-$MAIN/outputs/new_models/nh
 HO=${NH2_HANDOVER:-$MAIN/outputs/aryan_nh_handover}; J=${NH2_JOBS:-10}; RUNS=$MAIN/outputs/runs
 ROWS=(bnew_tail_s0 bnew_tail_s1 bnew_tail_s2 bw1_s0 bw1_s1 bw1_s2 bw1_s3 cf3e_s0)
 declare -A RD=([bnew_tail_s0]=eval/bnew_tail_s0 [bnew_tail_s1]=eval/bnew_tail_s1 [bnew_tail_s2]=eval/bnew_tail_s2
-               [bw1_s0]=eval/bw1_s0 [bw1_s1]=eval/bw1_s1 [bw1_s2]=eval/bw1_s2 [bw1_s3]=eval/bw1_s3 [cf3e_s0]=cf3e_long_hf)
+               [bw1_s0]=eval/bw1_s0 [bw1_s1]=eval/bw1_s1 [bw1_s2]=eval/bw1_s2 [bw1_s3]=eval/bw1_s3 [cf3e_s0]=cf3e_long_hf [rt1_s0]=eval/rt1_s0 [rt1_s2]=eval/rt1_s2)
 mkdir -p "$OUT"; echo "nh2_local $1 commit=$(git -C "$REPO" rev-parse --short HEAD) $(date -Is)" | tee -a "$OUT/stages.log"
 case $1 in
 ckpt)
@@ -49,20 +49,22 @@ verify55)
 checks)  # F1-F4 on the 5 live new hands with NH2's rows, shipped eps 0-5 only (guard job nhs1); never the fresh set
   C=${NH2_CHECKS_OUT:-$OUT/checks}; mkdir -p "$C"; HS=(${NH2_CHECK_HANDS:-inspire aero sharpa metahand schunk})
   ( . "$R/env.sh"; export PYTHONPATH=$REPO/src:$PYTHONPATH; cd "$R/kite" && python "$REPO/scripts/closed_loop_sim/newhand/check_f1.py" "$C/f1.json" $(printf 'nh_%s_right ' "${HS[@]}") > "$C/f1.log" 2>&1 ) || true
-  export PA_ROOT=$R PA_OUT=$C BW1_JOB=nhs1 PA_DATA=$DATA
+  export PA_ROOT=$R PA_OUT=$C BW1_JOB=${NH2_CHECK_JOB:-nhs1} PA_DATA=$DATA  # LEAP (docs/leap_live_plan.md): leapc
   { for h in "${HS[@]}"; do for r in "${ROWS[@]}"; do for e in 0 1 2 3 4; do echo "$h $r $e"; done; done; echo "$h bnew_tail_s0 5"; done; } \
     | xargs -P "$J" -L 1 bash -c 'bash '"$REPO"'/scripts/closed_loop_sim/bw1/one.sh shipped "$0" "$1" "$2"'
   export GETKITE_EXTERNAL=${NH2_EXT:-$R/nh_inputs_dir/nh_inputs/external}  # Aryan's adapters (the live bank uses these); Part C: staged Shadow
   for h in "${HS[@]}"; do ( . "$R/env.sh"; export PYTHONPATH=$REPO/src:$PYTHONPATH; python "$REPO/scripts/closed_loop_sim/check_j1_adapter.py" --run "$C/runs/$h/bnew_tail_s0/5" > "$C/f23_$h.log" 2>&1 ) || true; done
   ( . "$R/env.sh"; python "$HERE/nh2_checks_report.py" "$C" ) ;;
 run)
-  shift; hands=("$@"); export PA_ROOT=$R PA_OUT=$OUT/s11000000 PA_DATA=$DATA BW1_JOB=nh2; mkdir -p "$PA_OUT"
-  for f in object_suite_main_paper_contacts_v1_fresh_s11000000.pt 100_franka_robotiq_object_suite_pick_place_high_level_fresh_s11000000.pt; do
+  # LEAP (docs/leap_live_plan.md): NH2_SET=13000000 NH2_RUN_JOB=leap13 NH2_RUN_ROWS="cf3e_s0 bnew_tail_s1 bw1_s2 rt1_s0"
+  shift; hands=("$@"); SETN=${NH2_SET:-11000000}; ROWS=(${NH2_RUN_ROWS:-${ROWS[*]}})
+  export PA_ROOT=$R PA_OUT=$OUT/s$SETN PA_DATA=$DATA BW1_JOB=${NH2_RUN_JOB:-nh2}; mkdir -p "$PA_OUT"
+  for f in object_suite_main_paper_contacts_v1_fresh_s$SETN.pt 100_franka_robotiq_object_suite_pick_place_high_level_fresh_s$SETN.pt; do
     [ -f "$DATA/$f" ] || { echo "missing $DATA/$f" >&2; exit 2; }; done
   ( cd "$DATA" && sha256sum -c --quiet SHA256SUMS ) || { echo "fresh-set SHA256 mismatch" >&2; exit 3; }
   for h in "${hands[@]}"; do rows=("${ROWS[@]}"); case $h in barrett|wuji|allegro) rows+=(kite);; esac
     for r in "${rows[@]}"; do for e in $(seq 0 99); do echo "$h $r $e"; done; done; done > "$PA_OUT/queue_$(date +%s).txt"
-  cat "$PA_OUT"/queue_*.txt | sort -u | xargs -P "$J" -L 1 bash -c 'bash '"$REPO"'/scripts/closed_loop_sim/bw1/one.sh 11000000 "$0" "$1" "$2"'
+  cat "$PA_OUT"/queue_*.txt | sort -u | xargs -P "$J" -L 1 bash -c 'bash '"$REPO"'/scripts/closed_loop_sim/bw1/one.sh '"$SETN"' "$0" "$1" "$2"'
   echo "runs done: $(find "$PA_OUT/runs" -name done | wc -l)" ;;
 *) echo "unknown stage $1"; exit 2 ;;
 esac

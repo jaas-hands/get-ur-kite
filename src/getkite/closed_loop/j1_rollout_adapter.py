@@ -89,8 +89,9 @@ def hand_bank(runtime, kite_root, device="cpu"):
     if manip not in HANDS and nh is None:
         raise ValueError(f"No J1 hand description for KITE manipulator {manip!r}; known: {sorted(HANDS)}")
     root = Path(kite_root).resolve()
-    if nh is not None:
-        urdf, template = root / f"assets/spider_robots/nh_{nh['hand']}/{nh['hand']}_right_extended.urdf", root / nh["template"]
+    if nh is not None:  # LEAP hands (docs/leap_live_plan.md): the bank is the dataset description the decoders were trained on
+        urdf = root / f"assets/spider_robots/nh_{nh['hand']}/{nh['hand']}_right_extended.urdf"
+        template = root / nh["leap_hand_dir"] / "template.npz" if nh.get("leap_hand_dir") else root / nh["template"]
     else:
         urdf, template = (root / p for p in HANDS[manip])
     rm = runtime.robot_model
@@ -108,7 +109,11 @@ def hand_bank(runtime, kite_root, device="cpu"):
     if names[:6] != VIRTUAL or len(names) != runtime.local_dof:
         raise ValueError(f"Unexpected KITE action order: {names}")
     if nh is not None:  # NH: independent coordinates; KITE's runtime keeps every joint (it never parses <mimic>)
-        desc = urdf_desc(urdf, template, manip, manip, ignore_mimic=False)
+        if nh.get("leap_hand_dir"):  # LEAP: leap_desc (locked joints fixed; the dataset's surface sampling), as in training
+            from getkite.decoder.robots import leap_desc
+            desc = leap_desc(root / nh["leap_hand_dir"])
+        else:
+            desc = urdf_desc(urdf, template, manip, manip, ignore_mimic=False)
         full = list(names[6:])
         if not set(desc.coords) <= set(full) or len(full) != len(set(full)):
             raise ValueError(f"{manip}: bank coordinates {desc.coords} do not map onto KITE's joints {full}")
