@@ -63,8 +63,9 @@ run)
     [ -f "$DATA/$f" ] || { echo "missing $DATA/$f" >&2; exit 2; }; done
   ( cd "$DATA" && sha256sum -c --quiet SHA256SUMS ) || { echo "fresh-set SHA256 mismatch" >&2; exit 3; }
   for h in "${hands[@]}"; do rows=("${ROWS[@]}"); case $h in barrett|wuji|allegro) rows+=(kite);; esac
-    for r in "${rows[@]}"; do for e in $(seq 0 99); do echo "$h $r $e"; done; done; done > "$PA_OUT/queue_$(date +%s).txt"
-  cat "$PA_OUT"/queue_*.txt | sort -u | xargs -P "$J" -L 1 bash -c 'bash '"$REPO"'/scripts/closed_loop_sim/bw1/one.sh '"$SETN"' "$0" "$1" "$2"'
+    for r in "${rows[@]}"; do for e in $(seq 0 99); do echo "$h $r $e"; done; done; done > "$PA_OUT/queue_${NH2_QUEUE_TAG:-$(date +%s)}.txt"
+  # NH2_QUEUE_TAG set (per-hand jobs in parallel): run only this job's queue, so two jobs never share a run
+  if [ -n "${NH2_QUEUE_TAG:-}" ]; then cat "$PA_OUT/queue_$NH2_QUEUE_TAG.txt"; else cat "$PA_OUT"/queue_*.txt; fi | sort -u | xargs -P "$J" -L 1 bash -c 'bash '"$REPO"'/scripts/closed_loop_sim/bw1/one.sh '"$SETN"' "$0" "$1" "$2"'
   echo "runs done: $(find "$PA_OUT/runs" -name done | wc -l)" ;;
 *) echo "unknown stage $1"; exit 2 ;;
 esac

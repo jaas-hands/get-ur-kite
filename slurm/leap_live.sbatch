@@ -11,6 +11,7 @@
 #   sbatch -p default_partition --requeue --mem=400G -J leap-artifact slurm/leap_live.sbatch artifact
 #   sbatch -p default_partition --requeue -J leap-checks   slurm/leap_live.sbatch checks     # F1-F4 + entry, shipped eps 0-5
 #   sbatch -p default_partition --requeue -c 32 -J leap-runs slurm/leap_live.sbatch runs <hands...>   # s13000000, entered hands
+#   (one job per hand is fine: each job runs only its own queue file, queue_<hands>.txt)
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-.}"
 if [ -n "${EXPECT_COMMIT:-}" ] && [ "$(git rev-parse --short=7 HEAD)" != "${EXPECT_COMMIT:0:7}" ]; then
@@ -39,7 +40,7 @@ PY
 runs)
   shift; [ $# -gt 0 ] || { echo "name the entered hands" >&2; exit 2; }
   [ -f "$OUT/checks/checks.json" ] || { echo "no checks.json: run the checks first" >&2; exit 3; }
-  NH2_ROOT=$S NH2_OUT=$OUT NH2_DATA=$G/leap_data NH2_SET=13000000 NH2_RUN_JOB=leap13 \
+  NH2_ROOT=$S NH2_OUT=$OUT NH2_DATA=$G/leap_data NH2_SET=13000000 NH2_RUN_JOB=leap13 NH2_QUEUE_TAG="$(IFS=_; echo "$*")" \
     NH2_RUN_ROWS="cf3e_s0 bnew_tail_s1 bw1_s2 rt1_s0" NH2_JOBS=${NH2_JOBS:-24} GETKITE_MAIN=$G \
     bash scripts/eval_new_models/nh2_local.sh run "$@" ;;
 *) echo "unknown stage $1"; exit 2 ;;
