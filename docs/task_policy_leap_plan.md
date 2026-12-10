@@ -67,3 +67,8 @@ Seeds reported separately; pooled counts only as a summary. Numbers go to eval/n
   messages, completed steps and policy-call counts identical to the existing run (job 733xxx expansion); final object
   poses differ by float noise only (max object height 4e-5 m). LEAP root `~/GRILL/tp_leap_sim/kite` staged (hand files
   byte-identical to `~/GRILL/leap_sim/kite`, registry 97f1df2b...); patched evaluator / pipeline sha256 as in the NH plan.
+- 2026-12-10 11:50 (launch log): all 5 LEAP hands passed F1-F4 (eval/new-models job 770230, 06:51; entry rule also
+  passed on all 5: lifts 3 / 1 / 10 / 17 / 1 of 40 for nom / fs / jc / geo / comb). KITE surface artifacts copied from
+  `~/GRILL/leap_sim/kite` into the task-policy root, all 5 sha256 equal to `leap_kite_artifacts.json` (merge job 770229).
+  rt1_s0 slim (d6b9eade) and eval/new-models' 7703640a file: identical `model` weights (max difference 0.0; job 770432).
+  Seed 1 launched from the frozen copy of 36f932d: jobs 783356-783461 (25 arrays x 10 chunks).
