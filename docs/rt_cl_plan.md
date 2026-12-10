@@ -100,3 +100,26 @@ many times, so this is descriptive; a claim needs the fresh recorded-intent set 
   `score_ours.py`) at most rt1_s0's + 0.2 mm. rt1_s0 rescored on the cluster with the gate pipeline reproduces
   `docs/rt1_readout.json` (eval/new-models) exactly: 10.803 / 10.057 / 10.104 / 10.512 mm. Items 1-2 read
   `readout_grasp_tests.py probe` (policy/interaction), median of `after5` for `fingers:0.25` and `wrist:0.01`.
+
+## Result (Dec 10, 02:40 EST)
+
+No snapshot passes the gate, so training stops here and there are no policy runs (rule above). Gate probe: after-5
+median share of the way back to KITE's target, policy seed 2, 40 episodes per hand, rt1_s0 rerun in the same jobs.
+Offline: `ours_mm` on the kite_code test splits (finger_subset / joint_count / geometry / combined).
+
+| item | rt1_s0 | rtcl 10k | rtcl 15k | rtcl 20k |
+|---|---|---|---|---|
+| 1. Wuji fingers:0.25 (> 0) | -0.42 | -0.00 fail | +0.03 | +0.03 |
+| 1. Wuji wrist:0.01 (> 0) | -0.59 | +0.27 | +0.25 | +0.28 |
+| 2. Barrett fingers:0.25 (>= rt1 - 0.05) | 0.61 | 0.40 fail | 0.44 fail | 0.43 fail |
+| 2. Allegro fingers:0.25 (>= rt1 - 0.05) | 0.20 | 0.33 | 0.33 | 0.33 |
+| 3. finger_subset mm (<= rt1 + 0.2) | 10.803 | 11.246 fail | 11.170 fail | 11.090 fail |
+| 3. joint_count mm | 10.057 | 10.784 fail | 10.684 fail | 10.615 fail |
+| 3. geometry mm | 10.104 | 10.760 fail | 10.666 fail | 10.608 fail |
+| 3. combined mm | 10.512 | 11.044 fail | 10.965 fail | 10.884 fail |
+
+Reading: the fine-tune removes rt1's Wuji divergence under small perturbations (now close to KITE's decoder for the
+wrist) and improves Allegro, but costs 0.3-0.7 mm offline contact error (success at 1 cm about 25 % -> 18-20 %) and
+Barrett's recovery from small finger openings. Snapshot sha256 (raw): 10k 42a47564..., 15k c0d1deb2..., 20k
+bf03ccd9.... Readouts: cluster `~/GRILL/clft/gate_read/rtcl_*`, `~/GRILL/clft/offline/rtcl_*`. Training job 755258
+completed (requeued once at 00:40, resumed from `last.pt`).
