@@ -48,7 +48,45 @@ J1_DEFAULTS = dict(contact_weight=1.0, contacts_lr=1e-3, contacts_grad_clip=1.0,
                    start_open_sym_share=0.0, start_open_sym_lo=-0.10, start_open_sym_hi=0.25,
                    # FS v2 (docs/fs_finger_starts_proposal.md, amendment ~04:00): KITE sample_random_q finger starts on
                    # start_fs2_frac of the examples, full weight; 0 = off (no draw). Supersedes the v1 keys above.
-                   start_fs2_frac=0.0)
+                   start_fs2_frac=0.0,
+                   # RT-CL (docs/rt_cl_plan.md): near-grasp starts, unroll on exactly those, per-call weights, fixed-point term.
+                   # All off by default (near_frac 0, cl_on_near False, cl_weights None, fp_frac 0).
+                   near_frac=0.0, near_finger_max=0.5, near_xyz_m=0.02, near_rot_deg=5.0, near_mix=(0.4, 0.3, 0.3),
+                   cl_on_near=False, cl_weights=None, fp_frac=0.0, fp_weight=0.5)
+
+
+def draw_near(bank, rb, sg, gen, cfg, dev):
+    """RT-CL near-grasp starts (docs/rt_cl_plan.md) on a near_frac share of the batch, from the goal itself: fingers only,
+    wrist only, or both (near_mix). Fingers: active joints move u ~ U(0, near_finger_max) of the way from the goal toward
+    the farther joint limit (the opening side for a grasp goal). Wrist: a translation of U(0, near_xyz_m) in a uniform
+    random direction and a rotation of U(0, near_rot_deg) about a uniform random axis through the wrist (world frame).
+    The other parts start exactly at the goal. Own generator; returns the updated StartGoal and the near mask."""
+    N = len(rb.r)
+    near = (torch.rand(N, generator=gen) < float(cfg["near_frac"])).to(dev)
+    p = torch.rand(N, generator=gen)
+    m0, m1, _ = cfg["near_mix"]
+    do_f = ((p < m0) | (p >= m0 + m1)).to(dev) & near
+    do_w = (p >= m0).to(dev) & near
+    r = rb.r
+    cl, cu = bank.coords_of(r, bank.lower[r]), bank.coords_of(r, bank.upper[r])
+    act = rb.active & bank.coord_valid[r]
+    far = torch.where((cu - sg.qcg).abs() >= (sg.qcg - cl).abs(), cu, cl)
+    u = (torch.rand(N, generator=gen) * float(cfg["near_finger_max"])).to(dev)
+    qf = torch.minimum(torch.maximum(sg.qcg + u[:, None] * (far - sg.qcg), cl), cu)
+    qf = torch.where(act & do_f[:, None], qf, sg.qcg)
+    d = torch.randn(N, 3, generator=gen)
+    d = d / d.norm(dim=-1, keepdim=True).clamp_min(1e-9) * (torch.rand(N, 1, generator=gen) * float(cfg["near_xyz_m"]))
+    ax = torch.randn(N, 3, generator=gen)
+    ax = ax / ax.norm(dim=-1, keepdim=True).clamp_min(1e-9)
+    ang = torch.rand(N, generator=gen) * math.radians(float(cfg["near_rot_deg"]))
+    from .rotations import axis_angle_matrix
+    dR = axis_angle_matrix(ax, ang).to(dev, sg.Rg.dtype)
+    tw = torch.where(do_w[:, None], sg.tg + d.to(dev, sg.tg.dtype), sg.tg)
+    Rw = torch.where(do_w[:, None, None], dR @ sg.Rg, sg.Rg)
+    nf = near[:, None]
+    sg = type(sg)(qc1=torch.where(nf, qf, sg.qc1), t1=torch.where(nf, tw, sg.t1), R1=torch.where(near[:, None, None], Rw, sg.R1),
+                  qcg=sg.qcg, tg=sg.tg, Rg=sg.Rg)
+    return sg, near
 
 
 # Verbatim from Anushka's 4f74016 (as relayed 2026-12-01 ~23:55 UTC); FS draws it from its own generator (see the loop).
@@ -697,6 +735,10 @@ def main():
             wide = (torch.rand(len(rb.r), generator=sgen) < cfg["start_wide_frac"]).to(dev)
             sg = type(sg)(**{f_: torch.where(wide.view(-1, *([1] * (getattr(sg, f_).dim() - 1))), getattr(sgw, f_), getattr(sg, f_))
                              for f_ in sg.__dataclass_fields__})
+        near = None
+        if float(cfg["near_frac"]) > 0:  # RT-CL near-grasp starts, after the tail / wide blocks; per-step generator (resume-safe)
+            ngen = torch.Generator().manual_seed(int(cfg["seed"]) * 1_000_003 + 3000 + step)
+            sg, near = draw_near(bank, rb, sg, ngen, cfg, dev)
         w_j, fs_mask, fs_sym_mask = None, None, None
         if open_frac:  # FS finger starts (4f74016 + our symmetric half), after the tail / wide blocks; own generator
             sg, fs_mask, fs_sym_mask, w_j = fs_finger_starts(bank, rb, sg, cfg, noise, step, dev)
@@ -752,6 +794,8 @@ def main():
         cl_log = {}
         if K_cl > 1:  # CL-FT calls 2..K on a random subset; no gradient between calls (detached starts, frozen psi)
             u = (torch.rand(len(rb.r), generator=cgen) < float(cfg["cl_unroll_frac"])).to(dev)
+            if cfg["cl_on_near"]:  # RT-CL: unroll exactly the near-grasp starts (the draw above keeps cgen's stream unchanged)
+                u = near
             iu = u.nonzero().squeeze(1)
             cl_log["train/cl_n"] = float(len(iu))
             if len(iu):
@@ -770,9 +814,22 @@ def main():
                     ok = model(bank_tr, ru, qc, R_, t_, zk)
                     trk_root, trk_j = target_residuals(bank_tr, ru, qc, R_, t_, qg, Rg_, tg_, mc)
                     lk, _, _ = residual_loss(ok, trk_root, trk_j, bank_tr.coord_valid[ru], fam_tr[ru], len(families))
-                    lm = lm + float(cfg["cl_weight"]) * lk
+                    wk = float(cfg["cl_weights"][kk - 2]) if cfg["cl_weights"] else float(cfg["cl_weight"])
+                    lm = lm + wk * lk
                     cl_log[f"train/cl_motion_{kk}"] = lk.item()
                     pred = {k_: ok[k_] for k_ in ("qc", "R", "t")}
+        if float(cfg["fp_frac"]) > 0:  # RT-CL fixed-point term: started exactly at the goal, the decoder must stay there
+            fgen = torch.Generator().manual_seed(int(cfg["seed"]) * 1_000_003 + 4000 + step)
+            ifp = (torch.rand(len(rb.r), generator=fgen) < float(cfg["fp_frac"])).nonzero().squeeze(1).to(dev)
+            if len(ifp):
+                rf = r_tr[ifp]
+                of = model(bank_tr, rf, sg.qcg[ifp], sg.Rg[ifp], sg.tg[ifp], z[ifp])
+                fr_root, fr_j = target_residuals(bank_tr, rf, sg.qcg[ifp], sg.Rg[ifp], sg.tg[ifp], sg.qcg[ifp], sg.Rg[ifp], sg.tg[ifp], mc)
+                lfp, _, _ = residual_loss(of, fr_root, fr_j, bank_tr.coord_valid[rf], fam_tr[rf], len(families))
+                lm = lm + float(cfg["fp_weight"]) * lfp
+                cl_log["train/fp"] = lfp.item()
+        if near is not None:
+            cl_log["train/near_n"] = float(near.sum())
         CL, _ = model.contacts.set_loss(*out_m["contact_set"], *world_labels(rb))
         loss = lm + cfg["contact_weight"] * CL["total"]
         log_now = (step + 1) % cfg["log_every"] == 0
