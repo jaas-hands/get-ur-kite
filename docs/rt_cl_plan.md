@@ -71,4 +71,14 @@ many times, so this is descriptive; a claim needs the fresh recorded-intent set 
 
 ## Amendments
 
-(none yet)
+- Dec 9, 20:30 EST, before any training: rt1's LEAP-family training data is mostly generated bodies (800 `prim` and
+  2,400 `prim_x` hands x 25 records; 48 dataset hands), held only in the team's S3. Regenerated on the cluster with the
+  documented, deterministic recipes: `prim` P0000-P0899 (`kite_data.build_prim hands --n 900 --seed 20261119`,
+  `repair_prim_fps.py`, records by `configs/decoder/dlevels/record_plan.json`) and `prim_x` X0000-X2499
+  (`build_prim hands --variant prim_x --start 0 --n 2500`, records by `configs/decoder/primx/record_plan_prim_x.json`),
+  with get-ur-kite-dataset `prim-x` eb37adb (`~/GRILL/gkd_primx`, `GETKITE_DATASET` there; the 48 dataset hands linked
+  from the main copy). Script `~/GRILL/clft/gen_prim.sbatch` (jobs 754661/754662). If the regenerated records cannot be
+  matched to the hand names in the config, training waits; it does not run on a reduced data mix without a new
+  amendment.
+- Same time: the smoke run (300 steps, code check and speed only, not a result) runs on the hands already present
+  (Allegro, Barrett, 48 dataset hands; no generated bodies). Its output is discarded.
