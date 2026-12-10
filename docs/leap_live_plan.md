@@ -93,3 +93,11 @@ task-policy session in its own sim root from the files built here (paths + SHA25
   checks/checks.json): all 5 hands pass F1-F4 (F2 max 4.9e-8 to 5.8e-8 m). Entry rule (any row lifts in at least 1 of
   the 5 check episodes; 40 check runs per hand = 8 rows x 5): lifts / successes are leapnom 3 / 2, leapfs 1 / 0,
   leapjc 10 / 7, leapgeo 17 / 14, leapcomb 1 / 0. All 5 hands enter; s13000000 runs submitted for all 5 x 4 rows.
+- 2026-12-10 15:45 (before any LEAP live result was read): 1,200 of the 2,000 s13000000 runs never started. Every run on
+  jjs533-compute-01 (leapnom, leapjc) and dgx2-compute-01 (leapcomb) stopped at KITE start-up with "Cannot initialize a EGL
+  device display" (KITE renders the episode video); the run wrapper still wrote its done marker. leapfs (shmatikov-compute-02)
+  and leapgeo (dean-compute-02, then dutta-compute-01 after preemption) ran all 800 runs. The first readout attempt (laptop)
+  read no result: every run failed to load (the traces point to the cluster's contacts file), so the readout runs on the
+  cluster. The 1,200 failed run folders are moved to s13000000/failed_egl/ (kept, not deleted) and the same hand x row x
+  episode runs are resubmitted from the same commit's code with those two nodes excluded. No episode, seed, row or rule
+  changes; a run that never started has no outcome, so this is not a second draw.
