@@ -82,3 +82,8 @@ many times, so this is descriptive; a claim needs the fresh recorded-intent set 
   amendment.
 - Same time: the smoke run (300 steps, code check and speed only, not a result) runs on the hands already present
   (Allegro, Barrett, 48 dataset hands; no generated bodies). Its output is discarded.
+- Dec 9, 20:35 EST, before any training: the smoke run showed two monitoring-only eval sets with no files on the cluster
+  (`extra_eval.leap_heldout`: the LEAP val split was never generated there; `extra_eval.train_goals_new`: the
+  multifamily_10x LEAP pool). Both dropped from the config (`make_rtcl.py`); they never enter the loss, the snapshot
+  choice or the gate. Training jobs request RTX A6000s (`--gres=gpu:nvidia_rtx_a6000:1`): the first smoke landed on a
+  TITAN X, which this torch build does not support.

@@ -37,6 +37,10 @@ def main():
     assert hashlib.sha256(raw).hexdigest() == BASE_SHA, "bw1_hf.json changed"
     cfg = json.loads(raw)
     cfg.update(OVERRIDES)
+    # amendment Dec 9 20:35: monitoring-only eval sets whose files are not on the cluster (no LEAP val split, no
+    # multifamily_10x LEAP pool); training, selection and the gate do not use them
+    for k in ("leap_heldout", "train_goals_new"):
+        cfg["extra_eval"].pop(k)
     cfg["_note"] = ("RT-CL s0 (2026-12-09): closed-loop fine-tune of rt1_s0 per docs/rt_cl_plan.md; base bw1_hf.json "
                     f"(sha256 {BASE_SHA}) = rt1's recipe without the trajectory tuples. Made by scripts/decoder/dlevels/make_rtcl.py.")
     out = ROOT / "configs/decoder/scratch/rtcl_s0.json"
