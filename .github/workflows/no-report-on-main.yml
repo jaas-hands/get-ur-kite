@@ -1,0 +1,23 @@
+# The paper lives in jaas-hands/final-paper. This check fails any pull
+# request into main, or push to main, whose tree contains report/.
+name: no-report-on-main
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  no-report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject report/ on main
+        run: |
+          if [ -e report ]; then
+            echo "::error::report/ must not be merged into main. The paper lives in jaas-hands/final-paper."
+            git ls-files report | head -20
+            exit 1
+          fi
+          echo "OK: no report/ in this tree."
