@@ -72,3 +72,17 @@ Seeds reported separately; pooled counts only as a summary. Numbers go to eval/n
   `~/GRILL/leap_sim/kite` into the task-policy root, all 5 sha256 equal to `leap_kite_artifacts.json` (merge job 770229).
   rt1_s0 slim (d6b9eade) and eval/new-models' 7703640a file: identical `model` weights (max difference 0.0; job 770432).
   Seed 1 launched from the frozen copy of 36f932d: jobs 783356-783461 (25 arrays x 10 chunks).
+- 2026-12-10 13:10 (result, descriptive): all 750 chunks completed (7,500 episodes; 0 crashed chunks). Readout
+  `scripts/readout_leap.py` (d3c8e11), JSON on the cluster `~/GRILL/tp-snap/leap_readout.json`. Successes of 300
+  (seeds 1 / 2 / 3 summed; per-seed numbers, McNemar and vs-nominal intervals in the JSON):
+
+  | hand | cf3e_s0 | bnew_tail_s1 | bw1_s2 | rt1_s0 | rt1_s0_calls3 |
+  |---|---|---|---|---|---|
+  | leapnom | 3 | 91 | 42 | 45 | 71 |
+  | leapfs | 42 | 114 | 70 | 52 | 188 |
+  | leapjc | 41 | 140 | 98 | 55 | 71 |
+  | leapgeo | 0 | 83 | 20 | 45 | 31 |
+  | leapcomb | 4 | 34 | 50 | 19 | 146 |
+
+  Errored episodes (KITE's point-cloud check; counted as failures): leapcomb calls3 17, leapfs calls3 6, 1 each in
+  leapfs cf3e, leapcomb bw1, leapcomb rt1_s0; all others 0.
