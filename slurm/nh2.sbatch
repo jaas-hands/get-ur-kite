@@ -48,6 +48,11 @@ genset)
   E=$ROOT G=$OUT/genset_s11000000 bash scripts/closed_loop_sim/fresh_set/gen_set.sh 11000000
   cat "$OUT/genset_s11000000/SHA256SUMS"; tail -3 "$OUT/genset_s11000000/validate_contacts.txt"
   ;;
+genset13)  # docs/leap_live_plan.md: the final untouched set s13000000 (validator verdict + sha only)
+  G=$GETKITE_RUNS/leap_live/genset_s13000000; mkdir -p "$(dirname "$G")"
+  E=$ROOT G=$G bash scripts/closed_loop_sim/fresh_set/gen_set.sh 13000000
+  cat "$G/SHA256SUMS"; tail -3 "$G/validate_contacts.txt"
+  ;;
 genset-encode)  # resume after a preemption during encoding: the remaining steps of fresh_set/gen_set.sh, same commands
   G=$OUT/genset_s11000000; H=$ROOT/kite/experiment/data/high_level_policy
   P=$H/100_franka_robotiq_object_suite_pick_place_high_level_fresh_s11000000.pt

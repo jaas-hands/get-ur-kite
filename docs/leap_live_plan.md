@@ -1,0 +1,71 @@
+# LEAP live: GET decoders on held-out LEAP variants in KITE's simulator (predeclared, 2026-12-09)
+
+Simon, Dec 9: "Go for LEAP." Goal: fill the empty "LEAP variants x live" row of the results table (hub Overview). Written and
+pushed before any LEAP live run and before the fresh set below exists. Changes only by dated amendment at the end.
+
+## Question
+
+Do GET decoders, zero-shot, grasp and place with held-out LEAP variants (missing fingers, a jammed joint, new link lengths)
+about as well as with the nominal LEAP hand, in KITE's simulator with recorded intents (Objects Placing)?
+
+## Hands (fixed now, by rule: the B4 hand of each test split, chosen in Nov before any live result, plus the nominal hand)
+
+| hand | split | what is new | offline (B4 hand: B1 / B3 16k / CF-3e / B4 exist) |
+|---|---|---|---|
+| I4-M4-R4-T4_g0 | train (nominal LEAP) | nothing: reference | B0 |
+| I4-M0-R4-T4_g0 | test_finger_subset | middle finger removed | yes |
+| I3-M0-R0-T2_g0 | test_joint_count | 3-joint index (tip locked); middle, ring removed; 2-joint thumb | yes |
+| I0-M2-R2-T0_g7 | test_geometry | unseen link lengths (g7); no index, no thumb | yes |
+| I0-M0-R2-T2_g1 | test_combined | only ring and thumb (2 joints each), new geometry | yes |
+
+The variants are hard hands (two have no thumb or only two fingers). That is the rule's outcome, not a choice by result;
+a hand that cannot grasp at all fails the entry rule below and is reported as such.
+
+## Rows
+
+CF-3e s0 (delivered), B-new + tail s1, BW-1 s2, RT-1 s0 (checkpoints and SHA256 as in docs/nh2_live_plan.md /
+docs/rt1_eval_plan.md). One decoder call per step. KITE row: stretch only (KITE's LEAP head, B0 on the nominal hand and B1
+sliced on the variants, needs the head wired into KITE's runtime); if it exists before the s13000000 runs start, it is added
+by amendment, otherwise the readout says there is no KITE row.
+
+## Building the hands (NH path, docs/newhand_live_proposal.md rules 1-5, unchanged)
+
+- Source MJCF: the dataset's `hands/<id>/hand.xml` (Menagerie LEAP collision boxes and pads deformed with the hand's geometry,
+  locked joints rigid); `make_kite_hands.py` rule 1 adds Wuji's 6 root joints and position actuators, floating physics as
+  for every NH hand. Adapter URDF: the dataset's `hand.urdf`; surface template: the dataset's `template.npz` (the points the
+  decoders were trained with), converted to the NH template format, values unchanged.
+- Start pose and rollout config: NH rules 2-3 (Wuji's, hand swapped). KITE's surface artifact: built on a cluster node.
+- All builds and runs on the cluster, none on Simon's laptop.
+
+## Checks and entry (as NH stage 1)
+
+F1 the hand loads; F2 live surface vs offline template (max <= 2e-5 m); F3 the adapter reproduces the decoder's offline
+predictions on that hand; F4 the check runs finish. Shipped episodes 0-5, all rows. A hand enters if any row lifts the object
+in at least 1 of 5 episodes. A hand that fails F1-F4 or the entry rule is reported as failed, with the reason.
+Go / no-go: if the nominal hand has not passed by 2026-12-10 14:00 ET, live LEAP is dropped from the report.
+
+## Episode set: s13000000 (new, the final untouched set)
+
+Made with `scripts/closed_loop_sim/fresh_set/gen_set.sh 13000000` (KITE's generator and encoder, the shipped test set's
+objects and counts, 100 episodes), as s11000000. Seeds 13,000,000 + object index x 100,000 + attempt: no overlap with any
+earlier set or training. Only the validator verdict and SHA256s are read before the readout. Every entered hand x row runs
+all 100 episodes once.
+
+## Readout (descriptive part, fixed now)
+
+Per hand and row: successes / 100 with Wilson 95 %; failure stage (as bw1/readout.py nh_table); per variant and row the
+paired difference to the nominal hand (same row, same episodes) with its 95 % interval. Seeds are not pooled. Crashes are
+listed and left out; more than 2 % crashes in a hand stops its readout.
+
+## Named test
+
+To be fixed by Simon before any s13000000 run (amendment). Proposal: no pass / fail margin; the claim is the paired drop
+from nominal to each variant with its 95 % interval, for the delivered decoder CF-3e s0 and for the best row of NH2
+(BW-1 s2). If the KITE row exists: GET (BW-1 s2) vs KITE B1 on each variant, paired exact McNemar, Holm over the 4 variants.
+
+## Task policy (other session, policy/interaction)
+
+The same registered hands under KITE's task policy, shipped episodes, 3 seeds (descriptive), planned and run by the
+task-policy session in its own sim root from the files built here (paths + SHA256 handed over).
+
+## Amendments
