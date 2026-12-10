@@ -62,3 +62,8 @@ rt1_s0_calls3 vs rt1_s0. Per variant and row, the paired difference to the nomin
 Seeds reported separately; pooled counts only as a summary. Numbers go to eval/new-models for the results table.
 
 ## Amendments
+- 2026-12-10 05:00 (no LEAP task-policy run yet): NH-unchanged check passed. Job 770147, frozen copy of 36f932d, NH root
+  `~/GRILL/tp_nh_sim/kite`, Inspire, rt1_s0, policy seed 1, episodes 0-9: success, failed and error indices, error
+  messages, completed steps and policy-call counts identical to the existing run (job 733xxx expansion); final object
+  poses differ by float noise only (max object height 4e-5 m). LEAP root `~/GRILL/tp_leap_sim/kite` staged (hand files
+  byte-identical to `~/GRILL/leap_sim/kite`, registry 97f1df2b...); patched evaluator / pipeline sha256 as in the NH plan.
