@@ -2,7 +2,7 @@
 
 Plan: docs/leap_live_plan.md (named test: amendment 2026-12-10 02:00, no margin).
 
-Run record (amendments 2026-12-10 15:45, 2026-12-11 00:40): all 2,000 runs complete, none left out. 1,200 runs that never started (no EGL on two nodes) were rerun; 512 runs that hit the wall clock in post-processing got only contact_lag.py on their saved trace (no episode rerun). A first readout (docs/leap_live_readout_attempt1.md) showed the cells complete at that time (all of leapfs, every CF-3e and RT-1 cell except leapgeo RT-1, and 40 BW-1 runs on three hands) before the remaining runs were final; no run was changed after it. Readout job 819985, code 5940459.
+Run record (amendments 2026-12-10 15:45, 2026-12-11 00:40): all 2,000 runs complete, none left out. 1,200 runs that never started (no EGL on two nodes) were rerun; 512 runs that hit the wall clock in post-processing got only contact_lag.py on their saved trace (no episode rerun). A first readout (docs/leap_live_readout_attempt1.md) showed every cell complete at that time: all of leapfs and leapgeo except leapgeo RT-1 (68 of 100 shown), and CF-3e and RT-1 on leapnom, leapjc and leapcomb, with 40 of 100 BW-1 runs there; B-new + tail on those three hands was not shown before the remaining runs were final; no run was changed after it. Readout job 819985, code 5940459.
 
 ## Successes / 100 (Wilson 95 %)
 
