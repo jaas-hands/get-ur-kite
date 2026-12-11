@@ -110,8 +110,7 @@ def fig3():
     ax.set_xticks(range(4), [g[0] for g in groups])
     ax.set_ylim(0, 90)
     ax.set_ylabel("Successes / 100, GETyourKITE")
-    ax.text(0, -0.2, "GETyourKITE = BW-1 s2, the decoder named in advance for these live tests.", transform=ax.transAxes,
-            fontsize=7, color=INK2, va="top")
+    # note for the caption: GETyourKITE = BW-1 s2, the decoder named in advance for these live tests
     ax.grid(axis="x", visible=False)
     title(ax, "One decoder works across hand families; Shadow defeats KITE too",
           "Recorded intents, fresh episodes; bar = mean over hands, dots = each hand")
