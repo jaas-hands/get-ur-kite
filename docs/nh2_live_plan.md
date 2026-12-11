@@ -163,3 +163,20 @@ own hands on the same episodes?
   B-new + tail s0 / s1 / s2 0 / 9 / 10, BW-1 s0 / s1 / s2 / s3 6 / 4 / 1 / 4, CF-3e s0 3 (of 100 each). Most failures are at
   the lift stage. Spearman of offline corr_mm x1 vs live success over the 8 rows: rho 0.19, p 0.65. No primary test, no
   claim; the KITE row stays deferred.
+- 2026-12-11 01:30 (Simon: "go ahead with the old episodes"; before any KITE-row run): the deferred KITE row of Part C.
+  Row kite_b4 = B4-Shadow (docs/shadow_offline_plan.md: KITE's head and trunk retrained on 190k of our Shadow records, psi
+  frozen; base ~/GRILL/getkite_runs/leap_head/shadow-b0-trunk-200k/last.pt, head ~/GRILL/getkite_runs/shadow_kite/b4/
+  best_head.pt, the files of docs/shadow_stage2/kite_b4.json). In the live sim it runs through the J1 adapter with the
+  decoder call swapped (src/getkite/closed_loop/kite_shadow_adapter.py): same hand bank, state mapping, coupling expansion
+  and output checks as the GET rows; per step KITE's saved oracle latent and the state go through ShadowKite (the offline
+  B4 mapping between our Shadow coordinates and KITE's DRO-Grasp Shadow configuration) and the B4 head. KITE's DRO Shadow
+  assets come from a checksum-verified copy (~/GRILL/kite_dro_shadow_assets), so the Shadow sim root is unchanged.
+  Gates, in order, each before the next stage: (G1) offline: the B4 evaluation re-run through this loading path on the
+  2,000 fresh Shadow test records reproduces docs/shadow_stage2/kite_b4.json (corr_mm and wrist_mm within 0.01 mm, x1 and
+  x3); (G2) F4: shipped episodes 0-4 finish; (G3) F3-K on shipped episode 5 (scripts/closed_loop_sim/check_kite_shadow_
+  adapter.py): saved intents = KITE's oracle latents, KITE's and B4's psi both re-encode them (<= 1e-4), the offline B4
+  path on the recorded states reproduces the live predictions (t <= 1e-5 m, R <= 1e-4, qc <= 1e-4, couplings <= 1e-6),
+  and the files equal the offline B4 evaluation's. No entry rule (KITE is a reference row). Then 100 runs of s11000000,
+  the episodes the 8 GET rows ran on Dec 8, one call per step. Readout: scripts/eval_new_models/kite_shadow_live_readout.py
+  (Wilson per row; KITE vs each GET row on the same episodes: discordant counts, exact McNemar p, Newcombe interval).
+  Grade C (descriptive): the GET rows' results on these episodes were read on Dec 8. Jobs exclude the two nodes without EGL.

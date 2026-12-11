@@ -133,7 +133,8 @@ class KiteHead:
     checkpoint: Path | None = None
 
     @classmethod
-    def load(cls, checkpoint, name: str = LEAP_NAME, device="cuda", prefer_ema: bool = True) -> "KiteHead":
+    def load(cls, checkpoint, name: str = LEAP_NAME, device="cuda", prefer_ema: bool = True, assets_dir=None) -> "KiteHead":
+        """assets_dir: KITE asset folder to build `name`'s robot model from (default: KITE_ROOT's own assets)."""
         checkpoint = Path(checkpoint).resolve()
         device = torch.device(device)
         with _in_kite():
@@ -150,9 +151,12 @@ class KiteHead:
             )
             bank.eval()
             n_points = int(meta["per_manipulator"][name]["surface_num_points"])
-            robot = create_robot_model(name, device=device, num_points=n_points)
+            robot = create_robot_model(name, device=device, num_points=n_points,
+                                       **({"assets_dir": Path(assets_dir)} if assets_dir is not None else {}))
             robot.build_hand_fps_template(int(saved_cfg.model.hand_points))
-        return cls(bank=bank, name=name, robot=robot, T_palm=palm_offset(), device=device, checkpoint=checkpoint)
+        # T_palm is LEAP's palm offset (used only by the LEAP methods); other hands may run in a KITE root without LEAP
+        T_palm = palm_offset() if name == LEAP_NAME else torch.eye(4, dtype=torch.float64)
+        return cls(bank=bank, name=name, robot=robot, T_palm=T_palm, device=device, checkpoint=checkpoint)
 
     @property
     def head(self):

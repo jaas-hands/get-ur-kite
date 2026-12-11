@@ -64,9 +64,9 @@ def cmd_gen(a):
 
 # ------------------------------------------------------------------------------------------------ adapter
 class ShadowKite:
-    def __init__(self, checkpoint, device="cuda"):
+    def __init__(self, checkpoint, device="cuda", assets_dir=None):
         from getkite.kite_head import KiteHead
-        self.kh = KiteHead.load(checkpoint, name=NAME, device=device)
+        self.kh = KiteHead.load(checkpoint, name=NAME, device=device, assets_dir=assets_dir)
         self.dev = self.kh.device
         chain = self.kh.robot.pk_chain
         self.names = list(chain.get_joint_parameter_names())
@@ -175,7 +175,7 @@ def cmd_train(a):
     dev = torch.device(a.device)
     cfg, noise, bank = _setup(dev)
     _, AD = _shadow()
-    sk = ShadowKite(a.checkpoint, dev); sk.bind(bank.descs[0].coords)
+    sk = ShadowKite(a.checkpoint, dev, assets_dir=getattr(a, "assets_dir", None)); sk.bind(bank.descs[0].coords)
     allrec = _records(bank, AD / f"shadow_train_s{TRAIN_SEED}_n{a.n}.npz", dev)
     perm = torch.randperm(len(allrec), generator=torch.Generator().manual_seed(0)).to(dev)
     nv = int(len(allrec) * VAL_FRAC)
@@ -248,7 +248,7 @@ def cmd_b3(a):
     dev = torch.device(a.device)
     cfg, noise, bank = _setup(dev)
     _, AD = _shadow()
-    sk = ShadowKite(a.checkpoint, dev); sk.bind(bank.descs[0].coords)
+    sk = ShadowKite(a.checkpoint, dev, assets_dir=getattr(a, "assets_dir", None)); sk.bind(bank.descs[0].coords)
     allrec = _records(bank, AD / f"shadow_train_s{TRAIN_SEED}_n{a.n}.npz", dev)
     perm = torch.randperm(len(allrec), generator=torch.Generator().manual_seed(0)).to(dev)  # same split as cmd_train
     nv = int(len(allrec) * VAL_FRAC)
@@ -306,7 +306,7 @@ def cmd_check(a):
     template at the mapped goal pose vs the records' contact points (nearest KITE point per contact)."""
     dev = torch.device(a.device)
     cfg, noise, bank = _setup(dev)
-    sk = ShadowKite(a.checkpoint, dev); sk.bind(bank.descs[0].coords)
+    sk = ShadowKite(a.checkpoint, dev, assets_dir=getattr(a, "assets_dir", None)); sk.bind(bank.descs[0].coords)
     width = bank.coord_valid.shape[1]
     rec = _records(bank, a.pool, dev)
     sg = _sg(bank, rec, cfg["val_start_seed"], noise, 1.0, dev)
@@ -330,7 +330,7 @@ def cmd_eval(a):
     dev = torch.device(a.device)
     cfg, noise, bank = _setup(dev)
     _, AD = _shadow()
-    sk = ShadowKite(a.checkpoint, dev); sk.bind(bank.descs[0].coords)
+    sk = ShadowKite(a.checkpoint, dev, assets_dir=getattr(a, "assets_dir", None)); sk.bind(bank.descs[0].coords)
     if a.head:
         sk.kh.head.load_state_dict(torch.load(a.head, map_location="cpu", weights_only=False)["head"])
     sk.kh.head.eval()
@@ -366,6 +366,7 @@ def main():
     e.add_argument("--pool", default=None); e.add_argument("--out", required=True)
     e.add_argument("--mults", nargs="+", type=float, default=[1.0, 3.0]); e.add_argument("--per-example", action="store_true")
     e.add_argument("--device", default="cuda")
+    e.add_argument("--assets-dir", default=None, help="KITE asset folder holding dro_urdf_robot/shadowhand (default: KITE_ROOT's)")
     a = ap.parse_args()
     if a.cmd in ("eval", "check") and a.pool is None:
         a.pool = str(_shadow()[1] / "shadow_eval.npz")

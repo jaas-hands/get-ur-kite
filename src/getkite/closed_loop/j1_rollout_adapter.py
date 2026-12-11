@@ -386,7 +386,9 @@ def run_j1_rollout(args, checkpoint, out, calls_per_step=1, alpha_wrist=1.0, alp
     def load(**kwargs):
         nonlocal adapter, gain
         runtime = original_load(**kwargs)
-        adapter = J1RolloutAdapter(runtime, checkpoint, root)
+        from getkite.closed_loop.kite_shadow_adapter import KIND, KiteShadowRolloutAdapter, descriptor_kind
+        cls = KiteShadowRolloutAdapter if descriptor_kind(checkpoint) == KIND else J1RolloutAdapter  # KITE-Shadow row (NH2 C)
+        adapter = cls(runtime, checkpoint, root)
         if use_gain:
             lo, hi = map(np.asarray, runtime.robot_model.pk_chain.get_joint_limits())
             gain = StepGain(alpha_wrist, alpha_fingers, lo[6:], hi[6:])
