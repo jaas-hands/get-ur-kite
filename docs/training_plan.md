@@ -284,6 +284,11 @@ are flat after 20 min with validation equal to test, which suggests the trunk; B
   `$OUT/b3_200k/<hand>_200000.json`. One run per hand, no seeds beyond B3's (B3 used one).
 - Reported descriptively next to B3-16k and B4, per hand and as the per-split mean of 3 hands (as Fig. 2). Nothing is
   selected on the test examples.
+- Launch (2026-12-11 17:10 EST, record of facts): snapshot `~/GRILL/evals-snap/bee62f4` (commit bee62f4), KITE at
+  1361595, dataset at 6c6fc1b (`get-ur-kite/third_party`, as the B3 jobs of Nov 30); `-p fang,gpu`, A6000. LEAP array job
+  846133 (12 tasks), Shadow job 846135. SHA256: finetune_kite_head.py e0f3ddeb…, kite_shadow.py 81fb697f…,
+  kite_baselines.sbatch 0037442b…, shadow_kite.sbatch 41ce86f4…, b4_hands.txt 12cf64d4…, B0-ds best.pt 1782e3c0…,
+  Shadow 3b-1 last.pt c1bdbe63… (as recorded Dec 2), Shadow training records 9dd41ca7… (as recorded Dec 2).
 
 ### Steps
 
