@@ -1,6 +1,6 @@
 # Candidate result figures (Dec 11)
 
-Made by `scripts/plot_result_candidates.py` from committed readouts only (inputs listed in the script docstring).
+Made by `scripts/plot_result_candidates.py` from committed readouts only (inputs listed in the script docstring). That script was removed on Dec 11 when the report figures moved to `scripts/plot_report.py`; get it back with `git show 1e47645:scripts/plot_result_candidates.py`.
 Two settings are kept apart: **recorded intents** (KITE's recorded Oracle-Intent episode, no task policy) and
 **task policy** (KITE's trained task policy drives the episode).
 
