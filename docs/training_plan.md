@@ -289,6 +289,10 @@ are flat after 20 min with validation equal to test, which suggests the trunk; B
   846133 (12 tasks), Shadow job 846135. SHA256: finetune_kite_head.py e0f3ddeb…, kite_shadow.py 81fb697f…,
   kite_baselines.sbatch 0037442b…, shadow_kite.sbatch 41ce86f4…, b4_hands.txt 12cf64d4…, B0-ds best.pt 1782e3c0…,
   Shadow 3b-1 last.pt c1bdbe63… (as recorded Dec 2), Shadow training records 9dd41ca7… (as recorded Dec 2).
+- 2026-12-11 17:53 EST (record of facts): 846133 / 846135 cancelled before starting (estimated start Dec 13: the free
+  A6000s sit on nodes with one idle CPU) and resubmitted unchanged from the same snapshot with `-c 1 --mem=48G`: LEAP
+  847105 (12 tasks), Shadow 847106. Training runs on the GPU; the step counts per 40 min are compared with B3-16k's
+  (Nov 30, `-c 8`) before the numbers are read as a like-for-like comparison.
 
 ### Steps
 
