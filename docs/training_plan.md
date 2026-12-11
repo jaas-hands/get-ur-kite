@@ -293,6 +293,10 @@ are flat after 20 min with validation equal to test, which suggests the trunk; B
   A6000s sit on nodes with one idle CPU) and resubmitted unchanged from the same snapshot with `-c 1 --mem=48G`: LEAP
   847105 (12 tasks), Shadow 847106. Training runs on the GPU; the step counts per 40 min are compared with B3-16k's
   (Nov 30, `-c 8`) before the numbers are read as a like-for-like comparison.
+- 2026-12-11 19:00 EST (record of facts): tasks 7 and 8 (I2-M3-R2-T3_g7, I4-M3-R2-T3_g10) were preempted by Slurm on
+  portal-compute-01 at 18:53, after the 600 s checkpoint; no result was written and Slurm did not requeue them. Both were
+  resubmitted unchanged from the same snapshot, with `--requeue` added: array job 847986 (tasks 7, 8). They train from
+  the start again; the 40 min training and selection are unchanged.
 
 ### Steps
 
