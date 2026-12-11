@@ -81,22 +81,25 @@ def fig1():
     g = [F.cf3e_split(s) for s in S]  # = GETyourKITE (B-new + tail) per seed, see plot_report_figures.GET
     allb4 = [v for d in b4.values() for v in d.values()]
     rows = [("Hand not moving", REF, [base[s]["no_movement"]["contact_mm"] for s in S], None, None),
-            ("KITE, no data of the hand", KITE, [base[s]["b1"]["contact_mm"] for s in S], None, None),
-            ("KITE fine-tuned on 16k examples of the hand", ADAPT, [np.mean(list(b3[s].values())) for s in S],
+            ("KITE zero-shot, decoder rows sliced (B1)", KITE, [base[s]["b1"]["contact_mm"] for s in S], None, None),
+            ("KITE zero-shot, decoder rows reassigned (B2)", "#7fb2ea", [base[s]["b2"]["contact_mm"] for s in S],
+             None, None),
+            ("KITE fine-tuned on 16k examples of the hand (B3)", ADAPT, [np.mean(list(b3[s].values())) for s in S],
              None, "////"),
             ("GETyourKITE, no data of the hand", GET, [np.mean(v) for v in g],
              np.array([[np.mean(v) - min(v) for v in g], [max(v) - np.mean(v) for v in g]]), None)]
-    fig, ax = plt.subplots(figsize=(7.6, 3.3))
+    fig, ax = plt.subplots(figsize=(8.0, 3.3))
+    fig.subplots_adjust(left=0.075, right=0.99)
     x = np.arange(len(S))
     ax.axhspan(min(allb4), max(allb4), color=ADAPT, alpha=0.15, lw=0, zorder=0)
     ax.axhline(np.mean(allb4), color="#0d6e4c", lw=1.6, ls=(0, (4, 3)), zorder=5,
-               label="KITE retrained on 200k examples of the hand (band: range over 12 hands)")
-    w = 0.2
+               label="KITE retrained on 200k examples of the hand (B4; band: range over 12 hands)")
+    w = 0.165
     for i, (lab, col, vals, err, hatch) in enumerate(rows):
-        bars = ax.bar(x + (i - 1.5) * w, vals, w * 0.9, color=col, label=lab, yerr=err, hatch=hatch,
+        bars = ax.bar(x + (i - 2) * w, vals, w * 0.9, color=col, label=lab, yerr=err, hatch=hatch,
                       edgecolor="white" if hatch else None, lw=0, error_kw=dict(ecolor=INK, elinewidth=0.8, capsize=2))
         for b, v in zip(bars, vals):
-            ax.text(b.get_x() + b.get_width() / 2, v + 0.3, f"{v:.1f}", ha="center", va="bottom", fontsize=7,
+            ax.text(b.get_x() + b.get_width() / 2, v + 0.3, f"{v:.1f}", ha="center", va="bottom", fontsize=6.5,
                     color=INK, fontweight="bold" if col == GET else None)
     ax.set_xticks(x, [f"{F.SPLIT_LABEL[s]}\n({base[s]['hands']} hands)" for s in S])
     ax.set_ylabel("Contact error (mm), lower is better")
@@ -223,7 +226,8 @@ def fig6():
           "wuji": "Wuji\n(new to GETyourKITE)"}
     rows = [("kite", "KITE, its own decoder for this hand", KITE), ("rt1", "GETyourKITE", GET),
             ("rt1x3", "GETyourKITE, 3 decoder calls per step", GET3)]
-    fig, ax = plt.subplots(figsize=(7.4, 3.4))
+    fig, ax = plt.subplots(figsize=(8.2, 3.4))
+    fig.subplots_adjust(left=0.075, right=0.99)
     x = np.arange(3)
     for i, (k, lab, col) in enumerate(rows):
         for xi, h in zip(x + (i - 1) * 0.27, hands):
@@ -252,6 +256,7 @@ def fig7():
     groups = [("LEAP: nominal hand and 4 held-out variants", C.LEAP), ("Hand families new to us and to KITE", C.NH7)]
     fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.2), sharey=True,
                              gridspec_kw=dict(width_ratios=[5, 7], wspace=0.05))
+    fig.subplots_adjust(left=0.065, right=0.99)
     for ax, (g, hands) in zip(axes, groups):
         x = np.arange(len(hands))
         for i, (k, lab, col) in enumerate([("rt1", "GETyourKITE", GET),
