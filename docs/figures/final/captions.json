@@ -1,0 +1,7 @@
+{
+ "fig1_offline_test_splits": "GETyourKITE = our decoder with the lowest validation error (B-new + tail); mean of 3 training seeds. Fine-tuned and retrained KITE: 3 hands per split; whiskers: range over seeds.",
+ "fig2_per_hand_adaptation": "GETyourKITE = our decoder with the lowest validation error (B-new + tail); mean of 3 training seeds.",
+ "fig5_all_baselines": "GETyourKITE = our decoder with the lowest validation error (B-new + tail); mean of 3 training seeds. 'Decoder unchanged' needs all of LEAP's links, so it is not defined where links are missing.",
+ "fig6_task_policy": "GETyourKITE = our final decoder (RT-1 s0). On Wuji, a hand it was not trained on, KITE's own decoder stays ahead (240 vs 61-105).",
+ "fig7_hands_without_kite": "GETyourKITE = our final decoder (RT-1 s0), given only each hand's URDF. KITE would need a decoder trained on data of each hand."
+}
