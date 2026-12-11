@@ -112,3 +112,10 @@ task-policy session in its own sim root from the files built here (paths + SHA25
   episodes and rows, one hand per job with 16 concurrent episodes; no completed run is rerun or replaced. Then the
   committed readout runs unchanged. Grade: the named test stays as planned; the readout notes that partial results were
   seen before these 512 runs finished.
+- 2026-12-11 00:40 (replaces the 00:20 rule before anything was moved or rerun; the outcomes of the 512 runs are still
+  unread): checked on the cluster, all 512 runs finished their episode (rollout_trace.npz, the score file and KITE's
+  "mean score" line are present); the 30-minute limit hit the post-processing step contact_lag.py (no lag/ folder), which
+  the readout needs. Rerunning would replace an existing outcome with a second draw, so instead: for exactly these 512
+  runs, contact_lag.py is run on the saved trace (deterministic analysis, no simulation), the original done file is kept as
+  done.timeout, and done is rewritten as rc=0 with a postprocessed_20261211 marker. Nothing is moved, no episode is rerun,
+  the readout runs unchanged.
