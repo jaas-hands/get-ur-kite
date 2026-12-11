@@ -186,3 +186,10 @@ own hands on the same episodes?
   instead. Checked before adding it: with the folder added, nh_shadow_right, barrett, allegro and "shadow" resolve to the
   same asset keys and files; only shadowhand_right gains a match. The live hand's files are unchanged. The GET rows ran
   on Dec 8 without this folder.
+- 2026-12-11 02:05 (gates of the KITE row; no s11000000 KITE-row run yet): G1 passed (job 821947): the B4 evaluation
+  through the live loading path gives corr_mm 4.809 (x1) / 20.734 (x3), wrist_mm 5.058 / 18.497, equal to
+  docs/shadow_stage2/kite_b4.json; the existing DRO Shadow surface file was found (not rebuilt). G2 and G3 passed (job
+  822029): shipped episodes 0-5 all finished (120 steps, rc=0, no EGL error); F3-K on episode 5: intents equal KITE's
+  oracle latents, KITE's and B4's psi re-encode them to 7.9e-5, offline B4 path errors t 1.3e-7 m, R 4.8e-7, qc 2.6e-7,
+  couplings 0, hand files and B4 files equal. (Shipped-episode outcomes, recorded as run: 0 of 6 successes.) s11000000
+  runs submitted.
