@@ -101,3 +101,14 @@ task-policy session in its own sim root from the files built here (paths + SHA25
   cluster. The 1,200 failed run folders are moved to s13000000/failed_egl/ (kept, not deleted) and the same hand x row x
   episode runs are resubmitted from the same commit's code with those two nodes excluded. No episode, seed, row or rule
   changes; a run that never started has no outcome, so this is not a second draw.
+- 2026-12-11 00:20 (after a first readout, recorded in docs/leap_live_readout_attempt1.md): 512 runs ended at the run
+  wrapper's 30-minute wall-clock limit (rc=124) with no trace, so they have no outcome: on leapnom, leapjc and leapcomb
+  exactly the first 160 queue items of each hand (all 100 bnew_tail_s1 runs and the first 60 bw1_s2 runs), when the three
+  rerun jobs started together on one node (samitha-compute-01, ~96 concurrent episodes); and 32 leapgeo rt1_s0 runs around
+  that job's preemption. The same rows ran without timeouts on leapfs and leapgeo on other nodes, so the cause is node
+  load, not the decoder. The readout stopped those 4 hands, as written. The completed cells (including the 1,488 runs that
+  finished) were seen in attempt 1. Rule fixed now, before the rerun: exactly the 512 runs listed in
+  docs/leap_live_rerun_timeouts.txt (hand, row, episode) are moved to s13000000/failed_timeout/ and rerun, same code,
+  episodes and rows, one hand per job with 16 concurrent episodes; no completed run is rerun or replaced. Then the
+  committed readout runs unchanged. Grade: the named test stays as planned; the readout notes that partial results were
+  seen before these 512 runs finished.
