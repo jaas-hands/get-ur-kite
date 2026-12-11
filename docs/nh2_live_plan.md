@@ -170,7 +170,7 @@ own hands on the same episodes?
   decoder call swapped (src/getkite/closed_loop/kite_shadow_adapter.py): same hand bank, state mapping, coupling expansion
   and output checks as the GET rows; per step KITE's saved oracle latent and the state go through ShadowKite (the offline
   B4 mapping between our Shadow coordinates and KITE's DRO-Grasp Shadow configuration) and the B4 head. KITE's DRO Shadow
-  assets come from a checksum-verified copy (~/GRILL/kite_dro_shadow_assets), so the Shadow sim root is unchanged.
+  assets come from a checksum-verified copy (see the next entry for where).
   Gates, in order, each before the next stage: (G1) offline: the B4 evaluation re-run through this loading path on the
   2,000 fresh Shadow test records reproduces docs/shadow_stage2/kite_b4.json (corr_mm and wrist_mm within 0.01 mm, x1 and
   x3); (G2) F4: shipped episodes 0-4 finish; (G3) F3-K on shipped episode 5 (scripts/closed_loop_sim/check_kite_shadow_
@@ -180,3 +180,9 @@ own hands on the same episodes?
   the episodes the 8 GET rows ran on Dec 8, one call per step. Readout: scripts/eval_new_models/kite_shadow_live_readout.py
   (Wilson per row; KITE vs each GET row on the same episodes: discordant counts, exact McNemar p, Newcombe interval).
   Grade C (descriptive): the GET rows' results on these episodes were read on Dec 8. Jobs exclude the two nodes without EGL.
+- 2026-12-11 02:10 (tooling; no KITE-row result exists, G1 never scored): a copy outside the sim root fails, because KITE
+  names cached surface files by the asset path relative to its root (the existing DRO Shadow surface file would not be
+  found; rebuilding it took 334 GB). The checksum-verified copy goes to the sim root's assets/dro_urdf_robot/shadowhand
+  instead. Checked before adding it: with the folder added, nh_shadow_right, barrett, allegro and "shadow" resolve to the
+  same asset keys and files; only shadowhand_right gains a match. The live hand's files are unchanged. The GET rows ran
+  on Dec 8 without this folder.

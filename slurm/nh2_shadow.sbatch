@@ -39,13 +39,15 @@ runs)
   NH2_ROOT=$S NH2_OUT=$OUT NH2_DATA=$G/nh2_data NH2_JOBS=${NH2_JOBS:-24} GETKITE_MAIN=$G \
     bash scripts/eval_new_models/nh2_local.sh run shadow ;;
 kiteprep)  # KITE row (amendment 2026-12-11): DRO Shadow assets (read-only copy), row descriptor, offline gate (B4 reproduced)
-  KA=$G/kite_dro_shadow_assets; SRC=$G/get-ur-kite/third_party/KITE/assets/dro_urdf_robot/shadowhand; K=$OUT/kite_row; mkdir -p $K
-  if [ ! -d $KA/dro_urdf_robot/shadowhand ]; then mkdir -p $KA/dro_urdf_robot && cp -a $SRC $KA/dro_urdf_robot/; fi
+  # inside the sim root: KITE names cached surface files by the asset path relative to its root (checked: nh_shadow_right,
+  # barrett, allegro and "shadow" resolve to the same keys with this folder added; only shadowhand_right gains a match)
+  KA=$S/kite/assets; SRC=$G/get-ur-kite/third_party/KITE/assets/dro_urdf_robot/shadowhand; K=$OUT/kite_row; mkdir -p $K
+  if [ ! -d $KA/dro_urdf_robot/shadowhand ]; then cp -a $SRC $KA/dro_urdf_robot/; fi
   ( cd $SRC && find . -type f | sort | xargs sha256sum ) > $K/assets_src.sha256
   ( cd $KA/dro_urdf_robot/shadowhand && find . -type f | sort | xargs sha256sum ) > $K/assets_copy.sha256
   cmp $K/assets_src.sha256 $K/assets_copy.sha256 || { echo "asset copy differs from source" >&2; exit 4; }
   BASE=$G/getkite_runs/leap_head/shadow-b0-trunk-200k/last.pt; HEAD=$G/getkite_runs/shadow_kite/b4/best_head.pt
-  ( . $S/env.sh; export PYTHONPATH=$REPO/src; [ -e $S/ckpt/kite_b4.pt ] || python -c "
+  ( . $S/env.sh; export PYTHONPATH=$REPO/src; python -c "
 import sys; from getkite.closed_loop.kite_shadow_adapter import make_descriptor; print(make_descriptor(*sys.argv[1:]))" \
       $S/ckpt/kite_b4.pt $BASE $HEAD $KA
     GETKITE_EXTERNAL=$G/external_assets python scripts/eval_new_models/kite_shadow.py eval $BASE --head $HEAD --name kite_b4 \
