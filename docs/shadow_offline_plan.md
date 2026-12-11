@@ -134,4 +134,10 @@ fails; anything would require looking at stage-2 records before the readout.
 - 2026-12-02 13:30 (record of facts): stage 1 complete (B3-Shadow on the stage-1 records: 1k 20.68, 4k 16.28, 16k 13.25 mm).
   Stage 2 read out once (job 467078, snapshot f255a84, records 48de0be1…, 2,000 records), every row of stages 1 and 3:
   results in docs/shadow_stage2/. No row is added or rerun on these records.
-
+- 2026-12-11 16:55 EST (Simon decided; no result of this row exists): **B3-Shadow at N = 190,000** (`docs/training_plan.md`,
+  amendment "B3 on 200k examples"): 3c's recipe unchanged with `--train 190000`, i.e. every record of the B4-Shadow training
+  part, so B3-Shadow and B4-Shadow differ only in what is trained (per-hand parameters vs. trunk too). Only code change:
+  the training tensors are built in chunks into preallocated tensors (same values). Scored on the stage-1 records like the
+  other B3 rows, then on the stage-2 records as one added row `kite_b3_190000`. This reverses "no row is added on these
+  records" for this one KITE baseline row only: it is a KITE row, no GET decoder is scored, chosen or rerun, and without it
+  Fig. 2's Shadow panel would mix record sets. Job: `slurm/shadow_kite.sbatch b3big`, from a snapshot of the pushed commit.

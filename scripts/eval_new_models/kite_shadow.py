@@ -262,8 +262,8 @@ def cmd_b3(a):
         p.requires_grad_(name.split(".")[0] not in set(ft.SHARED))
     params = [p for p in head.parameters() if p.requires_grad]
     opt = torch.optim.AdamW(params, lr=a.lr, weight_decay=1e-6)
-    parts = [sk.kite_batch(train, tsg, torch.arange(b, min(b + 1024, a.train), device=dev)) for b in range(0, a.train, 1024)]
-    full = {k: (torch.cat([p[k] for p in parts]) if torch.is_tensor(parts[0][k]) else parts[0][k]) for k in parts[0]}
+    # chunks of 1024 into preallocated tensors (ft.chunked): at N = 190000 a list of parts plus torch.cat needs twice the memory
+    full = ft.chunked(lambda i: sk.kite_batch(train, tsg, i), torch.arange(a.train, device=dev), step=1024)
     g = torch.Generator().manual_seed(0)
     width = bank.coord_valid.shape[1]
 

@@ -77,6 +77,27 @@ def kite_batch(runner: VariantRunner, batch: dict, bank, idx: torch.Tensor, all_
     }
 
 
+def chunked(make, idx: torch.Tensor, step: int = 8192) -> dict:
+    """make(idx) for all of idx, built `step` examples at a time into preallocated tensors.
+
+    The same tensors as make(idx) in one call (every example is computed on its own), but the float64
+    intermediates of a chunk are freed before the next: with 200k examples (B3 on B4's training set) the
+    hand-surface tensors alone are ~20 GB in float32, and building them in one call needs about twice that.
+    """
+    n = idx.shape[0]
+    first = make(idx[:step])
+    full = {k: (torch.empty((n, *v.shape[1:]), dtype=v.dtype, device=v.device)
+                if torch.is_tensor(v) and v.dim() and v.shape[0] == first["q1_padded"].shape[0] else v)
+            for k, v in first.items()}
+    for s in range(0, n, step):
+        part = first if s == 0 else make(idx[s:s + step])
+        for k, v in part.items():
+            if full[k] is not v:
+                full[k][s:s + v.shape[0]] = v
+        del part
+    return full
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("checkpoint")
@@ -126,7 +147,7 @@ def main() -> None:
         p.requires_grad_(name.split(".")[0] not in SHARED)
     params = [p for p in head.parameters() if p.requires_grad]
     opt = torch.optim.AdamW(params, lr=args.lr, weight_decay=1e-6)
-    full = kite_batch(runner, batch, split.bank, train_idx)
+    full = chunked(lambda i: kite_batch(runner, batch, split.bank, i), train_idx)
     g = torch.Generator(device="cpu").manual_seed(0)
 
     eval_split = split if args.data is None else test_split

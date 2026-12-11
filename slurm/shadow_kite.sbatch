@@ -59,6 +59,19 @@ b3)  # 3c: B3-Shadow, N = 1000 / 4000 / 16000 in one job (LEAP's B3 recipe), fro
     "$GETKITE_PY" -u scripts/eval_new_models/kite_shadow.py b3 "$CK" --train $N --out "$B3OUT" --minutes "${B3_MINUTES:-40}" "$@"
   done
   ;;
+b3big)  # amendment 2026-12-11 (docs/shadow_offline_plan.md): B3-Shadow on all 190k B4 training records, scored on
+         # the stage-1 records (as the eval stage) and once on the stage-2 records as the added row kite_b3_190000
+  CK=$1; shift
+  getkite_require_cuda slurm/shadow_kite.sbatch b3big "$CK" "$@"
+  P=$AD/shadow_test_s20261202_n2000.npz; check "$P" 48de0be11b4c6ebd40daa39e59e876f6ae4e0cc46954e09f495a1b6244580ca3
+  [ -e "$OUT/stage2/kite_b3_190000.json" ] && { echo "REFUSED: kite_b3_190000 was already read out" >&2; exit 9; }
+  [ -f "$OUT/b3/b3_190000.json" ] || "$GETKITE_PY" -u scripts/eval_new_models/kite_shadow.py b3 "$CK" --train 190000 \
+    --out "$OUT/b3" --minutes 40 "$@"
+  "$GETKITE_PY" -u scripts/eval_new_models/kite_shadow.py eval "$CK" --head "$OUT/b3/b3_190000_head.pt" \
+    --name kite_b3_190000 --out "$OUT/eval/kite_b3_190000_stage1.json"
+  "$GETKITE_PY" -u scripts/eval_new_models/kite_shadow.py eval "$CK" --head "$OUT/b3/b3_190000_head.pt" \
+    --name kite_b3_190000 --pool "$P" --out "$OUT/stage2/kite_b3_190000.json"
+  ;;
 stage2)  # docs/shadow_offline_plan.md stage 2: the single readout on the fresh records, every row, once
   P=$AD/shadow_test_s20261202_n2000.npz; check "$P" 48de0be11b4c6ebd40daa39e59e876f6ae4e0cc46954e09f495a1b6244580ca3
   [ -e "$OUT/stage2/get_rows.json" ] && { echo "REFUSED: stage 2 was already read out" >&2; exit 9; }

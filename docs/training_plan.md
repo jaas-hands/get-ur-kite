@@ -265,6 +265,26 @@ Allegro fallback skips gates G1–G4 and starts at the baselines.
 - **Scale:** KITE's budget is 1M examples per hand; its buffer is ~18 GB in RAM (369 MB per 20k), so the
   full run is a cluster job. Generation runs at ~380 examples/s (1M ≈ 45 min).
 
+### Amendment 2026-12-11 16:55 EST: B3 on 200k examples (Simon decided; no B3-200k result exists)
+
+Reason: at 16k examples B3 is 1–5 mm behind GETyourKITE and B4 (200k examples, trunk retrained) is ahead of it, so the
+report cannot yet say whether the gap is the data (16k vs 200k) or the trunk (frozen vs retrained). The B3 curves at 16k
+are flat after 20 min with validation equal to test, which suggests the trunk; B3-200k tests it directly.
+
+- **B3-200k** = B3's recipe unchanged (`scripts/finetune_kite_head.py`: B0-ds's B1 head, per-hand parameters only, KITE's
+  SHARED modules frozen, AdamW lr 1e-5, batch 128, evaluated at 0 s ... 40 min of training, checkpoint chosen on 500
+  validation examples, test = the hand's 2,000 official test examples), with `--train 200000 --data $DATA/b4`: the
+  training examples are exactly B4's (b4/train/<hand>.npz, 200,000 each), validation = b4/val (500 each).
+- Hands: the 12 B4 hands (`b4_hands.txt`, 3 per test split). Shadow: B3-Shadow on N = 190,000, the whole B4-Shadow training
+  part (`docs/shadow_offline_plan.md`, amendment of the same time).
+- Only change to the code: the training tensors are built in chunks into preallocated tensors
+  (`finetune_kite_head.chunked`; identical values, checked on random tensors), because at 200k the hand-surface tensors are
+  ~20 GB and the one-call build needed about twice that.
+- Cluster: `slurm/kite_baselines.sbatch b3big` (array 0-11), A6000, from a snapshot of the pushed commit; outputs in
+  `$OUT/b3_200k/<hand>_200000.json`. One run per hand, no seeds beyond B3's (B3 used one).
+- Reported descriptively next to B3-16k and B4, per hand and as the per-split mean of 3 hands (as Fig. 2). Nothing is
+  selected on the test examples.
+
 ### Steps
 
 1. **Reference numbers for G3** (*done Nov 19*, table above; laptop, ~1 h). Score KITE's released Allegro head on KITE's own
