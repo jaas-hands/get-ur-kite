@@ -297,6 +297,25 @@ are flat after 20 min with validation equal to test, which suggests the trunk; B
   portal-compute-01 at 18:53, after the 600 s checkpoint; no result was written and Slurm did not requeue them. Both were
   resubmitted unchanged from the same snapshot, with `--requeue` added: array job 847986 (tasks 7, 8). They train from
   the start again; the 40 min training and selection are unchanged.
+- Readout (2026-12-11 19:50 EST, descriptive; all 13 runs finished, results in `b3_200k/<hand>_200000.json` and Shadow
+  `stage2/kite_b3_190000.json`). Contact error on the 2000 test examples, mean of the 3 hands per split:
+
+  | Split | B3, 16k | B3, 200k | B4 (trunk too, 200k) | GETyourKITE (B-new + tail, 3 seeds) |
+  |---|---|---|---|---|
+  | Finger subset | 12.52 | 12.04 | 7.28 | 8.32 |
+  | Joint count | 10.04 | 9.59 | 6.96 | 7.96 |
+  | Geometry | 9.98 | 9.47 | 7.08 | 8.07 |
+  | Combined | 12.59 | 12.10 | 6.98 | 9.12 |
+  | All 12 hands | 11.28 | 10.80 | 7.08 | 8.37 |
+
+  B3-200k is lower than B3-16k on all 12 hands, by 0.38 to 0.54 mm; it is above GETyourKITE on all 12 and above B4 on all
+  12. Correct-contact success (all 12): 0.20 (16k), 0.22 (200k). Shadow, stage-2 records (x1): B3-16k 13.56 mm, B3-190k
+  12.71 mm (success 0.257), B4-Shadow 4.81 mm, GETyourKITE 8.18 mm (mean of 3 seeds); stage-1 records: B3-190k 12.32 mm.
+  Step counts at 2400 s: 106,930 to 130,033 for B3-200k (1 CPU) vs. 87,427 to 119,179 for B3-16k (8 CPUs, Nov 30), so
+  the 1-CPU runs were not slower. Selection: every B3-200k run (and B3-190k on Shadow) selected its last checkpoint
+  (2400 s), and validation error was still falling there; B3-16k selected 1200 s on 11 of 12 hands (600 s on one). So
+  B3-200k is limited by the 40 min budget rather than by the data, and these numbers are what that budget gives, not a
+  converged value. Result SHA256 (first 8 hex): Shadow stage-2 34c5e9c4; LEAP files listed in the commit message.
 
 ### Steps
 

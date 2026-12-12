@@ -141,3 +141,7 @@ fails; anything would require looking at stage-2 records before the readout.
   other B3 rows, then on the stage-2 records as one added row `kite_b3_190000`. This reverses "no row is added on these
   records" for this one KITE baseline row only: it is a KITE row, no GET decoder is scored, chosen or rerun, and without it
   Fig. 2's Shadow panel would mix record sets. Job: `slurm/shadow_kite.sbatch b3big`, from a snapshot of the pushed commit.
+- 2026-12-11 19:50 EST (record of facts; readout in `docs/training_plan.md`, amendment "B3 on 200k examples"): job 847106
+  finished. B3-Shadow at N = 190,000: stage-2 x1 contact error 12.71 mm (success 0.257), stage-1 12.32 mm; it selected its
+  last checkpoint (2400 s), validation error still falling. For reference on the same stage-2 records: B3-16k 13.56 mm,
+  B4-Shadow 4.81 mm, GETyourKITE (B-new + tail, mean of 3 seeds) 8.18 mm.
