@@ -145,7 +145,7 @@ fails; anything would require looking at stage-2 records before the readout.
   finished. B3-Shadow at N = 190,000: stage-2 x1 contact error 12.71 mm (success 0.257), stage-1 12.32 mm; it selected its
   last checkpoint (2400 s), validation error still falling. For reference on the same stage-2 records: B3-16k 13.56 mm,
   B4-Shadow 4.81 mm, GETyourKITE (B-new + tail, mean of 3 seeds) 8.18 mm.
-- 2026-12-11 19:58 EST (Simon decided, after that readout): **B3-Shadow at N = 190,000 with a 60 min budget**
+- 2026-12-11 20:34 EST (Simon decided, after that readout; pushed as ceeef52 before launch): **B3-Shadow at N = 190,000 with a 60 min budget**
   (`docs/training_plan.md`, amendment "B3-200k with a 60 min budget"): the same run with `--minutes 60` and a checkpoint
   added at 3600 s, trained anew into `b3_60min/`, scored on the stage-1 records and once on the stage-2 records as one more
   added KITE row `kite_b3_190000_60min` (same reasoning as the 16:55 entry: a KITE row, no GET decoder scored, chosen or

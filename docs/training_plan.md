@@ -316,7 +316,7 @@ are flat after 20 min with validation equal to test, which suggests the trunk; B
   (2400 s), and validation error was still falling there; B3-16k selected 1200 s on 11 of 12 hands (600 s on one). So
   B3-200k is limited by the 40 min budget rather than by the data, and these numbers are what that budget gives, not a
   converged value. Result SHA256 (first 8 hex): Shadow stage-2 34c5e9c4; LEAP files listed in the commit message.
-- Amendment 2026-12-11 19:58 EST (Simon decided, after the readout above): **B3-200k with a 60 min budget.** Reason: every
+- Amendment 2026-12-11 20:34 EST (Simon decided, after the readout above; pushed as ceeef52 before launch; the code comments say 19:58, when it was drafted): **B3-200k with a 60 min budget.** Reason: every
   40 min run selected its last checkpoint, so 40 min may understate what fine-tuning alone reaches, and the report's claim
   (fine-tuning the per-hand parameters on 200k examples stays above GETyourKITE) should not rest on a budget that cut the
   runs short. Recipe unchanged except `--minutes 60` and one added checkpoint at 3600 s (`CHECKPOINTS_S` in
@@ -327,6 +327,10 @@ are flat after 20 min with validation equal to test, which suggests the trunk; B
   the 60 min results replace the 40 min B3-200k values in the report figures (Fig. 1, 2, 5) whatever they show; the 40 min
   results stay recorded above and are reported next to them. If the 60 min runs again select their last checkpoint, that is
   reported as such (still budget-limited), with no further extension decided here.
+- Launch (2026-12-11 20:35 EST, record of facts): snapshot `~/GRILL/evals-snap/ceeef52`, KITE 1361595, dataset 6c6fc1b,
+  `-p fang,gpu`, A6000, `-c 1 --mem=48G`, LEAP with `--requeue`. LEAP array job 851005 (12 tasks), Shadow job 851006.
+  SHA256: finetune_kite_head.py 4779240f…, kite_shadow.py b124d1e9…, kite_baselines.sbatch 982c4c1b…, shadow_kite.sbatch
+  fa9b9597…, b4_hands.txt 12cf64d4…, B0-ds best.pt 1782e3c0…, Shadow 3b-1 last.pt c1bdbe63… (all inputs as for 40 min).
 
 ### Steps
 
