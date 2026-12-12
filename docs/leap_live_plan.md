@@ -119,3 +119,15 @@ task-policy session in its own sim root from the files built here (paths + SHA25
   runs, contact_lag.py is run on the saved trace (deterministic analysis, no simulation), the original done file is kept as
   done.timeout, and done is rewritten as rc=0 with a postprocessed_20261211 marker. Nothing is moved, no episode is rerun,
   the readout runs unchanged.
+- 2026-12-12 (Simon: KITE's number on nominal LEAP for the report table; before any KITE-row run): KITE row on the
+  nominal hand only. Row kite_b0ds = B0-ds, KITE's LEAP head trained on the dataset's nominal-hand examples (the "KITE /
+  B0" baseline of docs/training_plan.md; ~/GRILL/getkite_runs/leap_head/cluster_kite_code/b0-ds/best.pt). It runs through
+  the J1 adapter with the decoder call swapped (KiteLeapRolloutAdapter): same inputs as the GET rows; KiteHead's LEAP
+  frame and joint mapping; hand tokens = KITE's own LEAP template (the G4 setting). KITE's leaphand assets are copied
+  (checksum-verified) into the LEAP sim root after checking that the 5 LEAP hands and barrett resolve to the same asset
+  keys. Gates before the runs: G1 scripts/eval_kite_head.py through this root reproduces b0-ds.g4.json (contact_mm within
+  0.01 mm, same examples); G2 shipped episodes 0-4 finish; G3 F3-K on shipped episode 5 (check_kite_leap_adapter.py,
+  F3's tolerances, intents and both psi). Then 100 runs of s13000000 on leapnom, paired with the 4 GET rows. Readout:
+  kite_shadow_live_readout.py --hand leapnom --kite-row kite_b0ds (Wilson; KITE vs each GET row: discordant counts,
+  exact McNemar, Newcombe). Grade B: fresh episodes, but a comparison not named in advance, added after the GET results
+  were read.

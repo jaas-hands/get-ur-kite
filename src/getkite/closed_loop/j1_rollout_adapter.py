@@ -386,8 +386,10 @@ def run_j1_rollout(args, checkpoint, out, calls_per_step=1, alpha_wrist=1.0, alp
     def load(**kwargs):
         nonlocal adapter, gain
         runtime = original_load(**kwargs)
-        from getkite.closed_loop.kite_shadow_adapter import KIND, KiteShadowRolloutAdapter, descriptor_kind
-        cls = KiteShadowRolloutAdapter if descriptor_kind(checkpoint) == KIND else J1RolloutAdapter  # KITE-Shadow row (NH2 C)
+        from getkite.closed_loop.kite_shadow_adapter import (KIND, KIND_LEAP, KiteLeapRolloutAdapter,
+                                                             KiteShadowRolloutAdapter, descriptor_kind)
+        kind = descriptor_kind(checkpoint)  # KITE rows: Shadow (NH2 C), nominal LEAP (LEAP live); else a J1 checkpoint
+        cls = {KIND: KiteShadowRolloutAdapter, KIND_LEAP: KiteLeapRolloutAdapter}.get(kind, J1RolloutAdapter)
         adapter = cls(runtime, checkpoint, root)
         if use_gain:
             lo, hi = map(np.asarray, runtime.robot_model.pk_chain.get_joint_limits())

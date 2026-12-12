@@ -117,3 +117,93 @@ class KiteShadowRolloutAdapter(J1RolloutAdapter):
             raise ValueError(f"Output rotation conversion error: {err}")
         self.rows.append((q.copy(), result.copy(), z.copy(), err))
         return result
+
+
+# ------------------------------------------------------------------------------------------------ KITE on nominal LEAP
+# docs/leap_live_plan.md, amendment 2026-12-12: KITE's LEAP head B0-ds (the "KITE / B0" baseline of docs/training_plan.md,
+# trained on the dataset's nominal-hand examples) as a live row on the nominal LEAP hand. Same J1 adapter inputs; the frame
+# and joint mapping is KiteHead's (dataset palm pose + 16 joints <-> KITE's LEAP configuration, checked to 0.11 mm in
+# tests/test_kite_head.py), hand tokens = KITE's own LEAP template (KiteHead's default, the G4 evaluation's setting).
+KIND_LEAP = "kite_leap"
+
+
+def make_leap_descriptor(out, base, assets_dir):
+    d = {"kind": KIND_LEAP, "base": str(Path(base).resolve()), "assets_dir": str(Path(assets_dir).resolve()),
+         "base_sha256": _sha(base)}
+    torch.save(d, out)
+    return d
+
+
+def load_leap_kite(descriptor, device):
+    from getkite.kite_head import LEAP_NAME, KiteHead
+    d = torch.load(descriptor, map_location="cpu", weights_only=False)
+    if d.get("kind") != KIND_LEAP:
+        raise ValueError(f"not a {KIND_LEAP} descriptor: {descriptor}")
+    if _sha(d["base"]) != d["base_sha256"]:
+        raise ValueError(f"base file changed since the descriptor was written: {d['base']}")
+    kh = KiteHead.load(d["base"], name=LEAP_NAME, device=device, assets_dir=d["assets_dir"])
+    kh.head.eval().requires_grad_(False)
+    return kh, d
+
+
+def leap_kite_step(kh, R, t, joints16, z):
+    """One B0 call: wrist (palm) pose R (B,3,3), t (B,3) and 16 joints in dataset order -> palm pose (B,4,4), joints (B,16)."""
+    from getkite.kite_head import from_kite_q, to_kite_q
+    T_palm = kh.T_palm.to(kh.device)
+    B = R.shape[0]
+    W = torch.eye(4, dtype=torch.float64, device=kh.device).repeat(B, 1, 1)
+    W[:, :3, :3], W[:, :3, 3] = R.double().to(kh.device), t.double().to(kh.device)
+    q0 = to_kite_q(W, joints16.double().to(kh.device), T_palm)
+    q = kh.predict_kite(torch.as_tensor(z, device=kh.device), q0.float()).double()
+    return from_kite_q(q, T_palm)
+
+
+class KiteLeapRolloutAdapter(J1RolloutAdapter):
+    def __init__(self, runtime, descriptor, kite_root):
+        from getkite.decoder.robots import J_MAX
+
+        if runtime.non_contact_enabled:
+            raise ValueError("The KITE-LEAP row uses KITE's saved contact latent only")
+        self.device = runtime.device
+        self.kh, d = load_leap_kite(descriptor, self.device)
+        self.bank, desc, names, self.expand = hand_bank(runtime, kite_root, self.device)
+        self.width, self.nj = J_MAX, len(desc.coords)
+        if self.nj != 16:
+            raise ValueError(f"KITE's LEAP head needs the nominal 16-joint hand, got {self.nj} coordinates")
+        self.rows = []
+        self.meta = {
+            "decoder": "KITE B0-ds (KITE's LEAP head, dataset nominal hand), via KiteHead's LEAP mapping",
+            "manipulator": str(runtime.low_level_manipulator),
+            "urdf": str(self.expand["bank_urdf"]) if self.expand is not None else str(runtime.robot_model.robot_path),
+            "kite_urdf": str(runtime.robot_model.robot_path), "surface_template": str(runtime.robot_model.surface_artifact_path),
+            "checkpoint": str(descriptor), "checkpoint_sha256": _sha(descriptor), "checkpoint_step": None,
+            "kite_leap": {k: d[k] for k in ("base", "assets_dir", "base_sha256")},
+            "coords": list(desc.coords), "kite_joint_order": list(self.kh.robot.pk_chain.get_joint_parameter_names()),
+            "joint_order": names, "intent": "KITE saved oracle latent, unmodified",
+            "frame": "KITE dataset-shifted frame; rollout restores world translation", "canonical_frame": False,
+            "finger_clamping": "none in adapter; existing KITE controller unchanged",
+            "fk_check": self.check_fk(runtime.robot_model),
+        }
+        if self.expand is not None:
+            self.meta["nh_expand"] = self.expand
+
+    @torch.inference_mode()
+    def predict(self, *, runtime, latent_action, q_prev_shifted, seed):
+        q = np.asarray(q_prev_shifted, dtype=np.float32)
+        z = np.asarray(latent_action, dtype=np.float32).reshape(1, -1)
+        if z.shape != (1, 256) or len(q) != 1 or not np.isfinite(z).all():
+            raise ValueError("Expected one finite 256-dimensional oracle latent")
+        r, qc, R, t = self.inputs(q)
+        wrist, joints = leap_kite_step(self.kh, R, t, qc[:, :16], z)
+        rot = wrist[:, :3, :3].float().cpu().numpy()
+        result = np.concatenate((wrist[:, :3, 3].float().cpu().numpy(), nearby_euler(rot, q[:, 3:6]),
+                                 joints.float().cpu().numpy()), axis=1).astype(np.float32)
+        if self.expand is not None:
+            result = np.concatenate((result[:, :6], expand_fingers(result[:, 6:], self.expand)), axis=1).astype(np.float32)
+        if not np.isfinite(result).all():
+            raise ValueError("KITE-LEAP decoder returned a non-finite action")
+        err = float(np.abs(wrist_matrix(result) - rot).max())
+        if err > 2e-5:
+            raise ValueError(f"Output rotation conversion error: {err}")
+        self.rows.append((q.copy(), result.copy(), z.copy(), err))
+        return result
