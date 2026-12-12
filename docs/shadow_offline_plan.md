@@ -150,3 +150,7 @@ fails; anything would require looking at stage-2 records before the readout.
   added at 3600 s, trained anew into `b3_60min/`, scored on the stage-1 records and once on the stage-2 records as one more
   added KITE row `kite_b3_190000_60min` (same reasoning as the 16:55 entry: a KITE row, no GET decoder scored, chosen or
   rerun). The 60 min row replaces the 40 min row in the report figures whatever it shows; both are reported.
+- 2026-12-11 20:42 EST (Simon decided; no 60 min result exists yet): the sentence "replaces the 40 min row ... whatever it
+  shows" is withdrawn. The figures use the 60 min row only if B3-Shadow-60min selects a checkpoint before 3600 s;
+  otherwise they keep the 40 min row (same budget as the other B3 rows) and the 60 min row is reported in the text
+  (`docs/training_plan.md`, amendment "which budget goes into the figures").

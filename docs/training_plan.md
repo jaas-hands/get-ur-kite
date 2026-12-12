@@ -331,6 +331,16 @@ are flat after 20 min with validation equal to test, which suggests the trunk; B
   `-p fang,gpu`, A6000, `-c 1 --mem=48G`, LEAP with `--requeue`. LEAP array job 851005 (12 tasks), Shadow job 851006.
   SHA256: finetune_kite_head.py 4779240f…, kite_shadow.py b124d1e9…, kite_baselines.sbatch 982c4c1b…, shadow_kite.sbatch
   fa9b9597…, b4_hands.txt 12cf64d4…, B0-ds best.pt 1782e3c0…, Shadow 3b-1 last.pt c1bdbe63… (all inputs as for 40 min).
+- Amendment 2026-12-11 20:42 EST (Simon decided; no 60 min result exists yet, 0 files in `b3_200k_60min/` and `b3_60min/`):
+  **which budget goes into the figures.** Replaces "the 60 min results replace the 40 min B3-200k values ... whatever they
+  show" above. Rule, applied per setting (LEAP as a whole: all 12 hands; Shadow) once all runs are in:
+  - If the 60 min runs still select their last checkpoint (3600 s) — for LEAP: on more than half of the 12 hands — they
+    are not converged either, and the figures keep the 40 min values, so every B3 run in the figures (1k, 4k, 16k, 200k)
+    has the same 40 min budget. The 60 min values are reported in the text as a check of how much more time gives.
+  - Otherwise (selected before 3600 s, i.e. validation error stopped improving within 60 min) the figures use the 60 min
+    values, labelled as a 60 min budget, with the 40 min values reported next to them.
+  Reason: a figure with one shared budget is simpler to state; a longer budget is worth showing only if it reaches the
+  point where more time stops helping.
 
 ### Steps
 
