@@ -341,6 +341,14 @@ are flat after 20 min with validation equal to test, which suggests the trunk; B
     values, labelled as a 60 min budget, with the 40 min values reported next to them.
   Reason: a figure with one shared budget is simpler to state; a longer budget is worth showing only if it reaches the
   point where more time stops helping.
+- Readout 2026-12-11 22:59 EST (descriptive; all 12 LEAP runs and Shadow finished, results in `b3_200k_60min/` and
+  `stage2/kite_b3_190000_60min.json`): every run again selected its last checkpoint (3600 s): 12 of 12 LEAP hands, and
+  Shadow. By the rule above the figures keep the 40 min values. Contact error, mean of 3 hands per split, 40 min → 60 min:
+  finger subset 12.04 → 11.92, joint count 9.59 → 9.51, geometry 9.47 → 9.39, combined 12.10 → 12.00; all 12 hands 10.80
+  → 10.70 (per hand 0.03 to 0.16 mm lower). Above GETyourKITE on 11 of 12 hands at 60 min as at 40 min (I3-M3-R2-T2_g0:
+  7.99 vs. 8.06 mm). Shadow B3-190k: stage-2 x1 12.00 mm (success 0.279; 40 min: 12.71), stage-1 11.5 mm; validation
+  12.52 mm at 2400 s, 11.99 mm at 3600 s. Steps at 3600 s: 145,000 to 195,000 (preempted tasks restarted; GPUs differ).
+  Fine-tuning alone is still improving at 60 min, by about 0.1 mm per extra 20 min on LEAP and 0.5 mm on Shadow.
 
 ### Steps
 

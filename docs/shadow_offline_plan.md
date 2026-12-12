@@ -154,3 +154,5 @@ fails; anything would require looking at stage-2 records before the readout.
   shows" is withdrawn. The figures use the 60 min row only if B3-Shadow-60min selects a checkpoint before 3600 s;
   otherwise they keep the 40 min row (same budget as the other B3 rows) and the 60 min row is reported in the text
   (`docs/training_plan.md`, amendment "which budget goes into the figures").
+- 2026-12-11 22:59 EST (record of facts): job 851006 finished. B3-Shadow-60min selected its last checkpoint (3600 s), so the
+  figures keep the 40 min row. Stage-2 x1 12.00 mm (success 0.279), stage-1 11.5 mm (40 min: 12.71 and 12.32 mm).
