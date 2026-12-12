@@ -308,7 +308,7 @@ are flat after 20 min with validation equal to test, which suggests the trunk; B
   | Combined | 12.59 | 12.10 | 6.98 | 9.12 |
   | All 12 hands | 11.28 | 10.80 | 7.08 | 8.37 |
 
-  B3-200k is lower than B3-16k on all 12 hands, by 0.38 to 0.54 mm; it is above GETyourKITE on all 12 and above B4 on all
+  B3-200k is lower than B3-16k on all 12 hands, by 0.38 to 0.54 mm; it is above GETyourKITE on 11 of 12 (corrected 2026-12-11 22:10: I3-M3-R2-T2_g0 is 8.03 vs. 8.06 mm; first written as "all 12") and above B4 on all
   12. Correct-contact success (all 12): 0.20 (16k), 0.22 (200k). Shadow, stage-2 records (x1): B3-16k 13.56 mm, B3-190k
   12.71 mm (success 0.257), B4-Shadow 4.81 mm, GETyourKITE 8.18 mm (mean of 3 seeds); stage-1 records: B3-190k 12.32 mm.
   Step counts at 2400 s: 106,930 to 130,033 for B3-200k (1 CPU) vs. 87,427 to 119,179 for B3-16k (8 CPUs, Nov 30), so
