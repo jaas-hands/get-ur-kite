@@ -68,7 +68,7 @@ PY
   ( cd $S/kite/assets/dro_urdf_robot/leaphand && find . -type f | sort | xargs sha256sum ) > $K/assets_copy.sha256
   cmp $K/assets_src.sha256 $K/assets_copy.sha256 || { echo "asset copy differs" >&2; exit 4; }
   B0DS=$G/getkite_runs/leap_head/cluster_kite_code/b0-ds/best.pt
-  ( . $S/env.sh; export PYTHONPATH=$REPO/src GETKITE_LEAP_REGIME=kite_code GETKITE_LEAP_DATA=$G/get-ur-kite-dataset/data
+  ( . $S/env.sh; export PYTHONPATH=$REPO/src GETKITE_LEAP_REGIME=kite_code GETKITE_LEAP_DATA=$G/get-ur-kite/third_party/get-ur-kite-dataset/data
     python -c "import sys; from getkite.closed_loop.kite_shadow_adapter import make_leap_descriptor as m; print(m(*sys.argv[1:]))" \
       $S/ckpt/kite_b0ds.pt $B0DS $S/kite/assets
     python -u scripts/eval_kite_head.py $B0DS --max-examples 2000 --device cpu --out $K/g1.json 2>&1 | grep -v -i warn | tail -5
