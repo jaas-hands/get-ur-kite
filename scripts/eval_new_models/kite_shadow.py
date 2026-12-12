@@ -237,7 +237,7 @@ def cmd_train(a):
 
 
 # ------------------------------------------------------------------------------------------------ B3 (3c)
-CHECKPOINTS_S = (0, 15, 30, 60, 120, 300, 600, 1200, 2400)  # = scripts/finetune_kite_head.py
+CHECKPOINTS_S = (0, 15, 30, 60, 120, 300, 600, 1200, 2400, 3600)  # = scripts/finetune_kite_head.py
 
 
 def cmd_b3(a):

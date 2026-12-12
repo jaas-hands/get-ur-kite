@@ -316,6 +316,17 @@ are flat after 20 min with validation equal to test, which suggests the trunk; B
   (2400 s), and validation error was still falling there; B3-16k selected 1200 s on 11 of 12 hands (600 s on one). So
   B3-200k is limited by the 40 min budget rather than by the data, and these numbers are what that budget gives, not a
   converged value. Result SHA256 (first 8 hex): Shadow stage-2 34c5e9c4; LEAP files listed in the commit message.
+- Amendment 2026-12-11 19:58 EST (Simon decided, after the readout above): **B3-200k with a 60 min budget.** Reason: every
+  40 min run selected its last checkpoint, so 40 min may understate what fine-tuning alone reaches, and the report's claim
+  (fine-tuning the per-hand parameters on 200k examples stays above GETyourKITE) should not rest on a budget that cut the
+  runs short. Recipe unchanged except `--minutes 60` and one added checkpoint at 3600 s (`CHECKPOINTS_S` in
+  `finetune_kite_head.py` and `kite_shadow.py`; runs with `--minutes 40` stop at 2400 s as before). Same 12 hands, same
+  data, seed, lr, batch, validation and test examples; Shadow as `b3big` with N = 190,000. New runs from the start (not
+  resumed), own output folders: LEAP `b3_200k_60min/`, Shadow `b3_60min/` and the added stage-2 row
+  `kite_b3_190000_60min` (`slurm/kite_baselines.sbatch b3big60`, `slurm/shadow_kite.sbatch b3big60`). Declared now:
+  the 60 min results replace the 40 min B3-200k values in the report figures (Fig. 1, 2, 5) whatever they show; the 40 min
+  results stay recorded above and are reported next to them. If the 60 min runs again select their last checkpoint, that is
+  reported as such (still budget-limited), with no further extension decided here.
 
 ### Steps
 

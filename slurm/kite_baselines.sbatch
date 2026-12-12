@@ -19,6 +19,7 @@
 #   matrix  B0-ds, clamped, B1, B2 on all hands of the four test splits, all 2,000 examples per hand; G4
 #   b3      array task i: B3 on line i of b3_hands.txt, 1k / 4k / 16k examples, val-selected, official test
 #   b3big   array task i: B3 on line i of b4_hands.txt with B4's 200k examples (amendment 2026-12-11)
+#   b3big60 as b3big, 60 min budget, into b3_200k_60min/ (amendment 2026-12-11 19:58)
 #   b4      array task i: B4 on line i of b4_hands.txt (B1 head of B0-ds retrained on 200k examples, trunk too)
 #           (a hand whose test.json exists is skipped; --b4-all in the submit script: the 12 B3 hands)
 # Inputs:  $GETKITE_RUNS/leap_head/init/b0-trunk/{last.pt,dataset_meta.pt}  (copied from the laptop)
@@ -87,6 +88,14 @@ b3big)  # amendment 2026-12-11 (docs/training_plan.md): B3's recipe on B4's 200k
   echo "== B3-200k $HAND ($SPLIT) train=$N $(date +%T)"
   "$GETKITE_PY" -u scripts/finetune_kite_head.py "$B0DS" "$HAND" --split "$SPLIT" --data "$DATA/b4" \
     --train $N --val 500 --eval 2000 --minutes 40 --lr 1e-5 --out "$F" "$@"
+  ;;
+b3big60)  # amendment 2026-12-11 19:58 (docs/training_plan.md): b3big with a 60 min budget, own output folder
+  read -r SPLIT HAND <<< "$(line "$DATA/b4_hands.txt")"
+  N=200000; F="$OUT/b3_200k_60min/${HAND}_${N}.json"
+  [ -f "$F" ] && { echo "== B3-200k-60min $HAND done, skipped"; exit 0; }
+  echo "== B3-200k-60min $HAND ($SPLIT) train=$N $(date +%T)"
+  "$GETKITE_PY" -u scripts/finetune_kite_head.py "$B0DS" "$HAND" --split "$SPLIT" --data "$DATA/b4" \
+    --train $N --val 500 --eval 2000 --minutes 60 --lr 1e-5 --out "$F" "$@"
   ;;
 b4)
   read -r SPLIT HAND <<< "$(line "$DATA/b4_hands.txt")"

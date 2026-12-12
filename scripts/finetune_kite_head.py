@@ -39,7 +39,7 @@ _spec.loader.exec_module(_ekh)
 SHARED = ("hand_proj", "contact_proj", "scene_encoder", "contact_only_encoder", "contact_slot_encoder",
           "cls_unpacker", "slot_to_scene_proj", "bottleneck_scene_encoder", "non_contact_context_encoder",
           "time_mlp", "action_decoder")
-CHECKPOINTS_S = (0, 15, 30, 60, 120, 300, 600, 1200, 2400)
+CHECKPOINTS_S = (0, 15, 30, 60, 120, 300, 600, 1200, 2400, 3600)  # 3600: amendment 2026-12-11 19:58; runs to --minutes
 
 
 def kite_batch(runner: VariantRunner, batch: dict, bank, idx: torch.Tensor, all_joints: bool = True) -> dict:
