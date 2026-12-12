@@ -131,3 +131,9 @@ task-policy session in its own sim root from the files built here (paths + SHA25
   kite_shadow_live_readout.py --hand leapnom --kite-row kite_b0ds (Wilson; KITE vs each GET row: discordant counts,
   exact McNemar, Newcombe). Grade B: fresh episodes, but a comparison not named in advance, added after the GET results
   were read.
+- 2026-12-12 (gates of the KITE row, before any s13000000 KITE-row run): name resolution unchanged for the 5 LEAP hands
+  and barrett with leaphand added (leaphand_right -> dro/leaphand/leap_hand_right_extended); asset copy checksum-equal.
+  G1 passed (job 857661): eval_kite_head.py through the LEAP sim root gives contact_mm within 5.3e-6 mm of b0-ds.g4.json
+  (1,000 examples each). G2/G3 passed (job 857716): shipped episodes 0-5 all finished (120 steps, rc=0); F3-K on episode 5:
+  intents equal, both psi re-encode to 7.9e-5, offline B0 path errors t 5.7e-8 m, R 6.4e-7, qc 7.5e-7; the live hand's
+  coordinate order equals KITE's LEAP joint order. (Shipped outcomes as run: 0 of 6 successes.) s13000000 runs submitted.
