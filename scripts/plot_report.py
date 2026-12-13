@@ -50,11 +50,35 @@ KITE, ADAPT, GET, GET3, REF = "#2a78d6", "#1baf7a", "#eb6834", "#a8431a", "#8a89
 # Candidate figures: our decoder, lighter variant, grey.
 OURS, OURS_LIGHT, GREY = "#eb6834", "#f6b89b", "#a3a29d"
 INK, INK2, GRID = D.INK, D.INK2, D.GRID
+# Figures in the report (fig1, fig2, r2) are drawn at their printed size, so LaTeX does not rescale them: text 8 pt,
+# value labels 7 pt. Page text width 5.5 in (CoRL template, \textwidth = 397.5 pt).
+PAPER_RC = {"font.size": 8, "axes.titlesize": 8, "axes.labelsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8,
+            "legend.fontsize": 8}
+TEXT_W = 5.5
+NAME = "GETyourKITE" if TITLES else "Ours"  # the report's tables say "Ours: <recipe>"
+B3_LAB = "B3: KITE head fine-tuned"
+B4_LAB = "B4: KITE head + trunk retrained"
 FOOTNOTES = {}  # figure -> caption note; not drawn, written to captions.json with --with-title
 
 
 def fs(x):
     return x * FS
+
+
+def sz(hub, paper):
+    """Font size: hub value (scaled) with --with-title, absolute print size in the report."""
+    return fs(hub) if TITLES else paper
+
+
+def paper_rc(func):
+    """Report figures: draw with the absolute print font sizes (PAPER_RC)."""
+    def wrap():
+        if TITLES:
+            return func()
+        with plt.rc_context(PAPER_RC):
+            return func()
+    wrap.__name__ = func.__name__
+    return wrap
 
 
 def save(fig, name):
@@ -110,99 +134,122 @@ GET_FOOT = "GETyourKITE = our decoder with the lowest validation error (B-new + 
 
 
 # ---------------------------------------------------------------- Fig 1: offline, unseen LEAP hands
+@paper_rc
 def fig1():
     base, b3, b4, _, _ = offline_data()
     S = D.SPLITS
     g = [D.get_split(s) for s in S]  # GETyourKITE (B-new + tail), one value per seed
     allb4 = [v for d in b4.values() for v in d.values()]
+    b3big = defaultdict(list)  # B3 on all 200k examples, the data B4 retrains on (amendment 2026-12-11)
+    for f in (D.CLUSTER / "b3_200k").glob("*.json"):
+        d = json.loads(f.read_text())
+        b3big[d["split"]].append(d["selected"]["contact_mm"])
     rows = [("Hand not moving", REF, [base[s]["no_movement"]["contact_mm"] for s in S], None, None),
-            ("KITE zero-shot, decoder rows sliced (B1)", KITE, [base[s]["b1"]["contact_mm"] for s in S], None, None),
-            ("KITE zero-shot, decoder rows reassigned (B2)", "#7fb2ea", [base[s]["b2"]["contact_mm"] for s in S],
+            ("B1: KITE zero-shot, rows sliced", KITE, [base[s]["b1"]["contact_mm"] for s in S], None, None),
+            ("B2: KITE zero-shot, rows reassigned", "#7fb2ea", [base[s]["b2"]["contact_mm"] for s in S],
              None, None),
-            ("KITE fine-tuned on 16k examples of the hand (B3)", ADAPT, [np.mean(list(b3[s].values())) for s in S],
-             None, "////"),
-            ("GETyourKITE, no data of the hand", GET, [np.mean(v) for v in g],
+            (B3_LAB, ADAPT, [np.mean(b3big[s]) for s in S], None, "////"),
+            (f"{NAME} (B-new + tail), zero-shot", GET, [np.mean(v) for v in g],
              np.array([[np.mean(v) - min(v) for v in g], [max(v) - np.mean(v) for v in g]]), None)]
-    fig, ax = plt.subplots(figsize=(8.0, 3.3))
+    fig, ax = plt.subplots(figsize=(8.0, 3.3) if TITLES else (TEXT_W - 0.3, 1.95))
     fig.subplots_adjust(left=0.075, right=0.99)
     x = np.arange(len(S))
-    ax.axhspan(min(allb4), max(allb4), color=ADAPT, alpha=0.15, lw=0, zorder=0)
+    ax.axhspan(min(allb4), max(allb4), color=ADAPT, alpha=0.25, lw=0, zorder=5)
     ax.axhline(np.mean(allb4), color="#0d6e4c", lw=1.6, ls=(0, (4, 3)), zorder=5,
-               label="KITE retrained on 200k examples (B4; band: range over 12 hands)")
-    w = 0.165
+               label=B4_LAB)
+    w = 0.165 if TITLES else 0.188  # report: wider bars so neighbouring value labels do not touch
     for i, (lab, col, vals, err, hatch) in enumerate(rows):
         bars = ax.bar(x + (i - 2) * w, vals, w * 0.9, color=col, label=lab, yerr=err, hatch=hatch,
                       edgecolor="white" if hatch else None, lw=0, error_kw=dict(ecolor=INK, elinewidth=0.8, capsize=2))
         for b, v in zip(bars, vals):
-            ax.text(b.get_x() + b.get_width() / 2, v + 0.3, f"{v:.1f}", ha="center", va="bottom", fontsize=fs(6.5),
+            ax.text(b.get_x() + b.get_width() / 2, v + 0.3, f"{v:.1f}", ha="center", va="bottom", fontsize=sz(6.5, 6),
                     color=INK, fontweight="bold" if col == GET else None)
     ax.set_xticks(x, [f"{D.SPLIT_LABEL[s]}\n({base[s]['hands']} hands)" for s in S])
     ax.set_ylabel("Contact error (mm)\nlower is better")
     ax.set_ylim(0, 19)
+    ax.set_yticks([0, 5, 10, 15])
     ax.grid(axis="x", visible=False)
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=2, fontsize=fs(7.8))
-    heading(fig, "With no data of the new hand, GETyourKITE beats KITE fine-tuned on 16k examples",
+    hs, ls = ax.get_legend_handles_labels()  # legend in bar order, B4 (the line) after B3
+    order = [1, 2, 3, 4, 0, 5]
+    ax.legend([hs[i] for i in order], [ls[i] for i in order], loc="upper center",
+              bbox_to_anchor=(0.5, -0.2 if TITLES else -0.24), ncol=2, fontsize=sz(7.8, 8), columnspacing=1.2,
+              handlelength=1.8)
+    heading(fig, "With no data of the new hand, GETyourKITE beats KITE fine-tuned on 200k examples",
             "Offline contact error on 670 LEAP hands no decoder was trained on, four held-out test splits", y=0.92)
     foot(fig, GET_FOOT + " Fine-tuned and retrained KITE: 3 hands per split; whiskers: range over seeds.", y=-0.2)
     save(fig, "fig1_offline_test_splits")
 
 
 # ---------------------------------------------------------------- Fig 2: examples KITE needs
+@paper_rc
 def fig2():
     _, _, _, curve, split_of = offline_data()
     b4 = {}
     for f in (D.CLUSTER / "b4").glob("*/test.json"):
         d = json.loads(f.read_text())
         b4[d["hand"]] = d["test"]["contact_mm"]
+    for f in (D.CLUSTER / "b3_200k").glob("*.json"):  # B3 on all 200k examples (amendment 2026-12-11)
+        d = json.loads(f.read_text())
+        curve[d["hand"]][200000] = d["selected"]["contact_mm"]
     sh_dir = D.NEW / "shadow" / "stage2"
     sh = json.loads((sh_dir / "get_rows.json").read_text())["results"]["shadow"]["x1"]
     k_sh = [json.loads((sh_dir / f"kite_{n}.json").read_text())["results"]["x1"]["corr_mm"]
-            for n in ("3b1", "b3_1000", "b3_4000", "b3_16000", "b4")]
+            for n in ("3b1", "b3_1000", "b3_4000", "b3_16000", "b3_190000", "b4")]
     get_sh = np.mean([sh[f"bnew_tail_s{i}"]["corr_mm"] for i in range(3)])
-    fig, axs = plt.subplots(1, 6, figsize=(9.6, 3.0),
+    fig, axs = plt.subplots(1, 6, figsize=(9.6, 3.0) if TITLES else (TEXT_W - 0.8, 1.8),
                             gridspec_kw=dict(wspace=0.12, width_ratios=[1, 1, 1, 1, 0.12, 1.05]))
     axs[4].set_visible(False)  # spacer: Shadow has its own y scale and tick labels
     axes = [axs[0], axs[1], axs[2], axs[3], axs[5]]
     fig.subplots_adjust(left=0.075, right=0.985)
-    pos = np.arange(5)
     for j, (ax, split) in enumerate(zip(axes[:4], D.SPLITS)):
         hands = sorted(h for h in curve if split_of[h] == split)
-        mean = [np.mean([curve[h][n] for h in hands]) for n in (0, 1000, 4000, 16000)]
+        mean = [np.mean([curve[h][n] for h in hands]) for n in (0, 1000, 4000, 16000, 200000)]
         mb4 = np.mean([b4[h] for h in hands])
-        get = np.mean([np.mean(D.get_hand(h, split)) for h in hands])
-        panel(ax, mean, mb4, get, D.SPLIT_LABEL[split], "200k")
+        get = np.mean(D.get_split(split))  # ours: all hands of the split, as in fig1 (KITE: its 3 hands)
+        panel(ax, mean, mb4, get, D.SPLIT_LABEL[split], 200)
         ax.set_ylim(5, 19)
+        ax.set_yticks([5, 10, 15])
         if j:
             ax.set_yticklabels([])
-    panel(axes[4], k_sh[:4], k_sh[4], get_sh, "Shadow (new family)", "190k")
+    panel(axes[4], k_sh[:5], k_sh[5], get_sh, "Shadow (new family)", 190)
     axes[4].set_ylim(3, 33)
+    axes[4].set_yticks([10, 20, 30])
     axes[0].set_ylabel("Contact error (mm)\nlower is better")
-    fig.supxlabel("Examples of the new hand that KITE is trained on", fontsize=fs(9), y=-0.05)
-    h = [plt.Line2D([], [], color=KITE, lw=2, marker="o", ms=5, mec="white", label="KITE, fine-tuned on that many examples"),
-         plt.Line2D([], [], color=ADAPT, lw=0, marker="D", ms=6, mec="white", label="KITE, retrained on the new hand"),
-         plt.Line2D([], [], color=GET, lw=2.2, label="GETyourKITE, no examples of the new hand")]
-    fig.legend(handles=h, loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=3, fontsize=fs(8))
-    heading(fig, "KITE needs more than 16k examples of a new hand to match GETyourKITE, which needs none",
+    fig.supxlabel("Examples of the new hand that KITE is trained on" if TITLES else
+                  "Records of the new hand that KITE is trained on (thousands)", fontsize=sz(9, 8), y=-0.05 if TITLES else -0.1)
+    ms = 1 if TITLES else 0.8
+    h = [plt.Line2D([], [], color=KITE, lw=2, marker="o", ms=5 * ms, mec="white", label=B3_LAB),
+         plt.Line2D([], [], color=ADAPT, lw=0, marker="D", ms=6 * ms, mec="white", label=B4_LAB),
+         plt.Line2D([], [], color=GET, lw=2.2, label=f"{NAME} (B-new + tail), zero-shot")]
+    fig.legend(handles=h, loc="upper center", bbox_to_anchor=(0.5, -0.1 if TITLES else -0.13),
+               ncol=2 if not TITLES else 3, fontsize=sz(8, 8), columnspacing=1.2)
+    heading(fig, "Fine-tuning KITE's head stays above GETyourKITE even on 200k examples; retraining the trunk too gets below",
             "LEAP: the 12 unseen hands KITE was fine-tuned on (3 per split); Shadow: a hand family new to KITE and to us",
             y=1.0)
     foot(fig, GET_FOOT, y=-0.2)
     save(fig, "fig2_per_hand_adaptation")
 
 
-def panel(ax, kite4, kite_last, get, title, lastlab):
-    pos = np.arange(5)
-    ax.plot(pos[:4], kite4, "-o", color=KITE, lw=2, ms=5, mec="white", mew=0.8, zorder=3)
-    ax.plot([pos[3], pos[4]], [kite4[3], kite_last], color=ADAPT, lw=1, ls=(0, (2, 2)))
-    ax.plot(pos[4], kite_last, "D", color=ADAPT, ms=6, mec="white", mew=0.8, zorder=4)
-    ax.axhline(get, color=GET, lw=2.2, zorder=2)
-    ax.text(0.05, get, f"GETyourKITE {get:.1f}", fontsize=fs(7.5), color=INK, fontweight="bold", va="bottom",
+def panel(ax, kite5, kite_last, get, title, lastlab):
+    pos = np.array([0, 1, 2, 3, 4.5])  # the step from 16k to 200k is larger: a wider gap
+    ms, lw = (5, 2) if TITLES else (4, 1.6)
+    ax.plot(pos, kite5, "-o", color=KITE, lw=lw, ms=ms, mec="white", mew=0.8, zorder=3)
+    ax.plot([pos[4], pos[4]], [kite5[4], kite_last], color=ADAPT, lw=1, ls=(0, (2, 2)))
+    ax.plot(pos[4], kite_last, "D", color=ADAPT, ms=ms + 1, mec="white", mew=0.8, zorder=4)
+    ax.axhline(get, color=GET, lw=lw + 0.2, zorder=2)
+    ax.text(0.04, get, f"{NAME} {get:.1f}", fontsize=sz(7, 7), color=INK, fontweight="bold", va="bottom",
             transform=ax.get_yaxis_transform())
-    for i, v in enumerate(kite4):
-        ax.text(pos[i] + 0.1, v + 0.25, f"{v:.1f}", fontsize=fs(6.8), color=INK2)
-    ax.text(pos[4] - 0.12, kite_last, f"{kite_last:.1f}", fontsize=fs(6.8), color=INK2, ha="right", va="top")
-    ax.set_xticks(pos, ["0", "1k", "4k", "16k", lastlab], fontsize=fs(7.5))
-    ax.set_xlim(-0.3, 4.4)
-    ax.set_title(title, loc="left", fontsize=fs(9))
+    vs = sz(6.8, 7)  # value labels: start, last fine-tuned point, retrained
+    ax.annotate(f"{kite5[0]:.1f}", (pos[0], kite5[0]), xytext=(4, 2), textcoords="offset points", fontsize=vs,
+                color=INK2, va="bottom")
+    ax.annotate(f"{kite5[4]:.1f}", (pos[4], kite5[4]), xytext=(3, 4), textcoords="offset points", fontsize=vs,
+                color=INK2, ha="right", va="bottom")
+    ax.annotate(f"{kite_last:.1f}", (pos[4], kite_last), xytext=(-5, 0), textcoords="offset points", fontsize=vs,
+                color=INK2, ha="right", va="center")
+    ax.set_xticks(pos, ["0", "1k", "4k", "16k", f"{lastlab}k"] if TITLES else ["0", "1", "4", "16", str(lastlab)],
+                  fontsize=sz(6.8, 7))
+    ax.set_xlim(-0.4, 4.9)
+    ax.set_title(title, loc="left", fontsize=sz(9, 8))
     ax.grid(axis="x", visible=False)
 
 
@@ -320,25 +367,33 @@ def fig7():
 
 
 # ---------------------------------------------------------------- R2: offline vs closed loop
+@paper_rc
 def r2():
     import re
     md = (D.RD / "rt1_readout.md").read_text()
     val = {m.group(1): float(m.group(2)) for m in re.finditer(r"^\| (\w+) \| [0-9a-f]{16} \| ([\d.]+) \|", md, re.M)}
     live = {m.group(1): int(m.group(2)) for m in re.finditer(r"^\| (\w+) \| (\d+)/100 \|", md, re.M)}
     fams = [("cf3e", "CF-3e"), ("bnew_tail", "B-new + tail"), ("bw1", "BW-1"), ("rt1", "RT-1")]
-    fig, ax = plt.subplots(figsize=(5.2, 3.6))
+    fig, ax = plt.subplots(figsize=(5.2, 3.6) if TITLES else (0.7 * TEXT_W - 0.07, 1.65))
     for pre, lab in fams:
         rs = [r for r in live if r.startswith(pre + "_") and r in val]
         xs, ys = [val[r] for r in rs], [live[r] for r in rs]
-        ax.scatter(xs, ys, s=16, color=OURS, alpha=0.35, lw=0)
+        ax.scatter(xs, ys, s=16, color=OURS, alpha=0.35, lw=0, label="Ours, single seed" if pre == "cf3e" else None)
         mx, my = np.mean(xs), np.mean(ys)
-        ax.scatter(mx, my, s=60, color=OURS, edgecolor="white", lw=1, zorder=4)
-        off = {"bw1": (-10, -30), "rt1": (10, -26)}.get(pre, (8, -4))
+        ax.scatter(mx, my, s=60 if TITLES else 40, color=OURS, edgecolor="white", lw=1, zorder=4,
+                   label="Ours, mean over seeds" if pre == "cf3e" else None)
+        if TITLES:
+            off, ha, va = {"bw1": (10, -30), "rt1": (10, -26)}.get(pre, (8, -4)), ("right" if pre == "bw1" else "left"), "baseline"
+        else:
+            off, ha, va = {"bw1": ((-6, 6), "right", "bottom"), "rt1": ((6, -6), "left", "top"),
+                           "bnew_tail": ((7, -3), "left", "top")}.get(pre, ((7, 2), "left", "bottom"))
         ax.annotate(f"{lab}\n{mx:.1f} mm, {my:.0f}/100", (mx, my), xytext=off, textcoords="offset points",
-                    fontsize=fs(8), color=INK, ha="right" if pre == "bw1" else "left")
+                    fontsize=sz(8, 7), color=INK, ha=ha, va=va)
     ax.axhline(live["kite"], color=KITE, lw=1.4, ls=(0, (4, 3)))
-    ax.text(8.15, live["kite"] + 2.5, f"KITE {live['kite']}/100", color=KITE, fontsize=fs(8))
-    ax.set_xlim(8.1, 11.0)
+    ax.text(8.15, live["kite"] + 2.5, f"KITE {live['kite']}/100", color=INK, fontsize=sz(8, 7))
+    if not TITLES:  # the hub caption explains the dots
+        ax.legend(loc="lower right", fontsize=7, handletextpad=0.2, borderaxespad=0.2)
+    ax.set_xlim(8.1, 11.0 if TITLES else 11.25)
     ax.set_ylim(-5, 100)
     ax.set_xlabel("Offline contact error, held-out LEAP hands (mm)")
     ax.set_ylabel("Barrett successes / 100")
